@@ -451,12 +451,17 @@ function positionServerPickerMenu(wrapper) {
 
   const triggerRect = trigger.getBoundingClientRect();
   const margin = 12;
-  /* Keep the popup exactly as wide as its trigger; never size it from option text. */
-  const width = Math.max(160, Math.min(triggerRect.width, window.innerWidth - margin * 2));
-  const left = Math.max(margin, Math.min(triggerRect.left, window.innerWidth - width - margin));
-  /* Always open downward; when space is limited, scroll inside the list. */
-  const top = triggerRect.bottom + 8;
-  const availableHeight = Math.max(120, window.innerHeight - top - margin);
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const width = Math.min(Math.max(160, triggerRect.width), viewportWidth - margin * 2);
+  const triggerCenter = triggerRect.left + triggerRect.width / 2;
+  const left = Math.max(margin, Math.min(triggerCenter - width / 2, viewportWidth - width - margin));
+  const belowTop = triggerRect.bottom + 8;
+  const availableBelow = Math.max(0, viewportHeight - belowTop - margin);
+  const availableAbove = Math.max(0, triggerRect.top - margin - 8);
+  const openBelow = availableBelow >= Math.min(180, availableAbove);
+  const availableHeight = Math.max(100, Math.min(310, openBelow ? availableBelow : availableAbove));
+  const top = openBelow ? belowTop : Math.max(margin, triggerRect.top - availableHeight - 8);
 
   menu.style.left = left + "px";
   menu.style.top = top + "px";
