@@ -80,6 +80,8 @@ assert.match(shell, /chevron\.textContent = "⌃"/, "song server picker points u
 assert.match(shell, /menu\.showPopover\(\)/, "song server picker uses the browser top layer when opened");
 assert.match(shell, /menu\.hidePopover\(\)/, "song server picker leaves the browser top layer when closed");
 assert.match(shell, /positionServerPickerMenu\(wrapper\)/, "song server picker is positioned against its trigger");
+assert.match(shell, /triggerCenter - width \/ 2/, "server picker stays horizontally centered on its trigger when its menu is wider");
+assert.match(shell, /availableAbove[\s\S]*?openBelow[\s\S]*?triggerRect\.top - availableHeight - 8/, "server picker flips above the trigger when the lower viewport has insufficient room");
 const songsCss = await readFile(new URL("../../songs.css", import.meta.url), "utf8");
 assert.match(songsCss, /songs-toolbar select::picker\(select\)/, "song difficulty, level, and sort dropdowns have styled popups");
 assert.match(songsCss, /song-record select::picker\(select\)/, "song record dropdowns have styled popups");
