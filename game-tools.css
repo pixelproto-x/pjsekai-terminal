@@ -127,3 +127,12 @@ to{opacity:1;transform:translateY(0)}}
 #gameToolsRoot .gt-region-control select#gtRegion:focus-visible{outline:none;box-shadow:none}
 #gameToolsRoot .gt-rank-label select{min-height:38px;font-size:11px}
 @media(prefers-reduced-motion:reduce){#gameToolsRoot select{transition:none}}
+
+#gameToolsRoot,#gameToolsRoot #gtPanel,#gameToolsRoot .gt-cards{width:100%;max-width:none}
+#gameToolsRoot .gt-filters{width:100%;max-width:none}
+#gameToolsRoot .gt-art{position:relative}
+#gameToolsRoot .gt-card-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;z-index:-1}
+#gameToolsRoot .gt-card-image[hidden]{display:none}
+#gameToolsRoot .gt-art:has(.gt-card-image:not([hidden])){background:#25283a}
+#gameToolsRoot .gt-art:has(.gt-card-image:not([hidden])):after{z-index:0}
+#gameToolsRoot .gt-art b{position:relative;z-index:1}
