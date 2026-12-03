@@ -93,7 +93,7 @@ assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
 assert.match(html, /redesign-6th\.css\?v=20261115-shared-select-component-v1/, "shared dropdown stylesheet cache is refreshed");
-assert.match(html, /language\.js\?v=20261203-popover-position-fix-v2/, "settings-only dropdown script cache is refreshed");
+assert.match(html, /language\.js\?v=20261203-fixed-dropdown-scroll-v3/, "settings dropdown script cache is refreshed for fixed scroll positioning");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
@@ -104,7 +104,7 @@ assert.match(languageModule, /menu\.showPopover\(\)/, "appearance settings popup
 assert.match(languageModule, /enhanceStyledSelect\(document\.getElementById\("anniversaryCoverSelect"\)\)/, "anniversary selector uses the custom dropdown");
 assert.match(languageModule, /enhanceStyledSelect\(select\)/, "language selector uses the custom dropdown");
 assert.match(languageModule, /menu\.showPopover\(\)/, "settings dropdown popup uses the browser top layer");
-assert.match(languageModule, /menu\.style\.position = "fixed"/, "settings dropdown popup is viewport-positioned in the top layer");
+assert.match(languageModule, /setProperty\("position","fixed","important"\)/, "settings dropdown popup is viewport-positioned in the top layer");
 assert.match(app, /refreshStyledSelect\?\.\(select\)/, "anniversary selector label stays synchronized after programmatic cover changes");
 for (const year of ["1","2","3","4","5","6"]) {
   assert.match(html, new RegExp('<option value="' + year + '"'), year + " anniversary cover is selectable");
@@ -326,6 +326,7 @@ assert.match(gameToolsCss, /#gameToolsRoot \.gt-card-image\{position:absolute;in
 assert.match(languageModule, /setProperty\("inset","auto","important"\)/, "custom select popovers clear the browser centering inset");
 assert.match(languageModule, /setProperty\("margin","0","important"\)/, "custom select popovers disable automatic centering margins");
 assert.match(languageModule, /setProperty\("right","auto","important"\)/, "custom select popovers clear the opposing right edge");
+assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns keep their viewport position while the page scrolls");
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
 assert.match(gameToolsJs, /storage\.sekai\.best\/sekai-jp-assets\/character\/member\/thumbnail\/chara_rip\//, "card artwork uses the Sekai asset CDN path");
 assert.match(gameToolsCss, /\.game-tools-section,#gameToolsRoot,[\s\S]*?width:100%;max-width:none/, "game database containers expand across available width");
