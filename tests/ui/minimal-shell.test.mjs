@@ -313,3 +313,12 @@ assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{[\s\S]*?grid-template-col
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-art\{[\s\S]*?height:148px/, "card artwork is restored to a larger size");
 assert.match(html, /songs\.css\?v=20261115-native-select-repair-v3/, "native select repair stylesheet uses a fresh cache version");
 assert.match(html, /game-tools\.css\?v=20261115-rebuilt-native-dropdowns-v2/, "game-tool native picker styles use a fresh cache version");
+
+assert.match(languageModule, /const anchor = wrapper\.closest\("#gameToolsRoot"\) \? trigger : wrapper/, "game-tool dropdowns use the visible trigger as their positioning anchor");
+assert.match(languageModule, /const top = rect\.bottom \+ gap/, "game-tool dropdowns always open below their trigger");
+assert.doesNotMatch(languageModule.slice(languageModule.indexOf("const anchor = wrapper.closest"), languageModule.indexOf("const close =")), /openBelow|rect\.top - maxHeight/, "game-tool dropdowns never flip above the trigger");
+assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
+assert.match(gameToolsJs, /class="gt-card-image"[^>]*loading="lazy"/, "card artwork loads lazily");
+assert.match(gameToolsJs, /classList\.contains\("gt-card-image"\).*target\.hidden=true/, "failed card artwork falls back to the card background");
+assert.match(gameToolsCss, /#gameToolsRoot,#gameToolsRoot #gtPanel,#gameToolsRoot \.gt-cards\{width:100%;max-width:none\}/, "game database panels use the full available width");
+assert.match(gameToolsCss, /#gameToolsRoot \.gt-card-image\{position:absolute;inset:0;width:100%;height:100%;object-fit:cover/, "card artwork fills the visual card area");
