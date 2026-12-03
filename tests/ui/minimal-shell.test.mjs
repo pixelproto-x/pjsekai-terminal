@@ -322,3 +322,10 @@ assert.match(gameToolsJs, /class="gt-card-image"[^>]*loading="lazy"/, "card artw
 assert.match(gameToolsJs, /classList\.contains\("gt-card-image"\).*target\.hidden=true/, "failed card artwork falls back to the card background");
 assert.match(gameToolsCss, /#gameToolsRoot,#gameToolsRoot #gtPanel,#gameToolsRoot \.gt-cards\{width:100%;max-width:none\}/, "game database panels use the full available width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-card-image\{position:absolute;inset:0;width:100%;height:100%;object-fit:cover/, "card artwork fills the visual card area");
+
+assert.match(languageModule, /setProperty\("inset","auto","important"\)/, "custom select popovers clear the browser centering inset");
+assert.match(languageModule, /setProperty\("margin","0","important"\)/, "custom select popovers disable automatic centering margins");
+assert.match(languageModule, /setProperty\("right","auto","important"\)/, "custom select popovers clear the opposing right edge");
+assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
+assert.match(gameToolsJs, /storage\.sekai\.best\/sekai-jp-assets\/character\/member\/thumbnail\/chara_rip\//, "card artwork uses the Sekai asset CDN path");
+assert.match(gameToolsCss, /\.game-tools-section,#gameToolsRoot,[\s\S]*?width:100%;max-width:none/, "game database containers expand across available width");
