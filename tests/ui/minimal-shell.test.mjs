@@ -93,7 +93,7 @@ assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
 assert.match(html, /redesign-6th\.css\?v=20261115-shared-select-component-v1/, "shared dropdown stylesheet cache is refreshed");
-assert.match(html, /language\.js\?v=20261203-game-dropdown-anchor-v1/, "settings-only dropdown script cache is refreshed");
+assert.match(html, /language\.js\?v=20261203-popover-position-fix-v2/, "settings-only dropdown script cache is refreshed");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
@@ -312,7 +312,7 @@ assert.doesNotMatch(gameToolsJs, /pointerup|field\.focus\(\{preventScroll:true\}
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, "card grid uses larger two-column desktop layout");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-art\{[\s\S]*?height:148px/, "card artwork is restored to a larger size");
 assert.match(html, /songs\.css\?v=20261115-native-select-repair-v3/, "native select repair stylesheet uses a fresh cache version");
-assert.match(html, /game-tools\.css\?v=20261203-card-art-layout-v1/, "game-tool native picker styles use a fresh cache version");
+assert.match(html, /game-tools\.css\?v=20261203-database-width-fix-v2/, "game-tool native picker styles use a fresh cache version");
 
 assert.match(languageModule, /const anchor = wrapper\.closest\("#gameToolsRoot"\) \? trigger : wrapper/, "game-tool dropdowns use the visible trigger as their positioning anchor");
 assert.match(languageModule, /const top = rect\.bottom \+ gap/, "game-tool dropdowns always open below their trigger");
