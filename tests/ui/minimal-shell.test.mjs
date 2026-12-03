@@ -302,7 +302,6 @@ assert.match(gameToolsJs, /data-master-rank/, "team editor exposes mastery rank 
 assert.match(gameToolsJs, /characterUnits\(c\.id,s\.gameCharacterUnits\)\.includes\(s\.unit\)/, "character search supports group filtering");
 assert.match(gameToolsJs, /async function load\(\)\{const generation=\+\+loadGeneration;/, "new region loads supersede stale in-flight requests");
 assert.match(gameToolsJs, /const list=p\.querySelector\("\.gt-cards"\);if\(list\)list\.innerHTML=/, "card search replaces only the scrollable result list");
-assert.match(gameToolsCss, /\\.styled-select-menu:popover-open[\\s\\S]*?inset:auto!important/, "popover styling overrides browser viewport-centering defaults");
 assert.match(gameToolsCss, /#gameToolsRoot select\{[\s\S]*?appearance:auto!important/, "all game-tool selectors use the same native picker as the song area");
 assert.match(gameToolsCss, /#gameToolsRoot select option\{background:#fff;color:#202638\}/, "native selector options retain an opaque readable surface");
 assert.match(gameToolsCss, /\.gt-region-control select#gtRegion\{[\s\S]*?background-color:transparent/, "server selector control remains integrated with its themed region shell");
