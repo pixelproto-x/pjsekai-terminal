@@ -109,8 +109,7 @@
     const placeMenu = () => {
       // Anchor the popup to the complete visible select field, not the hidden
       // native select or an assumed viewport position.
-      const anchor = wrapper.closest("#gameToolsRoot") ? trigger : wrapper;
-      const rect = anchor.getBoundingClientRect();
+      const rect = trigger.getBoundingClientRect();
       const margin = 8;
       const gap = 7;
       const viewportWidth = window.innerWidth;
@@ -120,13 +119,21 @@
       const top = rect.bottom + gap;
       const availableBelow = Math.max(0, viewportHeight - top - margin);
       const maxHeight = Math.min(310, availableBelow);
-      menu.style.position = "fixed";
-      menu.style.zIndex = "2147483647";
-      menu.style.left = left + "px";
-      menu.style.width = width + "px";
-      menu.style.maxHeight = maxHeight + "px";
-      menu.style.top = top + "px";
-      menu.style.overflowY = "auto";
+      menu.style.setProperty("position","fixed","important");
+      menu.style.setProperty("z-index","2147483647","important");
+      menu.style.setProperty("inset","auto","important");
+      menu.style.setProperty("left",left+"px","important");
+      menu.style.setProperty("right","auto","important");
+      menu.style.setProperty("top",top+"px","important");
+      menu.style.setProperty("bottom","auto","important");
+      menu.style.setProperty("width",width+"px","important");
+      menu.style.setProperty("min-width",width+"px","important");
+      menu.style.setProperty("max-width",width+"px","important");
+      menu.style.setProperty("max-height",maxHeight+"px","important");
+      menu.style.setProperty("margin","0","important");
+      menu.style.setProperty("transform","none","important");
+      menu.style.setProperty("translate","none","important");
+      menu.style.setProperty("overflow-y","auto","important");
     };
 
     const close = (restoreFocus = false) => {
@@ -136,7 +143,7 @@
       menu.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
       wrapper.classList.remove("is-open");
-      ["position", "z-index", "left", "top", "width", "max-height", "overflow-y"].forEach((property) => menu.style.removeProperty(property));
+      ["position", "z-index", "inset", "left", "right", "top", "bottom", "width", "min-width", "max-width", "max-height", "margin", "transform", "translate", "overflow-y"].forEach((property) => menu.style.removeProperty(property));
       if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
 
