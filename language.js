@@ -109,26 +109,23 @@
     const placeMenu = () => {
       // Anchor the popup to the complete visible select field, not the hidden
       // native select or an assumed viewport position.
-      const rect = wrapper.getBoundingClientRect();
+      const anchor = wrapper.closest("#gameToolsRoot") ? trigger : wrapper;
+      const rect = anchor.getBoundingClientRect();
       const margin = 8;
       const gap = 7;
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
-      const width = Math.min(rect.width, viewportWidth - margin * 2);
+      const width = Math.min(Math.max(160, rect.width), viewportWidth - margin * 2);
       const left = Math.max(margin, Math.min(rect.left, viewportWidth - width - margin));
-      const below = Math.max(0, viewportHeight - rect.bottom - gap - margin);
-      const above = Math.max(0, rect.top - gap - margin);
-      const openBelow = below >= Math.min(180, above) || below >= above;
-      const available = openBelow ? below : above;
-      const maxHeight = Math.max(120, Math.min(310, available));
+      const top = rect.bottom + gap;
+      const availableBelow = Math.max(0, viewportHeight - top - margin);
+      const maxHeight = Math.min(310, availableBelow);
       menu.style.position = "fixed";
       menu.style.zIndex = "2147483647";
       menu.style.left = left + "px";
       menu.style.width = width + "px";
       menu.style.maxHeight = maxHeight + "px";
-      menu.style.top = openBelow
-        ? rect.bottom + gap + "px"
-        : Math.max(margin, rect.top - maxHeight - gap) + "px";
+      menu.style.top = top + "px";
       menu.style.overflowY = "auto";
     };
 
