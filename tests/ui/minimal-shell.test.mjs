@@ -314,9 +314,9 @@ assert.match(gameToolsCss, /#gameToolsRoot \.gt-art\{[\s\S]*?height:148px/, "car
 assert.match(html, /songs\.css\?v=20261115-native-select-repair-v3/, "native select repair stylesheet uses a fresh cache version");
 assert.match(html, /game-tools\.css\?v=20261203-database-width-fix-v2/, "game-tool native picker styles use a fresh cache version");
 
-assert.match(languageModule, /const anchor = wrapper\.closest\("#gameToolsRoot"\) \? trigger : wrapper/, "game-tool dropdowns use the visible trigger as their positioning anchor");
-assert.match(languageModule, /const top = rect\.bottom \+ gap/, "game-tool dropdowns always open below their trigger");
-assert.doesNotMatch(languageModule.slice(languageModule.indexOf("const anchor = wrapper.closest"), languageModule.indexOf("const close =")), /openBelow|rect\.top - maxHeight/, "game-tool dropdowns never flip above the trigger");
+assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "all shared dropdowns use the visible trigger as their positioning anchor");
+assert.match(languageModule, /const top = rect\.bottom \+ gap/, "shared dropdowns open directly below their trigger");
+assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns retain their fixed viewport position during page scrolling");
 assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
 assert.match(gameToolsJs, /class="gt-card-image"[^>]*loading="lazy"/, "card artwork loads lazily");
 assert.match(gameToolsJs, /classList\.contains\("gt-card-image"\).*target\.hidden=true/, "failed card artwork falls back to the card background");
