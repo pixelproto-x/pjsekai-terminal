@@ -136,3 +136,11 @@ to{opacity:1;transform:translateY(0)}}
 #gameToolsRoot .gt-art:has(.gt-card-image:not([hidden])){background:#25283a}
 #gameToolsRoot .gt-art:has(.gt-card-image:not([hidden])):after{z-index:0}
 #gameToolsRoot .gt-art b{position:relative;z-index:1}
+
+.game-tools-section,#gameToolsRoot,#gameToolsRoot .gt-head,#gameToolsRoot .gt-tabs,#gameToolsRoot .gt-status,#gameToolsRoot #gtPanel,#gameToolsRoot .gt-filters,#gameToolsRoot .gt-cards{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box}
+#gameToolsRoot .gt-head{display:flex}
+#gameToolsRoot .gt-tabs{display:flex}
+#gameToolsRoot .gt-filters{display:grid;grid-template-columns:minmax(0,1.45fr) repeat(4,minmax(0,1fr))}
+#gameToolsRoot .gt-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.styled-select-menu:popover-open{position:fixed!important;inset:auto!important;right:auto!important;bottom:auto!important;margin:0!important;transform:none!important;translate:none!important}
+.styled-select-menu[popover]{inset:auto!important;margin:0!important}
