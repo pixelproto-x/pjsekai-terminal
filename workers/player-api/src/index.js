@@ -299,7 +299,7 @@ async function handleCommunity(request, env, origin, url) {
       isMine: Boolean(viewerSub && google_sub === viewerSub),
       likedByMe: Number(liked_by_me) > 0,
     }));
-    return json({ posts, nextCursor: hasMore ? String(posts[posts.length - 1].id) : null }, 200, origin, { cacheSeconds: 10 });
+    return json({ posts, nextCursor: hasMore ? String(posts[posts.length - 1].id) : null }, 200, origin, { cacheSeconds: viewerSub ? 0 : 10 });
   }
 
   if (request.method === "GET" && postMatch && postMatch[2] === "comments") {
@@ -335,10 +335,9 @@ async function handleCommunity(request, env, origin, url) {
     if (!await communityRateLimit(db, "community_posts", identity.sub, COMMUNITY_POST_LIMIT, 60)) {
       return json({ error: "POST_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
     }
-    await db.prepare(
-      "INSERT INTO community_posts (google_sub, nickname, category, content, created_at) VALUES (?, ?, ?, ?, ?)"
-    ).bind(identity.sub, nickname, category, content, new Date().toISOString()).run();
-    const row = await db.prepare("SELECT last_insert_rowid() AS id").first();
+    const row = await db.prepare(
+      "INSERT INTO community_posts (google_sub, nickname, category, content, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id"
+    ).bind(identity.sub, nickname, category, content, new Date().toISOString()).first();
     return json({ created: true, id: Number(row?.id || 0) }, 201, origin);
   }
 
@@ -354,10 +353,9 @@ async function handleCommunity(request, env, origin, url) {
     if (!await communityRateLimit(db, "community_comments", identity.sub, COMMUNITY_COMMENT_LIMIT, 60)) {
       return json({ error: "COMMENT_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
     }
-    await db.prepare(
-      "INSERT INTO community_comments (post_id, google_sub, nickname, content, created_at) VALUES (?, ?, ?, ?, ?)"
-    ).bind(postId, identity.sub, nickname, content, new Date().toISOString()).run();
-    const row = await db.prepare("SELECT last_insert_rowid() AS id").first();
+    const row = await db.prepare(
+      "INSERT INTO community_comments (post_id, google_sub, nickname, content, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id"
+    ).bind(postId, identity.sub, nickname, content, new Date().toISOString()).first();
     return json({ created: true, id: Number(row?.id || 0) }, 201, origin);
   }
 
