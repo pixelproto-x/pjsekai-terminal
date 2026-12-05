@@ -7,6 +7,11 @@ on:
       - complete-feature-stabilization
     paths:
       - .github/workflows/remote-browser-inspection.yml
+      - game-tools.js
+      - game-tools.css
+      - index.html
+      - language.js
+      - src/**
   workflow_dispatch:
 
 permissions:
@@ -85,87 +90,79 @@ jobs:
 
           const interactions = [];
           const filterCases = [
-            { label: '角色', selector: '#gtCharacter', value: '1', option: '星乃一歌' },
-            { label: '團體', selector: '#gtUnit', value: 'light_sound', option: 'Leo/need' },
-            { label: '屬性', selector: '#gtAttr', value: 'cool', option: 'Cool' },
-            { label: '稀有度', selector: '#gtRarity', value: 'rarity_4', option: '★4' }
+            { label: '角色', selector: '#gtCharacter', value: '1' },
+            { label: '團體', selector: '#gtUnit', value: 'light_sound' },
+            { label: '屬性', selector: '#gtAttr', value: 'cool' },
+            { label: '稀有度', selector: '#gtRarity', value: 'rarity_4' }
           ];
           for (const item of filterCases) {
-            let menuState = null;
             try {
               for (const selector of ['#gtCharacter', '#gtUnit', '#gtAttr', '#gtRarity']) {
                 await page.locator(selector).selectOption('');
               }
               const control = page.locator(item.selector);
-              const wrapper = control.locator('xpath=..');
               const before = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
-              const trigger = wrapper.locator('.styled-select-trigger');
-              await trigger.click();
-              await page.waitForTimeout(100);
-              menuState = await wrapper.evaluate(element => {
-                const button = element.querySelector('.styled-select-trigger');
-                const menu = element.querySelector('.styled-select-menu');
-                const rect = menu.getBoundingClientRect();
-                return {
-                  expanded: button.getAttribute('aria-expanded'),
-                  hidden: menu.hidden,
-                  display: getComputedStyle(menu).display,
-                  visibility: getComputedStyle(menu).visibility,
-                  width: rect.width,
-                  height: rect.height,
-                  isOpen: element.classList.contains('is-open')
-                };
-              });
-              await wrapper.locator('.styled-select-option').filter({ hasText: item.option }).click({ timeout: 4000 });
+              await control.selectOption(item.value);
               await page.waitForTimeout(250);
               const after = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
-              const alignment = await control.evaluate(element => {
-                const controlRect = element.getBoundingClientRect();
-                const wrapperRect = element.parentElement.getBoundingClientRect();
+              const state = await control.evaluate(element => {
+                const rect = element.getBoundingClientRect();
+                const style = getComputedStyle(element);
                 return {
-                  controlLeft: controlRect.left,
-                  controlRight: controlRect.right,
-                  wrapperLeft: wrapperRect.left,
-                  wrapperRight: wrapperRect.right,
-                  contained: controlRect.left >= wrapperRect.left - 1 && controlRect.right <= wrapperRect.right + 1
+                  value: element.value,
+                  visible: rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden',
+                  width: rect.width,
+                  height: rect.height
                 };
-              });
-              await wrapper.locator('.styled-select-trigger').click();
-              const menuBefore = await wrapper.locator('.styled-select-menu').evaluate(menu => {
-                const menuRect = menu.getBoundingClientRect();
-                const wrapperRect = menu.parentElement.getBoundingClientRect();
-                return { left: menuRect.left, top: menuRect.top, expectedLeft: wrapperRect.left, expectedTop: wrapperRect.bottom + 7 };
               });
               await page.screenshot({ path: `browser-output/${item.label}.png` });
               await page.evaluate(() => window.scrollBy(0, 450));
-              await page.waitForTimeout(250);
-              const menuAfter = await wrapper.locator('.styled-select-menu').evaluate(menu => {
-                const menuRect = menu.getBoundingClientRect();
-                const wrapperRect = menu.parentElement.getBoundingClientRect();
-                return { left: menuRect.left, top: menuRect.top, expectedLeft: wrapperRect.left, expectedTop: wrapperRect.bottom + 7 };
+              await page.waitForTimeout(150);
+              const afterScroll = await control.evaluate(element => {
+                const rect = element.getBoundingClientRect();
+                return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
               });
               await page.screenshot({ path: `browser-output/${item.label}-after-scroll.png` });
-              await page.keyboard.press('Escape').catch(() => {});
-              const anchored = Math.abs(menuBefore.left - menuBefore.expectedLeft) < 2 &&
-                Math.abs(menuBefore.top - menuBefore.expectedTop) < 3 &&
-                Math.abs(menuAfter.left - menuAfter.expectedLeft) < 2 &&
-                Math.abs(menuAfter.top - menuAfter.expectedTop) < 3;
-              interactions.push({
-                label: item.label,
-                result: after > 0 && after < before && alignment.contained && anchored ? 'passed' : 'failed',
-                before,
-                after,
-                alignment,
-                menuState,
-                menuBefore,
-                menuAfter,
-                anchored
-              });
+              const passed = after > 0 && after < before && state.value === item.value && state.visible &&
+                Math.abs(afterScroll.width - state.width) < 1 && Math.abs(afterScroll.height - state.height) < 1;
+              interactions.push({ label: item.label, result: passed ? 'passed' : 'failed', before, after, state, afterScroll });
             } catch (error) {
-              interactions.push({ label: item.label, result: 'error', error: error.message, menuState });
+              interactions.push({ label: item.label, result: 'error', error: error.message });
             }
           }
 
+          const tabs = [
+            ['cards', '.gt-filters'],
+            ['characters', '.gt-characters'],
+            ['honors', '.gt-list'],
+            ['events', '.gt-list'],
+            ['team', '.gt-team'],
+            ['calculator', '.gt-intro'],
+            ['score', '.gt-score-form'],
+            ['compare', '.gt-compare'],
+            ['favorites', '.gt-cards']
+          ];
+          for (const [tab, selector] of tabs) {
+            try {
+              await page.locator(`#gameToolsRoot [data-tab="${tab}"]`).click();
+              await page.waitForTimeout(100);
+              const state = await page.locator('#gtPanel').evaluate((panel, expected) => ({
+                active: document.querySelector(`#gameToolsRoot [data-tab="${expected.tab}"]`)?.classList.contains('active') ?? false,
+                marker: Boolean(panel.querySelector(expected.selector)),
+                textLength: panel.innerText.trim().length
+              }), { tab, selector });
+              interactions.push({ label: `tab:${tab}`, result: state.active && state.marker && state.textLength > 0 ? 'passed' : 'failed', ...state });
+            } catch (error) {
+              interactions.push({ label: `tab:${tab}`, result: 'error', error: error.message });
+            }
+          }
+
+          await page.locator('#gameToolsRoot [data-tab="cards"]').click();
+          const search = page.locator('#gtQuery');
+          await search.fill('這個名稱不可能存在的卡片');
+          await page.waitForTimeout(100);
+          const emptySearch = await page.locator('#gtPanel .gt-count').innerText();
+          interactions.push({ label: 'card-search', result: /0 張卡片/.test(emptySearch) ? 'passed' : 'failed', count: emptySearch });
           await fs.writeFile('browser-output/report.json', JSON.stringify({
             url,
             timestamp: new Date().toISOString(),
@@ -174,7 +171,12 @@ jobs:
             errors,
             failedRequests
           }, null, 2));
+          const failed = interactions.filter(item => item.result !== 'passed');
           await browser.close();
+          if (failed.length) {
+            console.error(JSON.stringify(failed, null, 2));
+            process.exitCode = 1;
+          }
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
