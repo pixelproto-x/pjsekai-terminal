@@ -260,10 +260,10 @@ function communityText(value, maxLength) {
   return String(value ?? "").replace(/\\r\\n?/g, "\\n").trim().slice(0, maxLength);
 }
 
-async function communityRateLimit(db, table, subject, limit, windowMinutes) {
+async function communityRateLimit(db, table, subject, limit, windowMinutes, column = "google_sub") {
   const since = new Date(Date.now() - windowMinutes * 60_000).toISOString();
   const row = await db.prepare(
-    "SELECT COUNT(*) AS total FROM " + table + " WHERE google_sub = ? AND created_at >= ?"
+    "SELECT COUNT(*) AS total FROM " + table + " WHERE " + column + " = ? AND created_at >= ?"
   ).bind(subject, since).first();
   return Number(row?.total || 0) < limit;
 }
@@ -395,7 +395,7 @@ async function handleCommunity(request, env, origin, url) {
     const targetTable = targetType === "post" ? "community_posts" : "community_comments";
     const target = await db.prepare("SELECT id FROM " + targetTable + " WHERE id = ? AND is_deleted = 0").bind(targetId).first();
     if (!target) return json({ error: "REPORT_TARGET_NOT_FOUND" }, 404, origin);
-    if (!await communityRateLimit(db, "community_reports", identity.sub, COMMUNITY_REPORT_LIMIT, 60)) {
+    if (!await communityRateLimit(db, "community_reports", identity.sub, COMMUNITY_REPORT_LIMIT, 60, "reporter_sub")) {
       return json({ error: "REPORT_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
     }
     await db.prepare(
