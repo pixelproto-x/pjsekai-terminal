@@ -48,7 +48,7 @@ function render(){
  root.addEventListener("click",click);
  root.addEventListener("change",change);
  root.addEventListener("input",input);
- root.addEventListener("error",event=>{const image=event.target;if(!(image instanceof HTMLImageElement)||!image.classList.contains("gt-card-image"))return;if(!image.dataset.fallbackTried){image.dataset.fallbackTried="1";const name=String(image.closest(".gt-card")?.querySelector("small")?.textContent||"").replace(/^卡片 ID：/,"");const card=s.cards.find(item=>String(item.id)===name);const asset=String(card?.assetbundleName||"").trim();if(asset){image.src="https://minio.dnaroma.eu/sekai-assets/thumbnail/chara_rip/"+encodeURIComponent(asset)+"_normal.png";return}}image.hidden=true},true);
+ root.addEventListener("error",event=>{const image=event.target;if(!(image instanceof HTMLImageElement)||!image.classList.contains("gt-card-image"))return;if(!image.dataset.fallbackTried){image.dataset.fallbackTried="1";const name=String(image.closest(".gt-card")?.querySelector("small")?.textContent||"").replace(/^卡片 ID：/,"");const card=s.cards.find(item=>String(item.id)===name);const asset=String(card?.assetbundleName||"").trim();if(asset){image.src="https://storage.exmeaning.com/sekai-jp-assets/character/member/"+encodeURIComponent(asset)+"/card_normal.webp";return}}image.hidden=true},true);
  root.dataset.bound="1";
 }
  panel();
