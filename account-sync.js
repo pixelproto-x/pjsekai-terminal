@@ -7,7 +7,7 @@ const SYNC_KEYS = [
   "sekaiTheme", "sekaiGlassOpacity", "pjskAnniversaryCover",
   "pjskSongFavorites", "pjskSongRecords", "pjskSongPlaylists",
   "pjskSongRegion", "pjskSongViewV1", "pjskUiStateV1",
-  "pjskLastPlayerLookup", "pjskSavedPlayersV2", "pjskPlayerHistoryV1"
+  "pjskLastPlayerLookup", "pjskSavedPlayersV2", "pjskPlayerHistoryV1", "pjskProgressCenterV1"
 ];
 
 let accessToken = "";
