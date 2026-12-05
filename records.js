@@ -232,5 +232,9 @@ if (sharedProgress) {
 }
 window.addEventListener("pjsk:player-loaded", render);
 window.addEventListener("pjsk:play-history-updated", renderPlayHistory);
-window.addEventListener("pjsk:cloud-data-applied", render);
+window.addEventListener("pjsk:cloud-data-applied", () => {
+  state = createProgressState(read(PROGRESS_STORAGE_KEY, {}));
+  render();
+  renderPlayHistory();
+});
 render();
