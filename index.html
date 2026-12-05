@@ -1299,6 +1299,25 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
           <div id="dojoOffsetSaved" class="dojo-result" aria-live="polite">尚無校準紀錄</div>
         </div>
       </section>
+      <section class="dojo-panel dojo-event-panel">
+        <h2>活動 EP 與體力規劃</h2>
+        <p>依演出模式、分數、歌曲基礎倍率、活動加成與體力倍率估算單場 EP 並推算目標所需場次</p>
+        <div class="dojo-event-grid">
+          <label>演出模式<select id="epMode"><option value="solo">個人 LIVE</option><option value="auto">AUTO LIVE</option><option value="multi" selected>多人 LIVE</option></select></label>
+          <label>歌曲基礎倍率<input id="epRate" type="number" min="1" max="200" value="100"></label>
+          <label>分數<input id="epScore" type="number" min="0" max="100000000" value="1000000"></label>
+          <label>隊伍綜合力<input id="epPower" type="number" min="1" max="2000000" value="250000"></label>
+          <label>活動加成 %<input id="epBonus" type="number" min="0" max="1000" value="250"></label>
+          <label>消耗體力<select id="epBoost"><option value="0">0 火</option><option value="1">1 火</option><option value="2">2 火</option><option value="3" selected>3 火</option><option value="4">4 火</option><option value="5">5 火</option><option value="6">6 火</option><option value="7">7 火</option><option value="8">8 火</option><option value="9">9 火</option><option value="10">10 火</option></select></label>
+          <label>歌曲秒數<input id="epSongSeconds" type="number" min="1" max="600" value="150"></label>
+          <label>每場間隔秒數<input id="epInterval" type="number" min="0" max="600" value="15"></label>
+          <label>目前 EP<input id="epCurrent" type="number" min="0" value="0"></label>
+          <label>目標 EP<input id="epTarget" type="number" min="1" value="150000"></label>
+          <label>目前體力<input id="epStamina" type="number" min="0" max="10" value="10"></label>
+        </div>
+        <div class="dojo-controls"><button id="epCalculate" type="button">計算活動進度</button></div>
+        <div id="epResult" class="dojo-result" aria-live="polite">輸入條件後計算活動 EP 和所需場次</div>
+      </section>
     </div>
   </section>
   <section class="page" data-page="records">
