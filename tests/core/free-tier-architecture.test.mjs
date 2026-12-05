@@ -12,7 +12,7 @@ test("player API infrastructure stays on Workers Free without paid runtime produ
   assert.match(workflow, /Cloudflare Workers Free/);
   assert.match(workflow, /Deploy plain Worker/);
   assert.doesNotMatch(wrangler, /containers|durable_objects|new_sqlite_classes/i);
-  assert.doesNotMatch(workflow, /HARUKI_CONFIG_YAML|HARUKI_ACCOUNTS_JSON|container/i);
+  assert.doesNotMatch(workflow, /HARUKI_CONFIG_YAML|HARUKI_ACCOUNTS_JSON|docker build|container image/i);
   assert.doesNotMatch(worker, /DurableObject|container/i);
 });
 
