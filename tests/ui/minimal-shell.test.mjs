@@ -92,8 +92,8 @@ assert.match(songsCss, /server-picker-close/, "song server dropdown has a closin
 assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
-assert.match(html, /redesign-6th\.css\?v=20261115-shared-select-component-v1/, "shared dropdown stylesheet cache is refreshed");
-assert.match(html, /language\.js\?v=20261205-dropdown-fixed-position-v5/, "dropdown script cache is refreshed after removing native popover positioning");
+assert.match(html, /redesign-6th\.css\?v=20261205-dropdown-wrapper-anchor-v6/, "shared dropdown stylesheet cache is refreshed for wrapper anchoring");
+assert.match(html, /language\.js\?v=20261205-dropdown-wrapper-anchor-v6/, "dropdown script cache is refreshed for wrapper anchoring");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
@@ -103,8 +103,8 @@ assert.match(languageModule, /menu\.showPopover\(\)/, "appearance settings popup
 
 assert.match(languageModule, /enhanceStyledSelect\(document\.getElementById\("anniversaryCoverSelect"\)\)/, "anniversary selector uses the custom dropdown");
 assert.match(languageModule, /enhanceStyledSelect\(select\)/, "language selector uses the custom dropdown");
-assert.match(languageModule, /menu\.showPopover\(\)/, "settings dropdown popup uses the browser top layer");
-assert.match(languageModule, /setProperty\("position","fixed","important"\)/, "settings dropdown popup is viewport-positioned in the top layer");
+assert.match(languageModule, /wrapper\.append\(menu\)/, "settings dropdown menus stay inside their trigger wrapper");
+assert.doesNotMatch(languageModule, /setProperty\("position","fixed","important"\)|getBoundingClientRect\(\)/, "settings dropdowns use normal anchored layout instead of viewport coordinates");
 assert.match(app, /refreshStyledSelect\?\.\(select\)/, "anniversary selector label stays synchronized after programmatic cover changes");
 for (const year of ["1","2","3","4","5","6"]) {
   assert.match(html, new RegExp('<option value="' + year + '"'), year + " anniversary cover is selectable");
@@ -315,9 +315,9 @@ assert.match(gameToolsCss, /#gameToolsRoot \.gt-art\{[\s\S]*?height:148px/, "car
 assert.match(html, /songs\.css\?v=20261115-native-select-repair-v3/, "native select repair stylesheet uses a fresh cache version");
 assert.match(html, /game-tools\.css\?v=20261205-custom-all-dropdowns-v1/, "game database dropdown styles use a fresh cache version");
 
-assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "all shared dropdowns use the visible trigger as their positioning anchor");
-assert.match(languageModule, /const top = rect\.bottom \+ gap/, "shared dropdowns open directly below their trigger");
-assert.match(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns stay anchored to their trigger while the page scrolls");
+assert.match(languageModule, /wrapper\.append\(menu\)/, "all shared dropdown menus remain anchored to their own controls");
+assert.match(css, /\.styled-select-menu\{[^}]*position:absolute;top:calc\(100% \+ 7px\);left:0;right:0/, "shared dropdown menus follow their controls naturally during page scrolling");
+assert.doesNotMatch(languageModule, /placeMenu\(|addEventListener\("scroll"/, "shared dropdowns do not use fragile manual viewport repositioning");
 assert.doesNotMatch(languageModule, /showPopover\(|hidePopover\(|setAttribute\("popover"/, "dropdown positioning does not depend on native popover top-layer placement");
 assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
 assert.match(gameToolsJs, /https:\/\/storage\.sekai\.best\/sekai-jp-assets\/character\/member\//, "full card artwork uses the working Sekai asset mirror");
@@ -330,7 +330,7 @@ assert.match(gameToolsCss, /#gameToolsRoot \.gt-card-image\{position:absolute;in
 assert.match(languageModule, /setProperty\("inset","auto","important"\)/, "custom select popovers clear the browser centering inset");
 assert.match(languageModule, /setProperty\("margin","0","important"\)/, "custom select popovers disable automatic centering margins");
 assert.match(languageModule, /setProperty\("right","auto","important"\)/, "custom select popovers clear the opposing right edge");
-assert.match(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns stay anchored to their trigger while the page scrolls");
+assert.match(languageModule, /wrapper\.append\(menu\)/, "all dropdown menus remain in their own anchor containers");
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
 assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
 assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
