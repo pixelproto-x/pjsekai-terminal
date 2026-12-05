@@ -9,6 +9,8 @@ on:
       - .github/workflows/remote-browser-inspection.yml
       - game-tools.js
       - game-tools.css
+      - records.js
+      - records.css
       - index.html
       - language.js
       - src/**
@@ -236,6 +238,35 @@ jobs:
           interactions.push({ label: 'mobile-filter-scroll', result: mobilePassed ? 'passed' : 'failed', before: mobileBefore, after: mobileAfter, count: mobileCount, layout: mobileLayout });
           await mobile.screenshot({ path: 'browser-output/mobile.png', fullPage: true });
           await mobile.close();
+
+          await page.goto('http://127.0.0.1:4173/#records', { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('#progressGoalForm');
+          const recordsRoute = await page.locator('.page.active').getAttribute('data-page');
+          interactions.push({ label: 'progress-center-route', result: recordsRoute === 'records' ? 'passed' : 'failed', route: recordsRoute });
+          await page.locator('#progressGoalTitle').fill('CI 測試挑戰');
+          await page.locator('#progressGoalCategory').selectOption('song');
+          await page.locator('#progressGoalTarget').fill('2');
+          await page.locator('#progressGoalUnit').fill('首');
+          await page.locator('#progressGoalForm button[type="submit"]').click();
+          const createdGoal = await page.locator('.progress-goal-card').count();
+          await page.locator('.progress-goal-card [data-goal-action="plus"]').click();
+          const progressOne = await page.locator('.progress-goal-value').innerText();
+          await page.locator('.progress-goal-card [data-goal-action="complete"]').click();
+          const progressComplete = await page.locator('.progress-goal-value').innerText();
+          const achievementUnlocked = await page.locator('.progress-achievement.is-unlocked').count();
+          interactions.push({ label: 'challenge-create-progress-complete', result: createdGoal === 1 && /1 \/ 2/.test(progressOne) && /2 \/ 2/.test(progressComplete) && achievementUnlocked > 0 ? 'passed' : 'failed', createdGoal, progressOne, progressComplete, achievementUnlocked });
+          const activityCount = await page.locator('.progress-activity-row').count();
+          interactions.push({ label: 'progress-activity-history', result: activityCount >= 3 ? 'passed' : 'failed', activityCount });
+          await page.locator('#progressExport').click();
+          const exportStatus = await page.locator('#progressDataStatus').innerText();
+          interactions.push({ label: 'progress-backup-export', result: /備份檔已產生/.test(exportStatus) ? 'passed' : 'failed', status: exportStatus });
+          const progressMobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+          await progressMobile.goto('http://127.0.0.1:4173/#records', { waitUntil: 'domcontentloaded' });
+          await progressMobile.waitForSelector('#progressGoalForm');
+          const progressMobileLayout = await progressMobile.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, active: document.querySelector('.page.active')?.dataset.page }));
+          interactions.push({ label: 'progress-center-mobile-layout', result: progressMobileLayout.active === 'records' && progressMobileLayout.document <= progressMobileLayout.viewport ? 'passed' : 'failed', layout: progressMobileLayout });
+          await progressMobile.screenshot({ path: 'browser-output/progress-mobile.png', fullPage: true });
+          await progressMobile.close();
 
           await page.screenshot({ path: 'browser-output/final.png' });
           await fs.writeFile('browser-output/report.json', JSON.stringify({
