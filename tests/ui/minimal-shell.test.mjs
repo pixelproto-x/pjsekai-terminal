@@ -266,6 +266,8 @@ assert.match(html, /清晰<\/strong><small>介面更實更易讀<\/small><\/span
 assert.match(html, /\.opacity-range\{[^}]*touch-action:pan-y/, "opacity slider preserves vertical page scrolling");
 assert.match(html, /\.opacity-marker-rail\{position:absolute;z-index:2;/, "opacity marker dots render above the range input track");
 assert.match(html, /app-shell\.js\?v=20261123-dropdown-alignment-v7/, "app shell script cache is refreshed");
+assert.match(html, /app-shell\\.js\\?v=20261205-bottom-nav-indicator-slide-v1/, "bottom navigation fix forces browsers to fetch the updated app shell");
+assert.match(html, /bottom-bar \\.tab-indicator[\\s\\S]*?transition:left \\.45s[\\s\\S]*?!important/, "bottom navigation keeps its slide animation when reduced motion is enabled");
 assert.match(app, /opacityRange\?\.addEventListener\("pointerdown"/, "opacity slider uses pointer tracking for localized detent resistance");
 assert.match(app, /OPACITY_DETENTS = \[12, 22, 35, 48\]/, "opacity resistance is limited to the four marked values");
 assert.match(app, /OPACITY_DETENT_WIDTH = 2\.6/, "opacity resistance is confined to a narrow zone around each marker");
