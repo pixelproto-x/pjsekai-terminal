@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - complete-feature-stabilization
+      - fix/song-filter-active-state-test
     paths:
       - .github/workflows/remote-browser-inspection.yml
       - game-tools.js
