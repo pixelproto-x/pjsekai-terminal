@@ -16,6 +16,11 @@ on:
       - songs-mobile.js
       - records.js
       - records.css
+      - tests/ui/community.test.mjs
+      - workers/player-api/**
+      - player-lookup.js
+      - community.css
+      - community.js
       - index.html
       - language.js
       - tests/ui/sharing.test.mjs
@@ -434,6 +439,44 @@ jobs:
           const mobileSongListVisible = await mobileSongsPage.locator('#songList .song-card').first().isVisible();
           interactions.push({ label: 'mobile-song-panels', result: mobilePlaylistTabVisible && mobilePlaylistFormVisible && mobileSongListVisible ? 'passed' : 'failed', mobilePlaylistTabVisible, mobilePlaylistFormVisible, mobileSongListVisible });
           await mobileSongsPage.close();
+
+          const communityPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await communityPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/community/feed*', async route => {
+            const query = new URL(route.request().url()).searchParams.get('q') || '';
+            const posts = !query || '社群測試動態'.includes(query) ? [{
+              id: 7,
+              nickname: 'CI 玩家',
+              category: 'song',
+              content: '社群測試動態',
+              created_at: new Date().toISOString(),
+              comment_count: 0,
+              like_count: 2,
+              likedByMe: false,
+              isMine: false
+            }] : [];
+            await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ posts, nextCursor: null }) });
+          });
+          await communityPage.goto('http://127.0.0.1:4173/#community', { waitUntil: 'domcontentloaded' });
+          await communityPage.waitForSelector('.community-post');
+          const communityPostText = await communityPage.locator('.community-post').innerText();
+          await communityPage.locator('#communitySearch').fill('社群測試');
+          await communityPage.locator('#communitySearchForm').evaluate(form => form.requestSubmit());
+          await communityPage.waitForTimeout(150);
+          const communitySearchCount = await communityPage.locator('.community-post').count();
+          const communityAuthDisabled = await communityPage.locator('#communityPublishButton').isDisabled();
+          interactions.push({ label: 'community-feed-search-and-guest-guard', result: communityPostText.includes('CI 玩家') && communitySearchCount === 1 && communityAuthDisabled ? 'passed' : 'failed', communityPostText, communitySearchCount, communityAuthDisabled });
+          await communityPage.close();
+
+          const communityMobilePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+          await communityMobilePage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/community/feed*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ posts: [], nextCursor: null }) }));
+          await communityMobilePage.goto('http://127.0.0.1:4173/#community', { waitUntil: 'domcontentloaded' });
+          const communityMobileLayout = await communityMobilePage.evaluate(() => ({
+            width: document.documentElement.scrollWidth,
+            viewport: window.innerWidth,
+            columns: getComputedStyle(document.querySelector('.community-layout')).gridTemplateColumns
+          }));
+          interactions.push({ label: 'community-mobile-layout', result: communityMobileLayout.width <= communityMobileLayout.viewport && communityMobileLayout.columns.split(' ').length === 1 ? 'passed' : 'failed', ...communityMobileLayout });
+          await communityMobilePage.close();
 
           const profilePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           await profilePage.route('https://pjsekai-player-api.a0983439343.workers.dev/**', route => {
