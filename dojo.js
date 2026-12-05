@@ -287,10 +287,14 @@ function calculateEventPoints() {
   const bonus = Math.max(0, number($("#epBonus").value));
   const boost = Math.max(0, Math.min(10, Math.floor(number($("#epBoost").value))));
   const multiplier = boostMultipliers[boost];
-  const scorePart = mode === "multi"
+  const cooperative = mode === "multi" || mode === "cheerful";
+  const scorePart = cooperative
     ? Math.floor((score + 0.075 * power * 5) / 17000) + 123
     : 100 + Math.floor(score / 20000);
-  const baseEp = Math.floor(scorePart * rate / 100 * (1 + bonus / 100));
+  const rawBaseEp = Math.floor(scorePart * rate / 100 * (1 + bonus / 100));
+  const life = Math.max(0, Math.min(1000, number($("#epLife").value, 800)));
+  const lifeRate = Math.min(135, Math.max(125, 115 + life / 50));
+  const baseEp = mode === "cheerful" ? Math.floor(rawBaseEp * lifeRate / 100) : rawBaseEp;
   const epPerRun = baseEp * multiplier;
   const current = Math.max(0, number($("#epCurrent").value));
   const target = Math.max(0, number($("#epTarget").value));
@@ -310,7 +314,7 @@ function calculateEventPoints() {
   $("#epResult").textContent = "單場約 " + format(epPerRun) + " EP｜還差 " + format(remaining) + " EP｜約需 " + format(runs) + " 場｜連續遊玩時間約 " + timeText + "｜扣除估算自然回復後仍需補充約 " + format(extraEnergy) + " 點體力。自然回復以每小時 2 點估算，未計入道具、等級升級或體力溢出。";
 }
 $("#epCalculate")?.addEventListener("click", calculateEventPoints);
-for (const id of ["epMode", "epRate", "epScore", "epPower", "epBonus", "epBoost", "epSongSeconds", "epInterval", "epCurrent", "epTarget", "epStamina"]) {
+for (const id of ["epMode", "epRate", "epScore", "epPower", "epBonus", "epBoost", "epSongSeconds", "epInterval", "epCurrent", "epTarget", "epStamina", "epLife"]) {
   $("#" + id)?.addEventListener("change", calculateEventPoints);
 }
 calculateEventPoints();
