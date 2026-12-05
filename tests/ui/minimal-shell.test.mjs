@@ -320,8 +320,8 @@ assert.match(css, /\.styled-select-menu\{[^}]*position:absolute;top:calc\(100% \
 assert.doesNotMatch(languageModule, /placeMenu\(|addEventListener\("scroll"/, "shared dropdowns do not use fragile manual viewport repositioning");
 assert.doesNotMatch(languageModule, /showPopover\(|hidePopover\(|setAttribute\("popover"/, "dropdown positioning does not depend on native popover top-layer placement");
 assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
-assert.match(gameToolsJs, /https:\/\/storage\.sekai\.best\/sekai-jp-assets\/character\/member\//, "full card artwork uses the working Sekai asset mirror");
-assert.ok(gameToolsJs.includes("https://storage.exmeaning.com/sekai-jp-assets/character/member/"), "failed primary card images use the community mirror fallback");
+assert.match(gameToolsJs, /https:\/\/storage\.exmeaning\.com\/sekai-jp-assets\/character\/member\//, "card artwork uses the primary community mirror");
+assert.ok(gameToolsJs.includes("https://sekai-res.dnaroma.eu/sekai-assets/thumbnail/chara_rip/"), "failed card artwork falls back to the thumbnail mirror");
 assert.match(gameToolsJs, /class="gt-card-image"[^>]*loading="lazy"/, "card artwork loads lazily");
 assert.match(gameToolsJs, /fallbackTried[\s\S]*?image\.hidden=true/, "failed full card artwork retries a thumbnail before falling back to the card background");
 assert.match(gameToolsCss, /#gameToolsRoot,#gameToolsRoot #gtPanel,#gameToolsRoot \.gt-cards\{width:100%;max-width:none\}/, "game database panels use the full available width");
