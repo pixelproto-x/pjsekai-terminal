@@ -421,17 +421,21 @@ jobs:
           });
           const getSongFilterVisuals = async () => {
             await songsPage.mouse.move(1200, 850);
+            await songsPage.waitForTimeout(220);
             return songsPage.evaluate(() => ['songShowAll', 'songShowFavorites', 'songShowUnplayed', 'songRandom'].map(id => {
               const button = document.getElementById(id);
               const style = getComputedStyle(button);
-              return { id, active: button.classList.contains('active'), backgroundImage: style.backgroundImage, color: style.color };
+              return { id, active: button.classList.contains('active'), backgroundColor: style.backgroundColor, color: style.color };
             }));
           };
-          const hasCorrectSongFilterColors = (visuals, expectedId) =>
-            visuals.filter(item => item.active && item.backgroundImage.includes('linear-gradient') && item.color === 'rgb(255, 255, 255)').length === 1 &&
-            visuals.every(item => item.id === expectedId
-              ? item.active && item.backgroundImage.includes('linear-gradient') && item.color === 'rgb(255, 255, 255)'
-              : !item.active && item.backgroundImage === 'none' && item.color !== 'rgb(255, 255, 255)');
+          const hasCorrectSongFilterColors = (visuals, expectedId) => {
+            const active = visuals.filter(item => item.active);
+            const inactive = visuals.filter(item => !item.active);
+            return active.length === 1 &&
+              active[0].id === expectedId &&
+              active[0].color === 'rgb(255, 255, 255)' &&
+              inactive.every(item => item.backgroundColor !== active[0].backgroundColor && item.color !== 'rgb(255, 255, 255)');
+          };
           const favoriteFilterState = await getActiveSongFilter();
           const favoriteFilterVisuals = await getSongFilterVisuals();
           await songsPage.locator('#songRandom').click();
@@ -471,6 +475,24 @@ jobs:
             hasCorrectSongFilterColors(randomFromUnplayedVisuals, 'songRandom') &&
             hasCorrectSongFilterColors(restoredAllFilterVisuals, 'songShowAll');
           interactions.push({ label: 'song-filter-button-active-state-and-colors', result: songFilterButtonsPassed ? 'passed' : 'failed', favoriteFilterState, favoriteFilterVisuals, randomFromFavoritesState, randomFromFavoritesVisuals, randomFromFavoritesCount, allFilterState, allFilterVisuals, allFilterCount, unplayedFilterState, unplayedFilterVisuals, unplayedFilterCount, randomFromUnplayedState, randomFromUnplayedVisuals, randomFromUnplayedCount, restoredAllFilterState, restoredAllFilterVisuals });
+          const originalSongTheme = await songsPage.evaluate(() => document.body.dataset.sekaiTheme || null);
+          const themeFilterColorChecks = [];
+          for (const theme of ['virtual-singer', 'leo-need', 'more-more-jump', 'vivid-bad-squad', 'wonderlands-showtime', 'nightcord']) {
+            await songsPage.evaluate(value => { document.body.dataset.sekaiTheme = value; }, theme);
+            await songsPage.locator('#songShowAll').click();
+            const allColors = await getSongFilterVisuals();
+            await songsPage.locator('#songRandom').click();
+            const randomColors = await getSongFilterVisuals();
+            await songsPage.locator('#songShowAll').click();
+            const restoredColors = await getSongFilterVisuals();
+            themeFilterColorChecks.push({ theme, all: hasCorrectSongFilterColors(allColors, 'songShowAll'), random: hasCorrectSongFilterColors(randomColors, 'songRandom'), restored: hasCorrectSongFilterColors(restoredColors, 'songShowAll'), allColors, randomColors, restoredColors });
+          }
+          await songsPage.evaluate(theme => {
+            if (theme) document.body.dataset.sekaiTheme = theme;
+            else delete document.body.dataset.sekaiTheme;
+          }, originalSongTheme);
+          const allThemeFilterColorsPassed = themeFilterColorChecks.length === 6 && themeFilterColorChecks.every(item => item.all && item.random && item.restored);
+          interactions.push({ label: 'song-filter-colors-all-six-themes', result: allThemeFilterColorsPassed ? 'passed' : 'failed', themeFilterColorChecks });
           const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
           await recordSong.locator('[data-role="record-difficulty"]').selectOption('expert');
           await recordSong.locator('[data-role="record-status"]').selectOption('fc');
