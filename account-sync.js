@@ -5,7 +5,7 @@ const ACCESS_TOKEN_SESSION_KEY = "pjskGoogleAccessToken";
 const ACCESS_TOKEN_EXPIRES_AT_KEY = "pjskGoogleAccessTokenExpiresAt";
 const SYNC_KEYS = [
   "sekaiTheme", "sekaiGlassOpacity", "pjskAnniversaryCover",
-  "pjskSongFavorites", "pjskSongRecords", "pjskSongPlaylists",
+  "pjskSongFavorites", "pjskSongRecords", "pjskSongPlaylists", "pjskSongPlayHistoryV1",
   "pjskSongRegion", "pjskSongViewV1", "pjskUiStateV1",
   "pjskLastPlayerLookup", "pjskSavedPlayersV2", "pjskPlayerHistoryV1", "pjskProgressCenterV1"
 ];
