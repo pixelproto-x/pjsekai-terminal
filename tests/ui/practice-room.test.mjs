@@ -5,10 +5,10 @@ import { readFile } from "node:fs/promises";
 test("practice room exposes chart analysis, speed, mirror, section loops and offset calibration", async () => {
   const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   const script = await readFile(new URL("../../dojo.js", import.meta.url), "utf8");
-  for (const id of ["dojoFile", "dojoCanvas", "dojoSpeed", "dojoMirror", "dojoStart", "dojoEnd", "dojoMetronomeStart", "dojoTap", "epMode", "epRate", "epScore", "epPower", "epBonus", "epBoost", "epCurrent", "epTarget", "epLife", "epCalculate"]) {
+  for (const id of ["dojoFile", "dojoCanvas", "dojoSpeed", "dojoMirror", "dojoStart", "dojoEnd", "dojoMetronomeStart", "dojoTap", "dojoLaneHeatmap", "epNextRecovery", "epStaminaCountdown", "epMode", "epRate", "epScore", "epPower", "epBonus", "epBoost", "epCurrent", "epTarget", "epLife", "epCalculate"]) {
     assert.ok(html.includes('id="' + id + '"'));
   }
-  for (const feature of ["normalizeNotes", "analyze", "togglePlayback", "lanePosition", "scheduleBeat", "median", "calculateEventPoints", "boostMultipliers"]) {
+  for (const feature of ["normalizeNotes", "analyze", "togglePlayback", "lanePosition", "scheduleBeat", "median", "calculateEventPoints", "boostMultipliers", "laneCounts", "updateStaminaCountdown"]) {
     assert.ok(script.includes(feature));
   }
 });
