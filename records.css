@@ -53,3 +53,14 @@
 
 .progress-panel:has(.progress-goal-form:focus-within){position:relative;z-index:1000}
 .progress-goal-form select:focus{position:relative;z-index:1001}
+
+.page[data-page="records"]{position:relative;isolation:isolate;overflow:visible}
+.page[data-page="records"] .progress-panel{position:relative;z-index:1;overflow:visible}
+.page[data-page="records"] .progress-panel:has(.progress-goal-form:focus-within){z-index:2147483000}
+.page[data-page="records"] .progress-goal-form{position:relative;z-index:2}
+.page[data-page="records"] .progress-goal-form label{color:#26364f}
+.page[data-page="records"] .progress-goal-form input,.page[data-page="records"] .progress-goal-form select{color:#26364f!important;background-color:#f3f6fb!important;border-color:#aebbd0}
+.page[data-page="records"] .progress-goal-form select option{color:#26364f!important;background-color:#f3f6fb!important}
+.page[data-page="records"] .progress-panel :is(h2,h3,strong,p,span,small,label){color:inherit}
+.page[data-page="records"] .progress-section-heading h2,.page[data-page="records"] .progress-goal-top h3,.page[data-page="records"] .progress-goal-value,.page[data-page="records"] .progress-activity-row strong,.page[data-page="records"] .progress-play-history-row strong{color:#26364f}
+.page[data-page="records"] .progress-goal-meta,.page[data-page="records"] .progress-activity-row small,.page[data-page="records"] .progress-play-history-row span,.page[data-page="records"] .progress-play-history-row small,.page[data-page="records"] .progress-play-history-note,.page[data-page="records"] .progress-data-panel>p{color:#52627b}
