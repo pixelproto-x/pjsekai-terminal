@@ -358,6 +358,7 @@ $("#clearPlayerHistory")?.addEventListener("click", () => {
 });
 renderSaved();
 renderHistory();
+renderSharedComparison();
 
 const shared = new URLSearchParams(location.search);
 const sharedUid = shared.get("player");
