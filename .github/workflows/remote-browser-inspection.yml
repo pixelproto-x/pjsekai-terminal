@@ -268,6 +268,35 @@ jobs:
           await progressMobile.screenshot({ path: 'browser-output/progress-mobile.png', fullPage: true });
           await progressMobile.close();
 
+          const teamPayload = Buffer.from(JSON.stringify({ region: 'tw', name: 'CI 分享隊伍', slots: ['4', '', '', '', ''], masterRanks: { '4': 2 } })).toString('base64');
+          const teamSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await teamSharePage.goto('http://127.0.0.1:4173/?team=' + encodeURIComponent(teamPayload) + '#game-tools', { waitUntil: 'domcontentloaded' });
+          await teamSharePage.waitForSelector('#gtPanel [data-slot-input="0"]', { timeout: 90000 });
+          const sharedTeamValue = await teamSharePage.locator('#gtPanel [data-slot-input="0"]').inputValue();
+          const sharedTeamName = await teamSharePage.locator('#gtTeamName').inputValue();
+          interactions.push({ label: 'shared-team-import', result: sharedTeamValue.includes('#4') && sharedTeamName === 'CI 分享隊伍' ? 'passed' : 'failed', value: sharedTeamValue, name: sharedTeamName });
+          await teamSharePage.close();
+
+          const cardPayload = Buffer.from(JSON.stringify({ region: 'tw', ids: ['4', '6'] })).toString('base64');
+          const cardSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await cardSharePage.goto('http://127.0.0.1:4173/?cards=' + encodeURIComponent(cardPayload) + '#game-tools', { waitUntil: 'domcontentloaded' });
+          await cardSharePage.waitForSelector('#gtPanel [data-fav="4"]', { timeout: 90000 });
+          const sharedFavorite = await cardSharePage.locator('#gtPanel [data-fav="4"]').getAttribute('aria-pressed');
+          interactions.push({ label: 'shared-card-favorites-import', result: sharedFavorite === 'true' ? 'passed' : 'failed', favorite: sharedFavorite });
+          await cardSharePage.close();
+
+          await page.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('#songList [data-song-id]', { timeout: 90000 });
+          const sharedSongId = await page.locator('#songList [data-song-id]').first().getAttribute('data-song-id');
+          const playlistPayload = Buffer.from(JSON.stringify({ region: 'tw', name: 'CI 測試歌單', songIds: [Number(sharedSongId)] })).toString('base64');
+          const playlistSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          playlistSharePage.on('dialog', dialog => dialog.accept());
+          await playlistSharePage.goto('http://127.0.0.1:4173/?playlist=' + encodeURIComponent(playlistPayload) + '#songs', { waitUntil: 'domcontentloaded' });
+          await playlistSharePage.waitForSelector('.song-playlist', { timeout: 90000 });
+          const importedPlaylistText = await playlistSharePage.locator('.song-playlist').first().innerText();
+          interactions.push({ label: 'shared-song-playlist-import', result: importedPlaylistText.includes('分享 CI 測試歌單') ? 'passed' : 'failed', text: importedPlaylistText });
+          await playlistSharePage.close();
+
           await page.screenshot({ path: 'browser-output/final.png' });
           await fs.writeFile('browser-output/report.json', JSON.stringify({
             url,
