@@ -70,9 +70,7 @@ for (const difficulty of ["easy","normal","hard","expert","master","append"]) {
 assert.match(css, /position-area:block-end span-inline/, "native song selectors open below their controls");
 assert.match(css, /position-try-fallbacks:none/, "native song selectors do not flip upward");
 
-test("song cards provide a YouTube MV search link without requiring an API key", async () => {
-  const source = await readFile(new URL("../../songs.js", import.meta.url), "utf8");
-  assert.match(source, /youtube\.com\/results\?search_query=/);
-  assert.match(source, /Project SEKAI official MV/);
-  assert.match(source, /YouTube 搜尋 MV/);
-});
+const youtubeSource = await readFile(new URL("../../songs.js", import.meta.url), "utf8");
+assert.match(youtubeSource, /youtube\.com\/results\?search_query=/);
+assert.match(youtubeSource, /Project SEKAI official MV/);
+assert.match(youtubeSource, /YouTube 搜尋 MV/);
