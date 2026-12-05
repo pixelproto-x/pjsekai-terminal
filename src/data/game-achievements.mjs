@@ -59,8 +59,6 @@ export function extractPlayerHonorRows(profile) {
 }
 
 export function buildHonorCollection(catalog, playerRows) {
-  const normal = new Map(catalog.honors.map(item => [Number(item.id), item]));
-  const bonds = new Map(catalog.bondsHonors.map(item => [Number(item.id), item]));
   const bondWords = new Map(catalog.bondsHonorWords.map(item => [Number(item.id), item]));
   const groups = new Map(catalog.honorGroups.map(item => [Number(item.id), item]));
   const ownedNormal = new Map();
