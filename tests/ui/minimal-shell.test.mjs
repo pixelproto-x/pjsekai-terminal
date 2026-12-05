@@ -313,7 +313,7 @@ assert.doesNotMatch(gameToolsJs, /pointerup|field\.focus\(\{preventScroll:true\}
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, "card grid uses larger two-column desktop layout");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-art\{[\s\S]*?height:148px/, "card artwork is restored to a larger size");
 assert.match(html, /songs\.css\?v=20261115-native-select-repair-v3/, "native select repair stylesheet uses a fresh cache version");
-assert.match(html, /game-tools\.css\?v=20261205-database-layout-artwork-v4/, "game database layout and artwork styles use a fresh cache version");
+assert.match(html, /game-tools\.css\?v=20261205-custom-all-dropdowns-v1/, "game database dropdown styles use a fresh cache version");
 
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "all shared dropdowns use the visible trigger as their positioning anchor");
 assert.match(languageModule, /const top = rect\.bottom \+ gap/, "shared dropdowns open directly below their trigger");
