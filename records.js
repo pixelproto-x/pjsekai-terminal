@@ -71,7 +71,7 @@ function renderPlayHistory() {
   if (!root) return;
   const entries = read("pjskSongPlayHistoryV1", []);
   if (!Array.isArray(entries) || !entries.length) {
-    root.innerHTML = '<div class="progress-empty">尚未新增單次遊玩紀錄。前往歌曲頁選擇難度與結果，再按「記錄這次遊玩」。</div>';
+    root.innerHTML = '<div class="progress-empty">尚未新增單次遊玩紀錄 前往歌曲頁選擇難度與結果後按記錄這次遊玩</div>';
     return;
   }
   const regions = { jp: "日服", tw: "台服", en: "國際服", kr: "韓服", cn: "簡中服" };
