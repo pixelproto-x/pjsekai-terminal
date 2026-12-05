@@ -9,9 +9,10 @@
   const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "records"]);
   let page = "";
   let saved = null;
+  const sharedRoute = ["player", "compare", "team", "cards", "playlist", "progress"].some(key => new URLSearchParams(location.search).has(key));
   try {
     saved = JSON.parse(localStorage.getItem("pjskUiStateV1") || "null");
-    if (saved && validPages.has(saved.activePage)) page = saved.activePage;
+    if (!sharedRoute && saved && validPages.has(saved.activePage)) page = saved.activePage;
   } catch {}
   if (Number(saved?.scrollY) > 0) document.documentElement.dataset.restoreScroll = "pending";
   if (!page) {
