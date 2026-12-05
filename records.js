@@ -73,7 +73,7 @@ function renderGameHonorCollection(collection) {
     '<article class="progress-achievement' + (item.level > 0 ? ' is-unlocked' : '') + '">' +
       '<strong>' + escape(item.name) + '</strong>' +
       '<span>' + escape(item.group) + ' · ' + escape(item.type === "bonds" ? "羈絆稱號" : "遊戲稱號") + '</span>' +
-      '<small>' + (item.level > 0 ? "已取得 · Lv." + item.level + " / " + item.maxLevel : "尚未取得") + '</small>' +
+      '<small>' + (item.level === null ? "玩家資料未提供" : item.level > 0 ? "已取得 · Lv." + item.level + " / " + item.maxLevel : "尚未取得") + '</small>' +
     '</article>'
   ).join("");
 }
@@ -146,7 +146,7 @@ async function syncGameAchievements() {
     }
     currentHonorCollection = buildHonorCollection(catalog, playerRows);
     renderGameHonorCollection(currentHonorCollection);
-    achievementStatus.textContent = "已同步 " + region.toUpperCase() + " 玩家 " + uid + " 的稱號資料。遊戲目錄 " + currentHonorCollection.total + " 種，已取得 " + currentHonorCollection.owned + " 種。資料來源：" + (profile.source || "公開玩家資料 API") + " 與 Sekai Master DB。";
+    achievementStatus.textContent = "已同步 " + region.toUpperCase() + " 玩家 " + uid + " 的稱號資料。遊戲目錄 " + currentHonorCollection.total + " 種，已確認 " + currentHonorCollection.confirmed + " 種狀態，已取得 " + currentHonorCollection.owned + " 種。資料來源：" + (profile.source || "公開玩家資料 API") + " 與 Sekai Master DB。";
     try {
       localStorage.setItem("pjskLastPlayerLookup", JSON.stringify({ uid, region }));
     } catch {}
