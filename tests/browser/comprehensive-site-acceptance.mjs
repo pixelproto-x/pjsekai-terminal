@@ -15,7 +15,7 @@ async function record(name, fn) {
 }
 
 await record("five-region-live-game-database", async () => {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(base + "/#game-tools", { waitUntil: "domcontentloaded" });
@@ -54,7 +54,7 @@ await record("five-region-live-game-database", async () => {
 });
 
 await record("card-image-loading-fallback-and-collection", async () => {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
   await page.goto(base + "/#game-tools", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
     const status = document.querySelector("#gtStatus")?.textContent || "";
@@ -92,7 +92,7 @@ await record("card-image-loading-fallback-and-collection", async () => {
 });
 
 await record("practice-room-full-interaction", async () => {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
   await page.addInitScript(() => {
     class FakeAudioContext {
       constructor() { this.currentTime = 10; this.destination = {}; }
@@ -258,7 +258,7 @@ await record("mobile-layout-all-pages", async () => {
 });
 
 await record("community-authenticated-ui-interactions", async () => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
   await page.addInitScript(() => sessionStorage.setItem("pjskGoogleAccessToken", "mock-token"));
   let posts = [{
     id: 7,
