@@ -1,0 +1,143 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+import { ALLOWED_ORIGIN } from "../src/routes.mjs";
+
+const CLIENT_ID = "community-test-client.apps.googleusercontent.com";
+let tokenSequence = 0;
+
+function makeDatabase({ postCount = 0 } = {}) {
+  const state = { inserts: [], queries: [] };
+  return {
+    state,
+    prepare(sql) {
+      state.queries.push(sql);
+      return {
+        bind(...values) {
+          return {
+            async first() {
+              if (sql.includes("COUNT(*) AS total")) return { total: postCount };
+              if (sql.includes("RETURNING id")) {
+                state.inserts.push({ sql, values });
+                return { id: 91 };
+              }
+              return null;
+            },
+            async all() {
+              if (sql.includes("FROM community_posts")) return { results: [] };
+              if (sql.includes("FROM community_comments")) return { results: [] };
+              return { results: [] };
+            },
+            async run() {
+              state.inserts.push({ sql, values });
+              return { meta: { changes: 1 } };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+function authRequest(path, method = "GET", body) {
+  const token = "community-token-" + String(++tokenSequence);
+  return new Request("https://worker.example" + path, {
+    method,
+    headers: {
+      Origin: ALLOWED_ORIGIN,
+      Authorization: "Bearer " + token,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+function mockGoogle() {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    azp: CLIENT_ID,
+    sub: "community-user-123",
+    email: "not-stored@example.com",
+    email_verified: "true",
+    scope: "openid https://www.googleapis.com/auth/userinfo.email",
+    exp: String(Math.floor(Date.now() / 1000) + 3600),
+  }), { status: 200 });
+  return () => { globalThis.fetch = originalFetch; };
+}
+
+test("community feed is publicly readable and returns an empty state payload", async () => {
+  const db = makeDatabase();
+  const response = await worker.fetch(new Request("https://worker.example/api/community/feed", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), { USER_DATA_DB: db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { posts: [], nextCursor: null });
+});
+
+test("community feed limits page size and accepts search and cursor parameters", async () => {
+  const db = makeDatabase();
+  const response = await worker.fetch(new Request("https://worker.example/api/community/feed?limit=500&q=music&cursor=42", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), { USER_DATA_DB: db });
+  assert.equal(response.status, 200);
+  const query = db.state.queries[0];
+  assert.match(query, /LIMIT \\?/);
+});
+
+test("community posts require a verified Google account", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/api/community/posts", {
+    method: "POST",
+    headers: { Origin: ALLOWED_ORIGIN, "Content-Type": "application/json" },
+    body: JSON.stringify({ nickname: "Player", content: "Hello" }),
+  }), { USER_DATA_DB: makeDatabase(), GOOGLE_CLIENT_ID: CLIENT_ID });
+  assert.equal(response.status, 401);
+});
+
+test("community post creation stores only the chosen nickname and verified account subject", async () => {
+  const restore = mockGoogle();
+  const db = makeDatabase();
+  try {
+    const response = await worker.fetch(authRequest("/api/community/posts", "POST", {
+      nickname: "世界玩家",
+      category: "song",
+      content: "分享歌曲成果",
+    }), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { created: true, id: 91 });
+    const insert = db.state.inserts[0];
+    assert.match(insert.sql, /INSERT INTO community_posts/);
+    assert.equal(insert.values[0], "community-user-123");
+    assert.equal(insert.values[1], "世界玩家");
+    assert.equal(insert.values[2], "song");
+    assert.equal(insert.values[3], "分享歌曲成果");
+    assert.equal(insert.values.length, 5);
+  } finally {
+    restore();
+  }
+});
+
+test("community post rate limits are enforced before insertion", async () => {
+  const restore = mockGoogle();
+  const db = makeDatabase({ postCount: 5 });
+  try {
+    const response = await worker.fetch(authRequest("/api/community/posts", "POST", {
+      nickname: "Player",
+      content: "Too many posts",
+    }), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).error, "POST_RATE_LIMITED");
+    assert.equal(db.state.inserts.length, 0);
+  } finally {
+    restore();
+  }
+});
+
+test("community API supports preflight requests for read and write actions", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/api/community/posts", {
+    method: "OPTIONS",
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {});
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("access-control-allow-methods"), /POST/);
+  assert.match(response.headers.get("access-control-allow-methods"), /DELETE/);
+});
