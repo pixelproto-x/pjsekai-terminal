@@ -6,7 +6,7 @@ import { ALLOWED_ORIGIN } from "../src/routes.mjs";
 const CLIENT_ID = "community-test-client.apps.googleusercontent.com";
 let tokenSequence = 0;
 
-function makeDatabase({ postCount = 0, reportCount = 0, missingTarget = false } = {}) {
+function makeDatabase({ postCount = 0, commentCount = 0, reportCount = 0, distinctReportCount = 0, missingTarget = false, changes = 1, postRows = [], commentRows = [] } = {}) {
   const state = { inserts: [], queries: [] };
   return {
     state,
@@ -16,8 +16,8 @@ function makeDatabase({ postCount = 0, reportCount = 0, missingTarget = false } 
         bind(...values) {
           return {
             async first() {
-              if (sql.includes("COUNT(*) AS total")) return { total: sql.includes("community_reports") ? reportCount : postCount };
-              if (sql.includes("COUNT(DISTINCT reporter_sub)")) return { total: 0 };
+              if (sql.includes("COUNT(*) AS total")) return { total: sql.includes("community_reports") ? reportCount : sql.includes("community_comments") ? commentCount : postCount };
+              if (sql.includes("COUNT(DISTINCT reporter_sub)")) return { total: distinctReportCount };
               if (sql.includes("SELECT id FROM community_posts") || sql.includes("SELECT id FROM community_comments")) return missingTarget ? null : { id: 7 };
               if (sql.includes("RETURNING id")) {
                 state.inserts.push({ sql, values });
@@ -26,13 +26,13 @@ function makeDatabase({ postCount = 0, reportCount = 0, missingTarget = false } 
               return null;
             },
             async all() {
-              if (sql.includes("FROM community_posts")) return { results: [] };
-              if (sql.includes("FROM community_comments")) return { results: [] };
+              if (sql.includes("FROM community_posts")) return { results: postRows };
+              if (sql.includes("FROM community_comments")) return { results: commentRows };
               return { results: [] };
             },
             async run() {
               state.inserts.push({ sql, values });
-              return { meta: { changes: 1 } };
+              return { meta: { changes } };
             },
           };
         },
