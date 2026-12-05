@@ -327,5 +327,8 @@ assert.match(languageModule, /setProperty\("margin","0","important"\)/, "custom 
 assert.match(languageModule, /setProperty\("right","auto","important"\)/, "custom select popovers clear the opposing right edge");
 assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns keep their viewport position while the page scrolls");
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
-assert.match(gameToolsJs, /sekai-res\.dnaroma\.eu\/sekai-assets\/thumbnail\/chara_rip\//, "card artwork uses the Sekai asset CDN path");
-assert.match(gameToolsCss, /\.game-tools-section,#gameToolsRoot,[\s\S]*?width:100%;max-width:none/, "game database containers expand across available width");
+assert.match(gameToolsJs, /sekai-res\.dnaroma\.eu\/file\/sekai-assets\/character\/member\//, "card artwork uses the full card asset path");
+assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
+assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:calc\(100vw - 96px\)/, "game database page expands to the available viewport width");
+assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{display:grid;grid-template-columns:repeat\(auto-fit/, "card grid adapts to the expanded database width");
+assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{[^}]*max-height:none;height:auto;overflow:visible/, "card grid uses the page scroll instead of a nested scroll area");
