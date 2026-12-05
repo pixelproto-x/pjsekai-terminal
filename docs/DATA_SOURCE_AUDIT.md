@@ -1,22 +1,29 @@
-# Public player data source audit
+# 玩家資料來源與免費架構稽核
 
-## Current implementation
+## 目前實作
 
-- The website uses the Cloudflare Worker at `https://pjsekai-player-api.a0983439343.workers.dev`.
-- The Worker adapter is being migrated to the self-hosted Haruki Sekai API v6.33.0 container.
-- The public browser route remains `GET /api/{region}/user/{uid}/profile` for `jp`, `tw`, `en`, `kr`, and `cn`.
-- The Worker maps that route to Haruki v6's `GET /api/{region}/{uid}/profile` endpoint and wraps the response for the existing website.
-- The browser no longer calls the legacy public Haruki endpoint or the Taiwan-only HiSekai endpoint directly.
+- 網站前端部署於 GitHub Pages。
+- 玩家資料請求經由 `https://pjsekai-player-api.a0983439343.workers.dev`。
+- Worker 使用 Cloudflare Workers Free 一般執行環境，不需要 Containers 或 Durable Objects。
+- 台服優先使用 HiSekai 公開玩家資料端點，並以 Haruki 公開 Suite API 作為備援。
+- 日服、國際服、韓服、簡中服使用 Haruki 公開 Suite API。
+- 自動判斷伺服器會檢查五服；若多服同時找到相同 UID 或任一區服無法判斷，會回報不確定，不會猜測。
+- 玩家資料查詢不要求訪客提供遊戲密碼。
 
-## Data and privacy
+## 帳號同步
 
-- Lookup is by numeric public UID; no game password is requested from the visitor.
-- The self-hosted Haruki service requires operator-configured region API settings, encryption values, and account sessions.
-- Operator credentials belong only in encrypted Cloudflare Worker Secrets and are passed to the container at startup. They must not be committed to the repository or pasted into chat.
-- The service does not fabricate missing profile fields. The UI displays only fields recognizable in the returned public profile data.
+- 帳號同步 API 使用 Cloudflare D1。
+- D1 可在 Workers Free 方案使用，但受每日讀寫額度與儲存額度限制。
+- Google OAuth 用戶端 ID 是公開識別設定；任何私密憑證仍不得寫入前端或提交到 GitHub。
+- 免費額度用盡時，同步功能可能暫時不可用；不得自動切換到付費服務。
 
-## Verification limits
+## 零付費架構限制
 
-- The repository-side Haruki v6.33.0 container integration is prepared, but the live migration is not complete until the Workers Paid plan and the two required Worker Secrets are configured.
-- A successful GitHub Pages build or Worker deployment does not prove that all five game regions can log in.
-- Production verification must confirm Haruki reports version `6.33.0` and healthy sessions for all five regions.
+正式環境不得依賴 Workers Paid、Containers、Durable Objects、付費主機、付費 API 或付費資料庫。GitHub Actions 的部署 Secrets 僅用於授權部署，不是付費服務。
+
+## 尚需真實環境確認的項目
+
+- 五服上游的實際可用性會隨第三方服務變動，必須分區服監測。
+- 測試 UID 回傳 403、404 或 429 時，不代表程式一定故障；應依狀態區分非公開資料、查無玩家與速率限制。
+- 只有取得有效公開玩家資料並驗證回應欄位後，才可將該區服標記為真實查詢通過。
+- D1 雲端同步必須以實際 Google 登入與資料讀寫測試驗證；單元測試不能代替正式環境驗證。
