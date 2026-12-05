@@ -29,7 +29,13 @@ jobs:
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
       - name: Start local website
-        run: python3 -m http.server 4173 --directory . >/tmp/pjsekai-http.log 2>&1 &
+        run: |
+          python3 -m http.server 4173 --directory . >/tmp/pjsekai-http.log 2>&1 &
+          for attempt in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Inspect website interactions
         run: |
           mkdir -p browser-output
@@ -115,7 +121,13 @@ jobs:
           for (let i = 0; i < imageCount; i++) {
             const image = images.nth(i);
             await image.scrollIntoViewIfNeeded();
-            await page.waitForFunction(element => element.complete, await image.elementHandle(), { timeout: 7000 }).catch(() => {});
+            await image.evaluate(element => new Promise(resolve => {
+              if (element.complete) return resolve();
+              const finish = () => resolve();
+              element.addEventListener('load', finish, { once: true });
+              element.addEventListener('error', finish, { once: true });
+              setTimeout(finish, 7000);
+            }));
             imageResults.push(await image.evaluate(element => ({
               src: element.currentSrc || element.src,
               loaded: element.complete && element.naturalWidth > 0,
