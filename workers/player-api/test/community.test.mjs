@@ -6,7 +6,7 @@ import { ALLOWED_ORIGIN } from "../src/routes.mjs";
 const CLIENT_ID = "community-test-client.apps.googleusercontent.com";
 let tokenSequence = 0;
 
-function makeDatabase({ postCount = 0 } = {}) {
+function makeDatabase({ postCount = 0, reportCount = 0, missingTarget = false } = {}) {
   const state = { inserts: [], queries: [] };
   return {
     state,
@@ -16,7 +16,9 @@ function makeDatabase({ postCount = 0 } = {}) {
         bind(...values) {
           return {
             async first() {
-              if (sql.includes("COUNT(*) AS total")) return { total: postCount };
+              if (sql.includes("COUNT(*) AS total")) return { total: sql.includes("community_reports") ? reportCount : postCount };
+              if (sql.includes("COUNT(DISTINCT reporter_sub)")) return { total: 0 };
+              if (sql.includes("SELECT id FROM community_posts") || sql.includes("SELECT id FROM community_comments")) return missingTarget ? null : { id: 7 };
               if (sql.includes("RETURNING id")) {
                 state.inserts.push({ sql, values });
                 return { id: 91 };
@@ -127,6 +129,49 @@ test("community post rate limits are enforced before insertion", async () => {
     assert.equal(response.status, 429);
     assert.equal((await response.json()).error, "POST_RATE_LIMITED");
     assert.equal(db.state.inserts.length, 0);
+  } finally {
+    restore();
+  }
+});
+
+test("community reports require an existing target and are stored against the verified account", async () => {
+  const restore = mockGoogle();
+  const db = makeDatabase();
+  try {
+    const response = await worker.fetch(authRequest("/api/community/reports", "POST", {
+      targetType: "post",
+      targetId: 7,
+      reason: "測試檢舉",
+    }), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { reported: true, hidden: false });
+    const insert = db.state.inserts.find(item => item.sql.includes("community_reports"));
+    assert.equal(insert.values[0], "community-user-123");
+    assert.equal(insert.values[1], "post");
+    assert.equal(insert.values[2], 7);
+  } finally {
+    restore();
+  }
+});
+
+test("community reports are rate limited and unknown targets are rejected", async () => {
+  const restore = mockGoogle();
+  try {
+    const limitedDb = makeDatabase({ reportCount: 10 });
+    const limited = await worker.fetch(authRequest("/api/community/reports", "POST", {
+      targetType: "post",
+      targetId: 7,
+      reason: "測試檢舉",
+    }), { USER_DATA_DB: limitedDb, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(limited.status, 429);
+    const missingDb = makeDatabase({ missingTarget: true });
+    const missing = await worker.fetch(authRequest("/api/community/reports", "POST", {
+      targetType: "comment",
+      targetId: 999,
+      reason: "測試檢舉",
+    }), { USER_DATA_DB: missingDb, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(missing.status, 404);
+    assert.equal((await missing.json()).error, "REPORT_TARGET_NOT_FOUND");
   } finally {
     restore();
   }
