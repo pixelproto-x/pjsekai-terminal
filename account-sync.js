@@ -29,7 +29,8 @@ function showStatus(message) {
 
 function tokenExpiry(token) {
   try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    const value = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(value + "=".repeat((4 - value.length % 4) % 4)));
     return Number(payload.exp) * 1000;
   } catch {
     return 0;
