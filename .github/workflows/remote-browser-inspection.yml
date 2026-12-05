@@ -298,11 +298,13 @@ jobs:
           const sharedSongId = await songSourcePage.locator('#songList [data-song-id]').first().getAttribute('data-song-id');
           const playlistPayload = Buffer.from(JSON.stringify({ region: 'tw', name: 'CI 測試歌單', songIds: [Number(sharedSongId)] })).toString('base64');
           const playlistSharePage = songSourcePage;
-          playlistSharePage.on('dialog', dialog => dialog.accept());
+          await playlistSharePage.addInitScript(() => { window.confirm = () => true; });
           await playlistSharePage.goto('http://127.0.0.1:4173/?playlist=' + encodeURIComponent(playlistPayload) + '#songs', { waitUntil: 'domcontentloaded' });
-          await playlistSharePage.waitForSelector('.song-playlist', { timeout: 90000 });
-          const importedPlaylistText = await playlistSharePage.locator('.song-playlist').first().innerText();
-          interactions.push({ label: 'shared-song-playlist-import', result: importedPlaylistText.includes('分享 CI 測試歌單') ? 'passed' : 'failed', text: importedPlaylistText });
+          await playlistSharePage.waitForSelector('.page.active[data-page="songs"]', { timeout: 15000 });
+          await playlistSharePage.waitForFunction(() => document.querySelectorAll('.song-playlist').length > 0 || document.querySelector('#songDataStatus')?.textContent.includes('載入失敗'), { timeout: 30000 });
+          const importedPlaylistText = await playlistSharePage.locator('.song-playlist').first().innerText().catch(() => '');
+          const playlistDiagnostics = await playlistSharePage.evaluate(() => ({ route: document.querySelector('.page.active')?.dataset.page, status: document.querySelector('#songDataStatus')?.textContent, stored: localStorage.getItem('pjskSongPlaylists') }));
+          interactions.push({ label: 'shared-song-playlist-import', result: importedPlaylistText.includes('分享 CI 測試歌單') ? 'passed' : 'failed', text: importedPlaylistText, diagnostics: playlistDiagnostics });
           await playlistSharePage.close();
 
           const comparePayload = Buffer.from(JSON.stringify([
