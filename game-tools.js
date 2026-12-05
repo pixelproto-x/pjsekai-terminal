@@ -33,7 +33,7 @@ function decodeShared(value){const binary=atob(value);const encoded=Array.from(b
 async function copyShareUrl(url){try{await navigator.clipboard.writeText(url);window.PJSEKAI?.toast("分享連結已複製")}catch{const input=document.createElement("textarea");input.value=url;input.style.position="fixed";input.style.opacity="0";document.body.append(input);input.select();const ok=document.execCommand("copy");input.remove();window.PJSEKAI?.toast(ok?"分享連結已複製":"無法複製分享連結")}}
 function sharePayload(kind,payload){const url=new URL(location.href);url.search="";url.hash="game-tools";url.searchParams.set(kind,encodeShared(payload));copyShareUrl(url.toString())}
 function readSharedImport(){const params=new URLSearchParams(location.search);for(const kind of ["team","cards"]){const value=params.get(kind);if(!value)continue;try{const payload=decodeShared(value);if(!payload||!REGION_REPOSITORIES[payload.region])continue;if(kind==="team"&&Array.isArray(payload.slots)&&payload.slots.length===5)return{kind,payload};if(kind==="cards"&&Array.isArray(payload.ids)&&payload.ids.length<=5000)return{kind,payload}}catch{}}return null}
-function applySharedImport(){if(!sharedImport||sharedImportApplied)return;const {kind,payload}=sharedImport;if(kind==="team"){s.slots=payload.slots.map(id=>s.cards.some(c=>String(c.id)===String(id))?String(id):"");s.masterRanks=Object.fromEntries(Object.entries(payload.masterRanks||{}).filter(([id,rank])=>s.cards.some(c=>String(c.id)===String(id))&&Number.isInteger(Number(rank))&&Number(rank)>=0&&Number(rank)<=5));s.tab="team"}else{s.favorites=new Set([...s.favorites,...payload.ids.map(String).filter(id=>s.cards.some(c=>String(c.id)===id))]);s.tab="favorites";save()}sharedImportApplied=true;render();window.PJSEKAI?.toast(kind==="team"?"分享隊伍已載入":"分享卡片收藏已匯入")}
+function applySharedImport(){if(!sharedImport||sharedImportApplied)return;const {kind,payload}=sharedImport;if(kind==="team"){s.slots=payload.slots.map(id=>s.cards.some(c=>String(c.id)===String(id))?String(id):"");s.masterRanks=Object.fromEntries(Object.entries(payload.masterRanks||{}).filter(([id,rank])=>s.cards.some(c=>String(c.id)===String(id))&&Number.isInteger(Number(rank))&&Number(rank)>=0&&Number(rank)<=5));s.tab="team";const name=$("#gtTeamName");if(name)name.value=String(payload.name||"").slice(0,24)}else{s.favorites=new Set([...s.favorites,...payload.ids.map(String).filter(id=>s.cards.some(c=>String(c.id)===id))]);s.tab="favorites";save()}sharedImportApplied=true;render();window.PJSEKAI?.toast(kind==="team"?"分享隊伍已載入":"分享卡片收藏已匯入")}
 
 const cname=c=>[c?.firstName,c?.givenName].filter(Boolean).join("")||c?.name||"角色 #"+(c?.id??"—");
 const char=id=>s.characters.find(c=>Number(c.id)===Number(id));
@@ -104,7 +104,7 @@ function init(){
  if(!$("#gameToolsRoot"))return;
  stabilizeGameToolsTouch();
  sharedImport=readSharedImport();
- if(sharedImport)s.region=sharedImport.payload.region;
+ if(sharedImport){s.region=sharedImport.payload.region;applyRegionState(s.region);}
  render();
  if(document.documentElement.dataset.initialPage==="game-tools"||document.querySelector(".page.active")?.dataset.page==="game-tools")load()
 }
