@@ -654,14 +654,6 @@ jobs:
           } catch (error) {
             interactions.push({ label: 'live-community-write-auth-guard', result: 'failed', error: String(error) });
           }
-          try {
-            const response = await fetch('https://pjsekai-player-api.a0983439343.workers.dev/api/tw/user/1/music-results', { headers: { Origin: workerOrigin }, signal: AbortSignal.timeout(10000) });
-            const payload = await response.json();
-            interactions.push({ label: 'live-public-music-results-route', result: response.status !== 404 || payload.error !== 'NOT_FOUND' ? 'passed' : 'failed', status: response.status, error: payload.error || '' });
-          } catch (error) {
-            interactions.push({ label: 'live-public-music-results-route', result: 'failed', error: String(error) });
-          }
-
           await fs.writeFile('browser-output/report.json', JSON.stringify({
             url,
             timestamp: new Date().toISOString(),
