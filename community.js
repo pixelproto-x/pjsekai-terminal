@@ -265,5 +265,9 @@ window.addEventListener("pjsekai:pagechange", (event) => {
 window.addEventListener("focus", setAuthState);
 window.addEventListener("storage", setAuthState);
 window.addEventListener("pjsk:account-session", setAuthState);
-window.addEventListener("pjsk:cloud-data-applied", setAuthState);
+window.addEventListener("pjsk:cloud-data-applied", () => {
+  setAuthState();
+  const nickname = $("#communityNickname");
+  if (nickname) nickname.value = localStorage.getItem(NICKNAME_KEY) || "";
+});
 if (document.querySelector('.page.active[data-page="community"]')) loadFeed(true);
