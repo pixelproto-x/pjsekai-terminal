@@ -341,8 +341,7 @@ jobs:
           interactions.push({ label: 'shared-player-comparison-view', result: sharedCompareText.includes('CI 玩家 A') && sharedCompareText.includes('CI 玩家 B') ? 'passed' : 'failed', text: sharedCompareText });
           await compareSharePage.close();
 
-          const imageCards = page.locator('#gameToolsRoot .gt-card-image').first();
-          await imageCards.evaluate(image => image.decode().catch(() => {}));
+          await page.waitForTimeout(2500);
           const imageState = await page.locator('#gameToolsRoot .gt-card-image').evaluateAll(images => images.slice(0, 8).map(image => ({ src: image.currentSrc, loaded: image.complete && image.naturalWidth > 0 })));
           interactions.push({ label: 'card-image-host-fallback', result: imageState.some(item => item.loaded) && imageState.every(item => !/dnaroma\.eu/.test(item.src)) ? 'passed' : 'failed', images: imageState });
 
