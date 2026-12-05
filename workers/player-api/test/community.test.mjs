@@ -186,3 +186,130 @@ test("community API supports preflight requests for read and write actions", asy
   assert.match(response.headers.get("access-control-allow-methods"), /POST/);
   assert.match(response.headers.get("access-control-allow-methods"), /DELETE/);
 });
+
+
+test("community feed exposes public post fields and marks the authenticated author's own post", async () => {
+  const restore = mockGoogle();
+  const db = makeDatabase({ postRows: [{
+    id: 7,
+    google_sub: "community-user-123",
+    nickname: "玩家",
+    category: "song",
+    content: "分享",
+    created_at: "2026-12-05T00:00:00.000Z",
+    comment_count: 1,
+    like_count: 2,
+    liked_by_me: 1,
+  }] });
+  try {
+    const response = await worker.fetch(authRequest("/api/community/feed"), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.posts[0].isMine, true);
+    assert.equal(payload.posts[0].likedByMe, true);
+    assert.equal("google_sub" in payload.posts[0], false);
+  } finally {
+    restore();
+  }
+});
+
+test("community comments are readable without exposing account subjects", async () => {
+  const restore = mockGoogle();
+  const db = makeDatabase({ commentRows: [{
+    id: 9,
+    google_sub: "community-user-123",
+    nickname: "玩家",
+    content: "留言",
+    created_at: "2026-12-05T00:00:00.000Z",
+  }] });
+  try {
+    const response = await worker.fetch(authRequest("/api/community/posts/7/comments"), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.comments[0].isMine, true);
+    assert.equal("google_sub" in payload.comments[0], false);
+  } finally {
+    restore();
+  }
+});
+
+test("community comment creation stores verified ownership and enforces its rate limit", async () => {
+  const restore = mockGoogle();
+  try {
+    const db = makeDatabase();
+    const response = await worker.fetch(authRequest("/api/community/posts/7/comments", "POST", {
+      nickname: "玩家",
+      content: "這是一則測試留言",
+    }), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { created: true, id: 91 });
+    const insert = db.state.inserts.find(item => item.sql.includes("INSERT INTO community_comments"));
+    assert.equal(insert.values[1], "community-user-123");
+    assert.equal(insert.values[2], "玩家");
+    assert.equal(insert.values[3], "這是一則測試留言");
+    const limitedDb = makeDatabase({ commentCount: 20 });
+    const limited = await worker.fetch(authRequest("/api/community/posts/7/comments", "POST", {
+      nickname: "玩家",
+      content: "超過頻率限制",
+    }), { USER_DATA_DB: limitedDb, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(limited.status, 429);
+    assert.equal((await limited.json()).error, "COMMENT_RATE_LIMITED");
+    assert.equal(limitedDb.state.inserts.length, 0);
+  } finally {
+    restore();
+  }
+});
+
+test("community likes can be added and removed and owners can delete their own posts and comments", async () => {
+  const restore = mockGoogle();
+  const db = makeDatabase();
+  try {
+    const like = await worker.fetch(authRequest("/api/community/posts/7/like", "POST"), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(like.status, 200);
+    assert.deepEqual(await like.json(), { liked: true });
+    const unlike = await worker.fetch(authRequest("/api/community/posts/7/like", "DELETE"), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(unlike.status, 200);
+    assert.deepEqual(await unlike.json(), { liked: false });
+    const deletePost = await worker.fetch(authRequest("/api/community/posts/7", "DELETE"), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(deletePost.status, 200);
+    assert.deepEqual(await deletePost.json(), { deleted: true });
+    const deleteComment = await worker.fetch(authRequest("/api/community/comments/9", "DELETE"), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(deleteComment.status, 200);
+    assert.deepEqual(await deleteComment.json(), { deleted: true });
+    assert.ok(db.state.inserts.some(item => item.sql.includes("INSERT OR IGNORE INTO community_likes")));
+    assert.ok(db.state.inserts.some(item => item.sql.includes("DELETE FROM community_likes")));
+    assert.ok(db.state.inserts.some(item => item.sql.includes("UPDATE community_posts SET is_deleted")));
+    assert.ok(db.state.inserts.some(item => item.sql.includes("UPDATE community_comments SET is_deleted")));
+  } finally {
+    restore();
+  }
+});
+
+test("community reports hide a target after five distinct verified accounts report it", async () => {
+  const restore = mockGoogle();
+  const db = makeDatabase({ distinctReportCount: 5 });
+  try {
+    const response = await worker.fetch(authRequest("/api/community/reports", "POST", {
+      targetType: "post",
+      targetId: 7,
+      reason: "達到檢舉門檻",
+    }), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), { reported: true, hidden: true });
+    assert.ok(db.state.inserts.some(item => item.sql.includes("UPDATE community_posts SET is_hidden = 1")));
+  } finally {
+    restore();
+  }
+});
+
+test("community content deletion rejects non-owner updates", async () => {
+  const restore = mockGoogle();
+  try {
+    const db = makeDatabase({ changes: 0 });
+    const response = await worker.fetch(authRequest("/api/community/posts/7", "DELETE"), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
+    assert.equal(response.status, 404);
+    assert.equal((await response.json()).error, "POST_NOT_FOUND_OR_NOT_OWNER");
+  } finally {
+    restore();
+  }
+});
