@@ -1348,56 +1348,19 @@ html.low-performance .bottom-bar .tab-indicator{
   </section>
   <section class="page" data-page="records">
     <div class="page-head">
-      <div><div class="sekai-chip">個人進度中心</div><h1 class="page-title">挑戰與紀錄</h1><p class="page-subtitle">追蹤自己的遊戲目標 查看成就統計 並備份或分享進度</p></div>
+      <div><div class="sekai-chip">遊戲資料同步</div><h1 class="page-title">遊戲稱號</h1><p class="page-subtitle">從公開玩家資料同步遊戲內稱號與羈絆稱號</p></div>
       <button class="back-btn" data-go="home" type="button">回到首頁</button>
     </div>
-    <section class="progress-overview" aria-label="個人進度統計">
-      <article><span>挑戰總數</span><strong id="progressGoalTotal">0</strong></article>
-      <article><span>已完成</span><strong id="progressCompletedTotal">0</strong></article>
-      <article><span>歌曲遊玩紀錄</span><strong id="progressSongRecordTotal">0</strong></article>
-      <article><span>收藏玩家</span><strong id="progressPlayerTotal">0</strong></article>
-    </section>
     <section class="progress-panel">
-      <div class="progress-section-heading"><div><span class="kicker">MY CHALLENGES</span><h2>我的挑戰</h2></div></div>
-      <form id="progressGoalForm" class="progress-goal-form">
-        <label>挑戰名稱<input id="progressGoalTitle" maxlength="48" required placeholder="例如：完成 30 首 MASTER"></label>
-        <label>分類<select id="progressGoalCategory"><option value="song">歌曲</option><option value="card">卡片與角色</option><option value="event">活動</option><option value="player">玩家資料</option><option value="other">其他</option></select></label>
-        <label>目標數值<input id="progressGoalTarget" type="number" min="1" max="1000000" step="1" value="1" required></label>
-        <label>單位<input id="progressGoalUnit" maxlength="12" placeholder="次／首／張"></label>
-        <button type="submit">新增挑戰</button>
-      </form>
-      <div id="progressGoalList" class="progress-goal-list"></div>
-    </section>
-    <section class="progress-panel">
-      <div class="progress-section-heading"><div><span class="kicker">GAME HONORS</span><h2>遊戲稱號與成就</h2></div><span id="progressAchievementCount"></span></div>
+      <div class="progress-section-heading"><div><span class="kicker">GAME HONORS</span><h2>遊戲稱號與羈絆稱號</h2></div><span id="progressAchievementCount"></span></div>
       <div class="progress-achievement-tools">
         <label>玩家 UID<input id="progressAchievementUid" inputmode="numeric" maxlength="20" placeholder="輸入玩家 UID"></label>
         <label>伺服器<select id="progressAchievementRegion"><option value="tw">台服</option><option value="jp">日服</option><option value="en">國際服</option><option value="kr">韓服</option><option value="cn">簡中服</option></select></label>
         <button id="progressAchievementSync" type="button">同步遊戲稱號</button>
         <label class="progress-achievement-filter"><input id="progressAchievementOwnedOnly" type="checkbox">只顯示已取得</label>
       </div>
-      <p id="progressAchievementStatus" class="progress-achievement-status" role="status" aria-live="polite">輸入玩家 UID 後即可同步遊戲內的稱號資料。玩家需開啟公開資料。</p>
+      <p id="progressAchievementStatus" class="progress-achievement-status" role="status" aria-live="polite">輸入玩家 UID 後即可同步。玩家需開啟公開資料，且資料來源必須提供稱號欄位。</p>
       <div id="progressAchievements" class="progress-achievement-grid"></div>
-    </section>
-    <section class="progress-panel">
-      <div class="progress-section-heading"><div><span class="kicker">ACTIVITY</span><h2>最近紀錄</h2></div><button id="progressClearHistory" type="button">清除紀錄</button></div>
-      <div id="progressActivityList" class="progress-activity-list"></div>
-    </section>
-    <section class="progress-panel">
-      <div class="progress-section-heading"><div><span class="kicker">PLAY HISTORY</span><h2>逐場遊玩紀錄</h2></div><button id="playHistoryClear" type="button">清除全部</button></div>
-      <p class="progress-play-history-note">只顯示你在歌曲頁手動新增的單次紀錄 不會自動讀取遊戲內每一場演出</p>
-      <div id="playHistoryList" class="progress-play-history-list" aria-live="polite"></div>
-    </section>
-    <section class="progress-panel progress-data-panel">
-      <div class="progress-section-heading"><div><span class="kicker">YOUR DATA</span><h2>資料管理與分享</h2></div></div>
-      <p>進度資料保存在目前瀏覽器 不需要帳號或付費服務 匯出備份可在更換裝置時手動匯入</p>
-      <div class="progress-data-actions">
-        <button id="progressExport" type="button">匯出備份</button>
-        <label class="progress-import-button" for="progressImport">匯入備份</label>
-        <input id="progressImport" type="file" accept="application/json,.json">
-        <button id="progressShare" type="button">分享挑戰進度</button>
-      </div>
-      <p id="progressDataStatus" role="status" aria-live="polite"></p>
     </section>
   </section>
   <section class="page" data-page="community">
