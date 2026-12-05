@@ -419,21 +419,40 @@ jobs:
             const ids = ['songShowAll', 'songShowFavorites', 'songShowUnplayed', 'songRandom'];
             return ids.filter(id => document.getElementById(id).classList.contains('active'));
           });
+          const getSongFilterVisuals = async () => {
+            await songsPage.mouse.move(1200, 850);
+            return songsPage.evaluate(() => ['songShowAll', 'songShowFavorites', 'songShowUnplayed', 'songRandom'].map(id => {
+              const button = document.getElementById(id);
+              const style = getComputedStyle(button);
+              return { id, active: button.classList.contains('active'), backgroundImage: style.backgroundImage, color: style.color };
+            }));
+          };
+          const hasCorrectSongFilterColors = (visuals, expectedId) =>
+            visuals.filter(item => item.active && item.backgroundImage.includes('linear-gradient') && item.color === 'rgb(255, 255, 255)').length === 1 &&
+            visuals.every(item => item.id === expectedId
+              ? item.active && item.backgroundImage.includes('linear-gradient') && item.color === 'rgb(255, 255, 255)'
+              : !item.active && item.backgroundImage === 'none' && item.color !== 'rgb(255, 255, 255)');
           const favoriteFilterState = await getActiveSongFilter();
+          const favoriteFilterVisuals = await getSongFilterVisuals();
           await songsPage.locator('#songRandom').click();
           const randomFromFavoritesState = await getActiveSongFilter();
+          const randomFromFavoritesVisuals = await getSongFilterVisuals();
           const randomFromFavoritesCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songShowAll').click();
           const allFilterState = await getActiveSongFilter();
+          const allFilterVisuals = await getSongFilterVisuals();
           const allFilterCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songShowUnplayed').click();
           const unplayedFilterState = await getActiveSongFilter();
+          const unplayedFilterVisuals = await getSongFilterVisuals();
           const unplayedFilterCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songRandom').click();
           const randomFromUnplayedState = await getActiveSongFilter();
+          const randomFromUnplayedVisuals = await getSongFilterVisuals();
           const randomFromUnplayedCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songShowAll').click();
           const restoredAllFilterState = await getActiveSongFilter();
+          const restoredAllFilterVisuals = await getSongFilterVisuals();
           const songFilterButtonsPassed =
             JSON.stringify(favoriteFilterState) === JSON.stringify(['songShowFavorites']) &&
             JSON.stringify(randomFromFavoritesState) === JSON.stringify(['songRandom']) &&
@@ -444,8 +463,14 @@ jobs:
             unplayedFilterCount === 2 &&
             JSON.stringify(randomFromUnplayedState) === JSON.stringify(['songRandom']) &&
             randomFromUnplayedCount === 1 &&
-            JSON.stringify(restoredAllFilterState) === JSON.stringify(['songShowAll']);
-          interactions.push({ label: 'song-filter-button-active-state', result: songFilterButtonsPassed ? 'passed' : 'failed', favoriteFilterState, randomFromFavoritesState, randomFromFavoritesCount, allFilterState, allFilterCount, unplayedFilterState, unplayedFilterCount, randomFromUnplayedState, randomFromUnplayedCount, restoredAllFilterState });
+            JSON.stringify(restoredAllFilterState) === JSON.stringify(['songShowAll']) &&
+            hasCorrectSongFilterColors(favoriteFilterVisuals, 'songShowFavorites') &&
+            hasCorrectSongFilterColors(randomFromFavoritesVisuals, 'songRandom') &&
+            hasCorrectSongFilterColors(allFilterVisuals, 'songShowAll') &&
+            hasCorrectSongFilterColors(unplayedFilterVisuals, 'songShowUnplayed') &&
+            hasCorrectSongFilterColors(randomFromUnplayedVisuals, 'songRandom') &&
+            hasCorrectSongFilterColors(restoredAllFilterVisuals, 'songShowAll');
+          interactions.push({ label: 'song-filter-button-active-state-and-colors', result: songFilterButtonsPassed ? 'passed' : 'failed', favoriteFilterState, favoriteFilterVisuals, randomFromFavoritesState, randomFromFavoritesVisuals, randomFromFavoritesCount, allFilterState, allFilterVisuals, allFilterCount, unplayedFilterState, unplayedFilterVisuals, unplayedFilterCount, randomFromUnplayedState, randomFromUnplayedVisuals, randomFromUnplayedCount, restoredAllFilterState, restoredAllFilterVisuals });
           const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
           await recordSong.locator('[data-role="record-difficulty"]').selectOption('expert');
           await recordSong.locator('[data-role="record-status"]').selectOption('fc');
