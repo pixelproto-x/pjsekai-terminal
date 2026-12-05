@@ -267,6 +267,18 @@ jobs:
           await page.locator('#progressExport').click();
           const exportStatus = await page.locator('#progressDataStatus').innerText();
           interactions.push({ label: 'progress-backup-export', result: /備份檔已產生/.test(exportStatus) ? 'passed' : 'failed', status: exportStatus });
+          const importPayload = { version: 1, goals: [{ id: 'ci-import-goal', title: 'CI 匯入挑戰', category: 'song', target: 3, progress: 2, unit: '首', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), completedAt: null }], activity: [] };
+          await page.locator('#progressImport').setInputFiles({ name: 'ci-progress-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(importPayload)) });
+          await page.waitForFunction(() => document.querySelector('#progressDataStatus')?.textContent.includes('備份匯入完成'));
+          const importedGoalText = await page.locator('.progress-goal-card').first().innerText();
+          interactions.push({ label: 'progress-backup-import', result: importedGoalText.includes('CI 匯入挑戰') && importedGoalText.includes('2 / 3') ? 'passed' : 'failed', importedGoalText });
+          const progressSharePayload = Buffer.from(JSON.stringify({ title: 'CI 分享進度', goals: [{ title: 'CI 分享挑戰', progress: 1, target: 4 }] })).toString('base64');
+          const progressSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await progressSharePage.goto('http://127.0.0.1:4173/?progress=' + encodeURIComponent(progressSharePayload) + '#records', { waitUntil: 'domcontentloaded' });
+          await progressSharePage.waitForSelector('#progressDataStatus');
+          const progressShareStatus = await progressSharePage.locator('#progressDataStatus').innerText();
+          interactions.push({ label: 'progress-share-view', result: progressShareStatus.includes('分享檢視') && progressShareStatus.includes('CI 分享挑戰') ? 'passed' : 'failed', status: progressShareStatus });
+          await progressSharePage.close();
           const progressMobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
           await progressMobile.goto('http://127.0.0.1:4173/#records', { waitUntil: 'domcontentloaded' });
           await progressMobile.waitForSelector('#progressGoalForm');
@@ -349,13 +361,19 @@ jobs:
           const settingsPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           await settingsPage.goto('http://127.0.0.1:4173/#settings', { waitUntil: 'domcontentloaded' });
           await settingsPage.waitForSelector('#themeGrid [data-theme]');
+          const themeResults = [];
+          for (const theme of ['virtual-singer', 'leo-need', 'more-more-jump', 'vivid-bad-squad', 'wonderlands-showtime', 'nightcord']) {
+            await settingsPage.locator('#themeGrid [data-theme="' + theme + '"]').click();
+            themeResults.push(await settingsPage.evaluate(() => document.body.dataset.sekaiTheme));
+          }
           await settingsPage.locator('#themeGrid [data-theme="leo-need"]').click();
           const selectedTheme = await settingsPage.evaluate(() => ({ theme: document.body.dataset.sekaiTheme, saved: localStorage.getItem('sekaiTheme') }));
+          const languageOptions = await settingsPage.locator('#interfaceLanguageSelect option').count();
           await settingsPage.locator('[data-opacity="35"]').click();
           const opacityState = await settingsPage.evaluate(() => ({ value: document.querySelector('#opacityRange')?.value, label: document.querySelector('#opacityValue')?.textContent }));
           await settingsPage.locator('#anniversaryCoverSelect').selectOption('5');
           const coverState = await settingsPage.evaluate(() => ({ cover: document.querySelector('[data-anniversary-cover]')?.dataset.anniversaryCover, status: document.querySelector('#anniversaryCoverStatus')?.textContent }));
-          interactions.push({ label: 'appearance-settings', result: selectedTheme.theme === 'leo-need' && selectedTheme.saved === 'leo-need' && Number(opacityState.value) === 35 && coverState.cover === '5' ? 'passed' : 'failed', selectedTheme, opacityState, coverState });
+          interactions.push({ label: 'appearance-settings', result: themeResults.length === 6 && themeResults.every((theme, index) => theme === ['virtual-singer', 'leo-need', 'more-more-jump', 'vivid-bad-squad', 'wonderlands-showtime', 'nightcord'][index]) && selectedTheme.theme === 'leo-need' && selectedTheme.saved === 'leo-need' && languageOptions > 1 && Number(opacityState.value) === 35 && coverState.cover === '5' ? 'passed' : 'failed', themeResults, selectedTheme, languageOptions, opacityState, coverState });
           await settingsPage.close();
 
           const songsPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
