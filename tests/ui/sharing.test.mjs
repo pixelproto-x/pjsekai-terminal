@@ -33,7 +33,7 @@ test("player pages and progress snapshots retain static share links", async () =
   assert.match(workspace, /function shareUrl\(player\)/);
   assert.match(workspace, /function encodeComparison/);
   assert.match(workspace, /data-share-comparison/);
-  assert.match(workspace, /renderSharedComparison/);
+  assert.match(workspace, /renderHistory\(\);\s*renderSharedComparison\(\);/);
   assert.match(html, /sharedRoute[\s\S]*?if \(!sharedRoute && saved/);
   assert.match(app, /sharedPage \|\| savedUiState\.activePage/);
   assert.match(records, /progress/);
