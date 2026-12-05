@@ -29,6 +29,7 @@ function applyRegionState(region){
  s.masterRanks=data.masterRanks&&typeof data.masterRanks==="object"?data.masterRanks:{};
 }
 applyRegionState(s.region);
+try{const savedHonorLookup=JSON.parse(localStorage.getItem("pjskLastPlayerLookup")||"null");if(savedHonorLookup&&/^[0-9]{1,20}$/.test(String(savedHonorLookup.uid||"")))s.honorUid=String(savedHonorLookup.uid)}catch{}
 const save=()=>{try{regionStates[s.region]={favorites:[...s.favorites],ownedCards:[...s.ownedCards],slots:[...s.slots],compareSlots:[...s.compareSlots],savedTeams:s.savedTeams.slice(0,30),masterRanks:{...s.masterRanks}};localStorage.setItem(KEY,JSON.stringify({region:s.region,regions:regionStates}))}catch{}};
 if (!localStorage.getItem(KEY) && localStorage.getItem("pjskGameToolsV1")) save();
 let sharedImport=null;
@@ -58,7 +59,7 @@ function render(){
  const root=$("#gameToolsRoot");
  if(!root)return;
  root.innerHTML=`<div class="gt-head"><div><span class="kicker">SEKAI GAME DATABASE</span><h2>遊戲資料庫</h2><p>各伺服器官方遊戲資料與個人隊伍工具</p></div><label class="gt-region-label">選擇伺服器<span class="gt-region-control"><span class="gt-region-flag">${regionFlag(s.region)}</span><select id="gtRegion" aria-label="選擇資料伺服器">${Object.entries(regions).map(([k,v])=>`<option value="${k}" ${k===s.region?"selected":""}>${v}</option>`).join("")}</select></span></label></div><div class="gt-tabs notranslate" translate="no">${tabs().map(([k,v])=>`<button type="button" data-tab="${k}" class="${s.tab===k?"active":""}">${v}</button>`).join("")}</div><p id="gtStatus" class="gt-status" role="status" aria-live="polite">${s.loading?"正在載入資料…":"資料已載入"}</p><div id="gtPanel"></div><div class="gt-source">資料來源：<a href="https://github.com/sekai-world/sekai-master-db-diff" target="_blank" rel="noopener">日服</a> · <a href="https://github.com/sekai-world/sekai-master-db-tc-diff" target="_blank" rel="noopener">台服</a> · <a href="https://github.com/sekai-world/sekai-master-db-en-diff" target="_blank" rel="noopener">國際服</a> · <a href="https://github.com/sekai-world/sekai-master-db-kr-diff" target="_blank" rel="noopener">韓服</a> · <a href="https://github.com/sekai-world/sekai-master-db-cn-diff" target="_blank" rel="noopener">簡中服</a><br>資料庫內容依各服上游更新；估算結果不等於遊戲內最終結果。</div>`;
- $("#gtRegion").addEventListener("change",async e=>{const next=e.target.value;if(!REGION_REPOSITORIES[next]||next===s.region)return;save();s.region=next;applyRegionState(next);s.tab="cards";s.q="";s.character="";s.unit="";s.attr="";s.rarity="";s.event="";s.songId="";s.difficulty="expert";save();render();await load()});
+ $("#gtRegion").addEventListener("change",async e=>{const next=e.target.value;if(!REGION_REPOSITORIES[next]||next===s.region)return;save();s.region=next;applyRegionState(next);currentHonorCollection=null;s.tab="cards";s.q="";s.character="";s.unit="";s.attr="";s.rarity="";s.event="";s.songId="";s.difficulty="expert";save();render();await load()});
  if(!root.dataset.bound){
  root.addEventListener("click",click);
  root.addEventListener("change",change);
