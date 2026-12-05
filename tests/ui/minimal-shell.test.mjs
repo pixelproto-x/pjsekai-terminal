@@ -327,9 +327,9 @@ assert.match(gameToolsJs, /fallbackTried[\s\S]*?image\.hidden=true/, "failed ful
 assert.match(gameToolsCss, /#gameToolsRoot,#gameToolsRoot #gtPanel,#gameToolsRoot \.gt-cards\{width:100%;max-width:none\}/, "game database panels use the full available width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-card-image\{position:absolute;inset:0;width:100%;height:100%;object-fit:cover/, "card artwork fills the visual card area");
 
-assert.match(languageModule, /setProperty\("inset","auto","important"\)/, "custom select popovers clear the browser centering inset");
-assert.match(languageModule, /setProperty\("margin","0","important"\)/, "custom select popovers disable automatic centering margins");
-assert.match(languageModule, /setProperty\("right","auto","important"\)/, "custom select popovers clear the opposing right edge");
+assert.match(languageModule, /wrapper\.append\(menu\)/, "custom dropdown menus are nested in their positioning wrapper");
+assert.match(css, /\.styled-select-menu\{[^}]*position:absolute/, "custom dropdowns use wrapper-relative absolute positioning");
+assert.doesNotMatch(languageModule, /getBoundingClientRect\(\)|setProperty\("position","fixed"/, "custom dropdowns do not calculate detached viewport coordinates");
 assert.match(languageModule, /wrapper\.append\(menu\)/, "all dropdown menus remain in their own anchor containers");
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
 assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
