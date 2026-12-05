@@ -1,0 +1,13 @@
+body[data-sekai-theme] :is(input:not([type="checkbox"]):not([type="radio"]),select:not(.styled-select-native),textarea,.language-select,.dojo-select,.dojo-number,.dojo-textarea,.strategy-field input,.strategy-field select,.songs-toolbar input,.songs-toolbar select,.song-playlist-form input,.songs-region-row select,.song-record select,.gt-control input,.gt-control select){color:var(--unit-ink)!important;background-color:var(--unit-panel-strong)!important;border-color:var(--unit-line)!important}
+body[data-sekai-theme] :is(input,textarea,select)::placeholder{color:var(--unit-muted)!important;opacity:1!important}
+body[data-sekai-theme] :is(.styled-select-trigger,.styled-select-menu,.server-picker-menu){background:var(--unit-panel-strong)!important;color:var(--unit-ink)!important;border-color:var(--unit-line)!important}
+body[data-sekai-theme] .styled-select-option{color:var(--unit-ink)!important}
+body[data-sekai-theme] .styled-select-option:hover,body[data-sekai-theme] .styled-select-option.is-selected{background:color-mix(in srgb,var(--unit-accent) 20%,var(--unit-panel-strong))!important;color:var(--unit-ink)!important}
+body[data-sekai-theme] :is(.player-form label select,.songs-region-row select,#gameToolsRoot select,.dojo-control select,.dojo-toggle){color:var(--unit-ink)!important}
+body[data-sekai-theme] :is(.player-form label select,#gameToolsRoot select,.dojo-control select) option{background:var(--unit-panel-strong);color:var(--unit-ink)}
+body[data-sekai-theme] .styled-select-menu[style*="position: fixed"]{position:fixed!important;z-index:2147483647!important;overflow-y:auto;overscroll-behavior:contain;isolation:isolate}
+body[data-sekai-theme] .server-picker-menu:popover-open{z-index:2147483647!important}
+body[data-sekai-theme] :is(.server-picker,.styled-select){z-index:auto}
+body[data-sekai-theme] .styled-select.is-open{z-index:2147483647!important}
+body[data-sekai-theme] :is(.hub-lookup-control,.player-form,.songs-toolbar,.song-record,.gt-filter-field,.dojo-controls,.settings-card,.language-settings-card){overflow:visible}
+@media(prefers-reduced-motion:reduce){body[data-sekai-theme] .styled-select-menu{animation:none!important}}
