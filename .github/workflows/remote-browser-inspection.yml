@@ -91,11 +91,11 @@ jobs:
               }
               const control = page.locator(item.selector);
               const wrapper = control.locator('xpath=..');
-              const before = await page.locator('#gtPanel .gt-card').count();
+              const before = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
               await wrapper.locator('.styled-select-trigger').click();
               await wrapper.locator('.styled-select-option').filter({ hasText: item.option }).click();
               await page.waitForTimeout(250);
-              const after = await page.locator('#gtPanel .gt-card').count();
+              const after = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
               const alignment = await control.evaluate(element => {
                 const controlRect = element.getBoundingClientRect();
                 const wrapperRect = element.parentElement.getBoundingClientRect();
