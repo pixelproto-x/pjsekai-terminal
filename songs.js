@@ -210,7 +210,7 @@ function renderPlaylists() {
   ).join("") || '<div class="songs-empty">尚未建立歌單</div>';
 }
 function syncSongFilterButtons() {
-  syncSongFilterButtons();
+  ["songShowAll", "songShowFavorites", "songShowUnplayed"].forEach((id) => $("#" + id).classList.toggle("active", id === ({ all: "songShowAll", favorites: "songShowFavorites", unplayed: "songShowUnplayed" })[state.filter]));
   $("#songRandom").classList.toggle("active", state.randomId !== null);
 }
 function setFilter(filter) {
