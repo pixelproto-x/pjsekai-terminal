@@ -344,7 +344,7 @@ jobs:
           const imageCards = page.locator('#gameToolsRoot .gt-card-image').first();
           await imageCards.evaluate(image => image.decode().catch(() => {}));
           const imageState = await page.locator('#gameToolsRoot .gt-card-image').evaluateAll(images => images.slice(0, 8).map(image => ({ src: image.currentSrc, loaded: image.complete && image.naturalWidth > 0 })));
-          interactions.push({ label: 'card-image-host-fallback', result: imageState.some(item => item.loaded) && imageState.every(item => !/dnaroma\\.eu/.test(item.src)) ? 'passed' : 'failed', images: imageState });
+          interactions.push({ label: 'card-image-host-fallback', result: imageState.some(item => item.loaded) && imageState.every(item => !/dnaroma\.eu/.test(item.src)) ? 'passed' : 'failed', images: imageState });
 
           const settingsPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           await settingsPage.goto('http://127.0.0.1:4173/#settings', { waitUntil: 'domcontentloaded' });
@@ -402,7 +402,7 @@ jobs:
 
           const profilePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           await profilePage.route('https://pjsekai-player-api.a0983439343.workers.dev/**', route => {
-            const match = route.request().url().match(/user\\/(\\d+)\\/profile/);
+            const match = route.request().url().match(/user\/(\d+)\/profile/);
             const uid = match?.[1] || '123456';
             const name = uid === '654321' ? 'CI 玩家乙' : 'CI 玩家甲';
             return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
