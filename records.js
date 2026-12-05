@@ -53,6 +53,10 @@ function renderGoals() {
 function renderAchievements() {
   const root = $("#progressAchievements");
   if (!root) return;
+  if (currentHonorCollection) {
+    renderGameHonorCollection(currentHonorCollection);
+    return;
+  }
   root.innerHTML = '<div class="progress-empty">遊戲稱號尚未同步 請輸入玩家 UID 後同步</div>';
   $("#progressAchievementCount").textContent = "尚未同步";
 }
