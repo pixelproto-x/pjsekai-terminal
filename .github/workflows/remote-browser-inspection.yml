@@ -45,6 +45,10 @@ jobs:
 
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+          await page.addInitScript(() => {
+            localStorage.setItem('pjskInterfaceLanguage', 'zh-TW');
+            document.cookie = 'googtrans=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+          });
           page.setDefaultTimeout(5000);
           page.setDefaultNavigationTimeout(30000);
           const errors = [];
