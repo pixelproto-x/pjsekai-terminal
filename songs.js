@@ -210,7 +210,9 @@ function renderPlaylists() {
   ).join("") || '<div class="songs-empty">尚未建立歌單</div>';
 }
 function syncSongFilterButtons() {
-  ["songShowAll", "songShowFavorites", "songShowUnplayed"].forEach((id) => $("#" + id).classList.toggle("active", id === ({ all: "songShowAll", favorites: "songShowFavorites", unplayed: "songShowUnplayed" })[state.filter]));
+  $("#songShowAll").classList.toggle("active", state.filter === "all");
+  $("#songShowFavorites").classList.toggle("active", state.filter === "favorites");
+  $("#songShowUnplayed").classList.toggle("active", state.filter === "unplayed");
   $("#songRandom").classList.toggle("active", state.randomId !== null);
 }
 function setFilter(filter) {
@@ -300,7 +302,7 @@ $("#songSort").value = savedSongView.sort || "title";
 state.filter = ["all", "favorites", "unplayed"].includes(savedSongView.filter) ? savedSongView.filter : "all";
 state.randomId = Number.isFinite(Number(savedSongView.randomId)) && savedSongView.randomId !== null ? Number(savedSongView.randomId) : null;
 state.playlistFilterIds = Array.isArray(savedSongView.playlistFilterIds) ? new Set(savedSongView.playlistFilterIds) : null;
-["songShowAll", "songShowFavorites", "songShowUnplayed"].forEach((id) => $("#"+id).classList.toggle("active", id === ({ all: "songShowAll", favorites: "songShowFavorites", unplayed: "songShowUnplayed" })[state.filter]));
+syncSongFilterButtons();
 window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
 $("#songRegion").addEventListener("change", () => {
   writeStorage("pjskSongRegion", $("#songRegion").value);
@@ -435,7 +437,7 @@ $("#songPlaylistList").addEventListener("click", (event) => {
     state.filter = "playlist";
     saveSongView();
     state.randomId = null;
-    ["songShowAll", "songShowFavorites", "songShowUnplayed"].forEach((id) => $("#" + id).classList.remove("active"));
+    syncSongFilterButtons();
     renderSongs();
     $("#songList").scrollIntoView({ behavior: "smooth", block: "start" });
   }
