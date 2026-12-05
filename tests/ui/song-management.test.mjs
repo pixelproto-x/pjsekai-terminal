@@ -74,9 +74,10 @@ assert.match(css, /position-area:block-end span-inline/, "native song selectors 
 assert.match(css, /position-try-fallbacks:none/, "native song selectors do not flip upward");
 
 const youtubeSource = await readFile(new URL("../../songs.js", import.meta.url), "utf8");
-assert.match(youtubeSource, /youtube\.com\/results\?search_query=/);
-assert.match(youtubeSource, /Project SEKAI official MV/);
-assert.match(youtubeSource, /YouTube 搜尋 MV/);
+assert.match(youtubeSource, /youtube\.com\/watch\?v=/, "matched MV versions link directly to their YouTube videos");
+assert.match(youtubeSource, /目前沒有可用的 MV 影片連結/, "songs without a matched video show an explicit unavailable state");
+assert.doesNotMatch(youtubeSource, /youtube\.com\/results\?search_query=/, "song cards never send users to YouTube search results");
+assert.doesNotMatch(youtubeSource, /youtube-nocookie\.com\/embed\//, "MV links open the direct video page instead of an embedded search/player flow");
 
 const records = await readFile(new URL("../../records.js", import.meta.url), "utf8");
 const accountSync = await readFile(new URL("../../account-sync.js", import.meta.url), "utf8");
