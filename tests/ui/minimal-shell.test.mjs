@@ -93,12 +93,14 @@ assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
 assert.match(html, /redesign-6th\.css\?v=20261205-dropdown-wrapper-anchor-v6/, "shared dropdown stylesheet cache is refreshed for wrapper anchoring");
-assert.match(html, /language\.js\?v=20261205-dropdown-wrapper-anchor-v6/, "dropdown script cache is refreshed for wrapper anchoring");
+assert.match(html, /language\\.js\\?v=20261205-all-select-dropdown-v1/, "dropdown script cache is refreshed for wrapper anchoring");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
 assert.match(languageModule, /function enhanceStyledSelect\(/, "settings selectors use shared custom dropdown behavior");
-assert.doesNotMatch(languageModule, /enhanceSelectTree\(document\)|styledSelectObserver/, "custom settings popup is not applied globally to page selects");
+assert.match(languageModule, /enhanceSelectTree\(document\)/, "all existing single-select controls use the shared custom dropdown");
+assert.match(languageModule, /selectObserver\.observe\(document\.documentElement/, "dynamically inserted dropdowns are enhanced");
+assert.match(languageModule, /enhanceSelectTree\(node\)/, "newly rendered dropdowns are enhanced when inserted");
 assert.match(languageModule, /wrapper\.append\(menu\)/, "appearance settings popup stays anchored inside its selector wrapper");
 
 assert.match(languageModule, /enhanceStyledSelect\(document\.getElementById\("anniversaryCoverSelect"\)\)/, "anniversary selector uses the custom dropdown");
