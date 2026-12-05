@@ -104,6 +104,8 @@ test("player lookup records local snapshots and renders all 26 character ranks w
   assert.match(lookup, /未提供/);
   assert.match(lookup, /savePlayerSnapshot\(result/);
   assert.match(lookup, /snapshots\.slice\(0, 1000\)/);
+  assert.match(lookup, /年度成長回顧/);
+  assert.match(lookup, /player-year-summary/);
 });
 
 test("card catalogue supports before and after special training artwork previews", () => {
