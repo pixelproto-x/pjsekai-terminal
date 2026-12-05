@@ -201,16 +201,17 @@ async function loadMvDatabase() {
 }
 function renderSongMv(song) {
   const videos = state.mvBySong.get(Number(song.id)) || [];
-  if (!videos.length) {
-    return '<a class="song-mv-link" href="https://www.youtube.com/results?search_query=' + encodeURIComponent("Project SEKAI official MV " + song.title) + '" target="_blank" rel="noopener noreferrer">搜尋 MV</a>';
-  }
-  const buttons = videos.map((video) => {
-    const label = video.version?.label || (video.type === "original_mv" ? "原曲 MV" : "SEKAI MV");
+  if (!videos.length) return '<div class="song-mv-section"><span class="song-mv-unavailable">目前沒有可用的 MV 影片連結</span></div>';
+  const links = videos.map((video) => {
+    const videoId = String(video.videoId || "");
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return "";
+    const label = video.version?.label || (video.type === "original_mv" ? "原曲 MV" : "遊戲 MV");
     const typeLabel = video.type === "original_mv" ? "本家" : "遊戲 MV";
     const title = video.title || song.title;
-    return '<button class="song-mv-version" type="button" data-action="play-mv" data-video-id="' + video.videoId + '" data-video-title="' + escapeHTML(title) + '" aria-label="播放 ' + escapeHTML(title) + '（' + escapeHTML(label) + '）">' + escapeHTML(label) + '<small>' + typeLabel + '</small></button>';
-  }).join("");
-  return '<div class="song-mv-section"><div class="song-mv-versions">' + buttons + '</div><div class="song-mv-player" hidden></div></div>';
+    return '<a class="song-mv-version" href="https://www.youtube.com/watch?v=' + videoId + '" target="_blank" rel="noopener noreferrer" aria-label="觀看 ' + escapeHTML(title) + '（' + escapeHTML(label) + '）">' + escapeHTML(label) + '<small>' + typeLabel + '</small></a>';
+  }).filter(Boolean).join("");
+  if (!links) return '<div class="song-mv-section"><span class="song-mv-unavailable">目前沒有可用的 MV 影片連結</span></div>';
+  return '<div class="song-mv-section"><div class="song-mv-versions">' + links + '</div></div>';
 }
 
 function renderSongs() {
@@ -411,24 +412,6 @@ $("#songList").addEventListener("click", (event) => {
   const card = button.closest("[data-song-id]");
   const songId = Number(card?.dataset.songId);
   if (!songId) return;
-  if (button.dataset.action === "play-mv") {
-    const videoId = button.dataset.videoId || "";
-    if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return;
-    const player = $(".song-mv-player", card);
-    if (!player) return;
-    const title = button.dataset.videoTitle || "Project SEKAI MV";
-    player.innerHTML = '<div class="song-mv-player-frame"><iframe src="https://www.youtube-nocookie.com/embed/' + videoId + '?autoplay=1&rel=0" title="' + escapeHTML(title) + '" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div><button class="song-mv-close" type="button" data-action="close-mv">關閉播放器</button>';
-    player.hidden = false;
-    return;
-  }
-  if (button.dataset.action === "close-mv") {
-    const player = $(".song-mv-player", card);
-    if (player) {
-      player.replaceChildren();
-      player.hidden = true;
-    }
-    return;
-  }
   if (button.dataset.action === "favorite") {
     if (state.favorites.has(songId)) state.favorites.delete(songId);
     else state.favorites.add(songId);
