@@ -294,9 +294,9 @@ assert.match(gameToolsJs, /選擇伺服器/, "game database region label uses th
 assert.doesNotMatch(gameToolsJs, /<label>(?:搜尋|搜尋角色|搜尋稱號|搜尋活動|角色|團體|屬性|稀有度)<(?:input|select)/, "filter labels are not wrapping interactive controls");
 assert.ok(gameToolsJs.includes('<label for="gtCharacter">角色</label><select id="gtCharacter">'), "filter labels explicitly target their controls");
 assert.ok(gameToolsJs.includes('<label for="gtQuery">搜尋</label><input id="gtQuery"'), "search label is separated from the search input");
-assert.match(gameToolsJs, /function enhanceGameToolSelects\(root\)/, "every game database select is upgraded to the shared custom picker");
-assert.match(gameToolsJs, /new MutationObserver\(\(\)=>enhanceGameToolSelects\(root\)\)/, "newly rendered filters and tool controls are automatically upgraded");
-assert.match(gameToolsJs, /enhanceGameToolSelects\(root\)/, "initial game database controls are upgraded after rendering");
+assert.match(gameToolsJs, /<select id="gtCharacter">/, "character filter uses a native select");
+assert.match(gameToolsJs, /<select id="gtUnit">[\s\S]*?<select id="gtAttr">[\s\S]*?<select id="gtRarity">/, "all card filters use native selects");
+assert.doesNotMatch(gameToolsJs, /styled-select|MutationObserver/, "game database filters do not use detached custom dropdowns");
 assert.match(gameToolsJs, /if\(e\.target\.id==="gtQuery"\)\{const input=e\.target;s\.q=input\.value;updateSearchResults\(\);\}/, "search input updates results without replacing or refocusing the input");
 assert.match(gameToolsJs, /calculateCardEventBonus\(c,id,s\.eventDeckBonuses,s\.gameCharacterUnits\)/, "event bonus uses the official event deck bonus rules and character-unit mapping");
 assert.match(gameToolsJs, /calculateCardRarityBonus\(c,s\.masterRanks\[String\(c\.id\)\]\?\?0,s\.eventRarityBonusRates\)/, "event bonus includes the selected card mastery rank");
@@ -304,8 +304,8 @@ assert.match(gameToolsJs, /data-master-rank/, "team editor exposes mastery rank 
 assert.match(gameToolsJs, /characterUnits\(c\.id,s\.gameCharacterUnits\)\.includes\(s\.unit\)/, "character search supports group filtering");
 assert.match(gameToolsJs, /async function load\(\)\{const generation=\+\+loadGeneration;/, "new region loads supersede stale in-flight requests");
 assert.match(gameToolsJs, /const list=p\.querySelector\("\.gt-cards"\);if\(list\)list\.innerHTML=/, "card search replaces only the scrollable result list");
-assert.match(gameToolsCss, /#gameToolsRoot \.styled-select\{position:relative;width:100%/, "all game database custom dropdowns fill their filter fields");
-assert.match(gameToolsCss, /#gameToolsRoot \.styled-select-trigger\{width:100%/, "custom dropdown triggers fill the available control width");
+assert.match(gameToolsCss, /#gameToolsRoot select\{[\s\S]*?appearance:auto!important/, "game database filters retain native browser select behavior");
+assert.match(gameToolsCss, /#gameToolsRoot select:focus-visible/, "native game database selects have a visible keyboard focus state");
 assert.match(gameToolsCss, /\.gt-region-control select#gtRegion\{[\s\S]*?background-color:transparent/, "server selector control remains integrated with its themed region shell");
 assert.match(gameToolsCss, /\.gt-region-control select#gtRegion:focus-visible/, "server selector has an explicit keyboard focus state");
 assert.match(gameToolsCss, /background-image:url/, "game-tool search field has a search icon");
@@ -313,7 +313,7 @@ assert.doesNotMatch(gameToolsJs, /pointerup|field\.focus\(\{preventScroll:true\}
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{[\s\S]*?grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/, "card grid uses larger two-column desktop layout");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-art\{[\s\S]*?height:148px/, "card artwork is restored to a larger size");
 assert.match(html, /songs\.css\?v=20261115-native-select-repair-v3/, "native select repair stylesheet uses a fresh cache version");
-assert.match(html, /game-tools\.css\?v=20261205-custom-all-dropdowns-v1/, "game database dropdown styles use a fresh cache version");
+assert.match(html, /game-tools\.css\?v=20261205-mobile-filter-grid-v2/, "game database stylesheet cache version matches the deployed layout");
 
 assert.match(languageModule, /wrapper\.append\(menu\)/, "all shared dropdown menus remain anchored to their own controls");
 assert.match(css, /\.styled-select-menu\{[^}]*position:absolute;top:calc\(100% \+ 7px\);left:0;right:0/, "shared dropdown menus follow their controls naturally during page scrolling");
