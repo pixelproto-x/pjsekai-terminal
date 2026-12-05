@@ -446,7 +446,7 @@ jobs:
           await profilePage.goto('http://127.0.0.1:4173/#profile', { waitUntil: 'domcontentloaded' });
           await profilePage.locator('#playerUid').fill('123456');
           await profilePage.locator('.server-picker[data-server-picker="playerRegion"] .server-picker-trigger').click();
-          await profilePage.locator('.server-picker-option[data-value="tw"]').click();
+          await profilePage.locator('.server-picker[data-server-picker="playerRegion"] .server-picker-option[data-value="tw"]').click();
           await profilePage.locator('#playerLookupForm').evaluate(form => form.requestSubmit());
           await profilePage.waitForSelector('#playerLookupResults [data-result-action="save"]', { timeout: 15000 });
           await profilePage.locator('#playerLookupResults [data-result-action="save"]').click();
@@ -459,7 +459,7 @@ jobs:
           await firstSaved.locator('[data-action="favorite"]').click();
           await profilePage.locator('#playerUid').fill('654321');
           await profilePage.locator('.server-picker[data-server-picker="playerRegion"] .server-picker-trigger').click();
-          await profilePage.locator('.server-picker-option[data-value="jp"]').click();
+          await profilePage.locator('.server-picker[data-server-picker="playerRegion"] .server-picker-option[data-value="jp"]').click();
           await profilePage.locator('#playerLookupForm').evaluate(form => form.requestSubmit());
           await profilePage.waitForSelector('#playerLookupResults [data-result-action="save"]', { timeout: 15000 });
           await profilePage.locator('#playerLookupResults [data-result-action="save"]').click();
