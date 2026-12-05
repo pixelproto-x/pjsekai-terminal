@@ -54,6 +54,8 @@ export function extractPlayerHonorRows(profile) {
   return {
     honors: arrays.get("userHonors") || [],
     bondsHonors: arrays.get("userBondsHonors") || [],
+    hasNormalHonorData: arrays.has("userHonors"),
+    hasBondsHonorData: arrays.has("userBondsHonors"),
     hasHonorData: arrays.has("userHonors") || arrays.has("userBondsHonors")
   };
 }
@@ -83,7 +85,7 @@ export function buildHonorCollection(catalog, playerRows) {
     name: item.name || "稱號 #" + item.id,
     group: groups.get(Number(item.groupId))?.name || "一般稱號",
     rarity: item.honorRarity || "",
-    level: ownedNormal.get(Number(item.id)) || 0,
+    level: playerRows.hasNormalHonorData ? ownedNormal.get(Number(item.id)) || 0 : null,
     maxLevel: Array.isArray(item.levels) ? item.levels.length : 1,
     type: "honor"
   }));
@@ -94,7 +96,7 @@ export function buildHonorCollection(catalog, playerRows) {
       name: words?.name || item.name || "羈絆稱號 #" + item.id,
       group: "羈絆稱號",
       rarity: item.honorRarity || "",
-      level: ownedBonds.get(Number(item.id)) || 0,
+      level: playerRows.hasBondsHonorData ? ownedBonds.get(Number(item.id)) || 0 : null,
       maxLevel: Array.isArray(item.levels) ? item.levels.length : 1,
       type: "bonds"
     };
@@ -105,6 +107,7 @@ export function buildHonorCollection(catalog, playerRows) {
   return {
     items,
     owned: items.filter(item => item.level > 0).length,
+    confirmed: items.filter(item => item.level !== null).length,
     total: items.length,
     ownedLevels: items.reduce((sum, item) => sum + item.level, 0),
     totalLevels: items.reduce((sum, item) => sum + item.maxLevel, 0)
