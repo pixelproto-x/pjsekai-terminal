@@ -277,3 +277,40 @@ if (settings.mirror != null) $("#dojoMirror").checked = Boolean(settings.mirror)
 const savedOffset = read(OFFSET_KEY, null);
 if (savedOffset) $("#dojoOffsetSaved").textContent = "上次測量：" + savedOffset.medianMs.toFixed(1) + " ms";
 drawChart(0);
+
+const boostMultipliers = [1, 5, 10, 15, 20, 25, 27, 29, 31, 33, 35];
+function calculateEventPoints() {
+  const mode = $("#epMode").value;
+  const rate = Math.max(1, number($("#epRate").value, 100));
+  const score = Math.max(0, number($("#epScore").value));
+  const power = Math.max(1, number($("#epPower").value, 1));
+  const bonus = Math.max(0, number($("#epBonus").value));
+  const boost = Math.max(0, Math.min(10, Math.floor(number($("#epBoost").value))));
+  const multiplier = boostMultipliers[boost];
+  const scorePart = mode === "multi"
+    ? Math.floor((score + 0.075 * power * 5) / 17000) + 123
+    : 100 + Math.floor(score / 20000);
+  const baseEp = Math.floor(scorePart * rate / 100 * (1 + bonus / 100));
+  const epPerRun = baseEp * multiplier;
+  const current = Math.max(0, number($("#epCurrent").value));
+  const target = Math.max(0, number($("#epTarget").value));
+  const remaining = Math.max(0, target - current);
+  const runs = epPerRun > 0 ? Math.ceil(remaining / epPerRun) : Infinity;
+  const secondsPerRun = Math.max(1, number($("#epSongSeconds").value, 150)) + Math.max(0, number($("#epInterval").value, 15));
+  const totalSeconds = Number.isFinite(runs) ? runs * secondsPerRun : Infinity;
+  const hours = totalSeconds / 3600;
+  const stamina = Math.max(0, Math.min(10, number($("#epStamina").value)));
+  const energyNeeded = Number.isFinite(runs) ? runs * boost : Infinity;
+  const naturalRecovery = Number.isFinite(hours) ? hours * 2 : Infinity;
+  const extraEnergy = Number.isFinite(energyNeeded) ? Math.max(0, Math.ceil(energyNeeded - stamina - naturalRecovery)) : Infinity;
+  const format = value => Number.isFinite(value) ? Math.round(value).toLocaleString("zh-TW") : "無法估算";
+  const timeText = Number.isFinite(totalSeconds)
+    ? Math.floor(totalSeconds / 86400) + " 天 " + Math.floor(totalSeconds % 86400 / 3600) + " 小時 " + Math.floor(totalSeconds % 3600 / 60) + " 分"
+    : "無法估算";
+  $("#epResult").textContent = "單場約 " + format(epPerRun) + " EP｜還差 " + format(remaining) + " EP｜約需 " + format(runs) + " 場｜連續遊玩時間約 " + timeText + "｜扣除估算自然回復後仍需補充約 " + format(extraEnergy) + " 點體力。自然回復以每小時 2 點估算，未計入道具、等級升級或體力溢出。";
+}
+$("#epCalculate")?.addEventListener("click", calculateEventPoints);
+for (const id of ["epMode", "epRate", "epScore", "epPower", "epBonus", "epBoost", "epSongSeconds", "epInterval", "epCurrent", "epTarget", "epStamina"]) {
+  $("#" + id)?.addEventListener("change", calculateEventPoints);
+}
+calculateEventPoints();
