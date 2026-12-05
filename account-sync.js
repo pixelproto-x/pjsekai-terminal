@@ -283,12 +283,7 @@ document.addEventListener("visibilitychange", () => {
 
 function promptForGoogleAccount() {
   if (!window.google?.accounts?.id) return;
-  window.google.accounts.id.prompt((notification) => {
-    if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
-      if (!idToken) showStatus("按下 Google 登入即可選擇帳號並授權同步");
-      if (button) button.disabled = false;
-    }
-  });
+  window.google.accounts.id.prompt();
 }
 
 async function initializeGoogleSignIn() {
@@ -313,7 +308,6 @@ async function initializeGoogleSignIn() {
 
     button.addEventListener("click", () => {
       if (button.disabled) return;
-      button.disabled = true;
       showStatus("正在開啟 Google 帳號登入視窗…");
       promptForGoogleAccount();
     });
