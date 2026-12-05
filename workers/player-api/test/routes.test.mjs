@@ -37,3 +37,14 @@ test("rejects malformed UIDs, unknown regions, and arbitrary paths", () => {
 test("does not expose the removed event-ranking route", () => {
   assert.equal(parseProfilePath("/api/tw/user/123456/event-ranking"), null);
 });
+
+test("health endpoint identifies the free Worker runtime and five supported regions", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/health", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {});
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.status, "ok");
+  assert.equal(payload.runtime, "Cloudflare Workers Free");
+  assert.deepEqual(payload.regions, ["jp", "tw", "en", "kr", "cn"]);
+});
