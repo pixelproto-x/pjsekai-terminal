@@ -176,15 +176,12 @@ await record("practice-room-full-interaction", async () => {
 await record("language-auto-detection-and-manual-switch", async () => {
   const context = await browser.newContext({ locale: "ja-JP", viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
-  await page.route("https://translate.google.com/translate_a/element.js**", route => route.fulfill({
-    status: 200,
-    contentType: "application/javascript",
-    body: "window.google={translate:{TranslateElement:function(options,id){const node=document.getElementById(id);if(node)node.dataset.initialized='true';}}};window.google.translate.TranslateElement.InlineLayout={SIMPLE:0};window.googleTranslateElementInit();"
-  }));
   await page.goto(base + "/#settings", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelector("#interfaceLanguageSelect")?.options.length >= 70);
   await page.waitForFunction(() => document.documentElement.dataset.interfaceLanguage === "ja");
-  await page.waitForFunction(() => document.querySelector("#google_translate_element")?.dataset.initialized === "true");
+  await page.waitForFunction(() => Boolean(window.google?.translate?.TranslateElement), null, { timeout: 30000 });
+  const translateWidget = await page.locator("#google_translate_element").evaluate(element => element.childElementCount);
+  assert.ok(translateWidget > 0);
   const automatic = {
     selected: await page.locator("#interfaceLanguageSelect").inputValue(),
     active: await page.locator("html").getAttribute("lang"),
@@ -195,6 +192,7 @@ await record("language-auto-detection-and-manual-switch", async () => {
   await page.locator('.styled-select[data-styled-select-for="interfaceLanguageSelect"] .styled-select-trigger').click();
   await page.locator('.styled-select[data-styled-select-for="interfaceLanguageSelect"] .styled-select-option').filter({ hasText: "English" }).click();
   await page.waitForFunction(() => document.documentElement.dataset.interfaceLanguage === "en");
+  await page.waitForFunction(() => Boolean(window.google?.translate?.TranslateElement), null, { timeout: 30000 });
   const manual = await page.evaluate(() => ({
     preference: localStorage.getItem("pjskInterfaceLanguage"),
     active: document.documentElement.dataset.interfaceLanguage,
@@ -204,7 +202,7 @@ await record("language-auto-detection-and-manual-switch", async () => {
   assert.equal(manual.active, "en");
   assert.ok(manual.cookie.includes("/zh-TW/en"));
   await context.close();
-  return { automatic, manual };
+  return { automatic, manual, translateWidget };
 });
 
 await record("mobile-layout-all-pages", async () => {
