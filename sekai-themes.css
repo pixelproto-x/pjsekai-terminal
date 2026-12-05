@@ -470,3 +470,119 @@ body[data-sekai-theme="nightcord"] :where(#communityPostForm input,#communityPos
  color:#aaa5bd!important;
  opacity:1;
 }
+
+
+/* Dedicated contrast treatment for player, song and record pages. */
+body[data-sekai-theme] .page[data-page="songs"] :is(.songs-overview>div,.songs-workbench,.songs-playlists,.song-card,.song-playlist),
+body[data-sekai-theme] .page[data-page="records"] :is(.progress-overview article,.progress-panel,.progress-goal-card,.progress-achievement,.progress-activity-row,.progress-play-history-row,.progress-empty),
+body[data-sekai-theme] .page[data-page="profile"] :is(.player-panel,.player-workspace-panel,.saved-player-card,.player-history-block,.player-history-row,.player-compare-result,.player-workspace-empty){
+  background:color-mix(in srgb,var(--unit-accent) 9%,#dce4ee)!important;
+  color:var(--unit-ink)!important;
+  border-color:var(--unit-line)!important;
+  box-shadow:0 10px 26px rgba(20,35,55,.09)!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] :is(.songs-overview span,.songs-data-note,.song-card-meta,.song-playlist small),
+body[data-sekai-theme] .page[data-page="records"] :is(.progress-overview span,.progress-goal-meta,.progress-achievement span,.progress-achievement small,.progress-activity-row small,.progress-play-history-note,.progress-play-history-row small,.progress-empty),
+body[data-sekai-theme] .page[data-page="profile"] :is(.player-workspace-heading p,.player-workspace-count,.saved-player-title small,.player-history-row small,.player-workspace-empty){
+  color:var(--unit-muted)!important;
+  opacity:1!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] :is(.songs-overview strong,.songs-section-heading h2,.song-card h3,.song-playlist strong),
+body[data-sekai-theme] .page[data-page="records"] :is(.progress-overview strong,.progress-section-heading h2,.progress-goal-card h3,.progress-goal-value,.progress-achievement strong,.progress-activity-row strong,.progress-play-history-row strong),
+body[data-sekai-theme] .page[data-page="profile"] :is(.player-workspace-heading h2,.saved-player-title strong,.player-history-heading h3,.player-history-row strong,.player-compare-result h3){
+  color:var(--unit-ink)!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] :is(.songs-toolbar,.songs-region-row,.songs-filter-row,.song-record,.song-difficulties,.song-playlist-form),
+body[data-sekai-theme] .page[data-page="records"] :is(.progress-goal-form,.progress-data-actions),
+body[data-sekai-theme] .page[data-page="profile"] :is(.player-workspace-tools,.saved-player-top,.saved-player-edit,.saved-player-actions){
+  background:color-mix(in srgb,var(--unit-accent) 5%,#d2dce8)!important;
+  border-color:var(--unit-line)!important;
+  color:var(--unit-ink)!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] :is(input,select,textarea),
+body[data-sekai-theme] .page[data-page="records"] :is(input,select,textarea),
+body[data-sekai-theme] .page[data-page="profile"] :is(input,select,textarea){
+  background:color-mix(in srgb,var(--unit-accent) 5%,#cbd6e4)!important;
+  color:var(--unit-ink)!important;
+  border-color:var(--unit-line)!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] :is(input,select,textarea)::placeholder,
+body[data-sekai-theme] .page[data-page="records"] :is(input,select,textarea)::placeholder,
+body[data-sekai-theme] .page[data-page="profile"] :is(input,select,textarea)::placeholder{
+  color:var(--unit-muted)!important;
+  opacity:1!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] :is(.song-filter-chip,.song-favorite,.song-playlist-add,.song-playlist-actions button),
+body[data-sekai-theme] .page[data-page="records"] :is(.progress-goal-actions button,.progress-data-actions button,.progress-import-button,#progressClearHistory,#playHistoryClear),
+body[data-sekai-theme] .page[data-page="profile"] :is(.player-action-button,.player-workspace-tools button,.player-history-heading button){
+  background:color-mix(in srgb,var(--unit-accent) 17%,#cbd6e4)!important;
+  color:var(--unit-ink)!important;
+  border-color:var(--unit-line)!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] :is(.song-filter-chip.active,.song-difficulty),
+body[data-sekai-theme] .page[data-page="records"] .progress-goal-card.is-complete,
+body[data-sekai-theme] .page[data-page="profile"] .player-action-button.is-favorite{
+  background:var(--unit-accent)!important;
+  color:#fff!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-mv-link{
+  color:var(--unit-accent-text)!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty strong{
+  color:inherit!important;
+}
+body[data-sekai-theme] .page[data-page="profile"] .player-compare-table :is(th,td){
+  background:color-mix(in srgb,var(--unit-accent) 7%,#dce4ee)!important;
+  color:var(--unit-ink)!important;
+  border-color:var(--unit-line)!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="songs"] :is(.songs-overview>div,.songs-workbench,.songs-playlists,.song-card,.song-playlist,.songs-toolbar,.songs-region-row,.songs-filter-row,.song-record,.song-difficulties,.song-playlist-form),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="records"] :is(.progress-overview article,.progress-panel,.progress-goal-card,.progress-achievement,.progress-activity-row,.progress-play-history-row,.progress-empty,.progress-goal-form,.progress-data-actions),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="profile"] :is(.player-panel,.player-workspace-panel,.saved-player-card,.player-history-block,.player-history-row,.player-compare-result,.player-workspace-empty,.player-workspace-tools,.saved-player-top,.saved-player-edit,.saved-player-actions){
+  background:#202637!important;
+  color:#f1f2f7!important;
+  border-color:#4a5368!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="songs"] :is(.songs-overview span,.songs-data-note,.song-card-meta,.song-playlist small,.songs-section-heading h2),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="records"] :is(.progress-overview span,.progress-goal-meta,.progress-achievement span,.progress-achievement small,.progress-activity-row small,.progress-play-history-note,.progress-play-history-row small,.progress-empty),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="profile"] :is(.player-workspace-heading p,.player-workspace-count,.saved-player-title small,.player-history-row small,.player-workspace-empty){
+  color:#c3cada!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="songs"] :is(.songs-overview strong,.song-card h3,.song-playlist strong),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="records"] :is(.progress-overview strong,.progress-section-heading h2,.progress-goal-card h3,.progress-goal-value,.progress-achievement strong,.progress-activity-row strong,.progress-play-history-row strong),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="profile"] :is(.player-workspace-heading h2,.saved-player-title strong,.player-history-heading h3,.player-history-row strong,.player-compare-result h3){
+  color:#f1f2f7!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="songs"] :is(input,select,textarea),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="records"] :is(input,select,textarea),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="profile"] :is(input,select,textarea){
+  background:#171d2a!important;
+  color:#f1f2f7!important;
+  border-color:#505b72!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="songs"] :is(.song-filter-chip,.song-favorite,.song-playlist-add,.song-playlist-actions button),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="records"] :is(.progress-goal-actions button,.progress-data-actions button,.progress-import-button,#progressClearHistory,#playHistoryClear),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="profile"] :is(.player-action-button,.player-workspace-tools button,.player-history-heading button){
+  background:#30394d!important;
+  color:#f1f2f7!important;
+  border-color:#59647a!important;
+}
+body[data-sekai-theme="nightcord"] .page[data-page="songs"] :is(.songs-overview>div,.songs-workbench,.songs-playlists,.song-card,.song-playlist,.songs-toolbar,.songs-region-row,.songs-filter-row,.song-record,.song-difficulties,.song-playlist-form),
+body[data-sekai-theme="nightcord"] .page[data-page="records"] :is(.progress-overview article,.progress-panel,.progress-goal-card,.progress-achievement,.progress-activity-row,.progress-play-history-row,.progress-empty,.progress-goal-form,.progress-data-actions),
+body[data-sekai-theme="nightcord"] .page[data-page="profile"] :is(.player-panel,.player-workspace-panel,.saved-player-card,.player-history-block,.player-history-row,.player-compare-result,.player-workspace-empty,.player-workspace-tools,.saved-player-top,.saved-player-edit,.saved-player-actions){
+  background:#24263a!important;
+  color:#e9e6f2!important;
+  border-color:#4c4968!important;
+}
+body[data-sekai-theme="nightcord"] .page[data-page="songs"] :is(input,select,textarea),
+body[data-sekai-theme="nightcord"] .page[data-page="records"] :is(input,select,textarea),
+body[data-sekai-theme="nightcord"] .page[data-page="profile"] :is(input,select,textarea){
+  background:#1b1c30!important;
+  color:#e9e6f2!important;
+  border-color:#4c4968!important;
+}
+body[data-sekai-theme="nightcord"] .page[data-page="songs"] :is(.songs-overview strong,.song-card h3,.song-playlist strong),
+body[data-sekai-theme="nightcord"] .page[data-page="records"] :is(.progress-overview strong,.progress-section-heading h2,.progress-goal-card h3,.progress-goal-value,.progress-achievement strong,.progress-activity-row strong,.progress-play-history-row strong),
+body[data-sekai-theme="nightcord"] .page[data-page="profile"] :is(.player-workspace-heading h2,.saved-player-title strong,.player-history-heading h3,.player-history-row strong,.player-compare-result h3){
+  color:#e9e6f2!important;
+}
