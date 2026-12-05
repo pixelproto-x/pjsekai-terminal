@@ -93,7 +93,7 @@ assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
 assert.match(html, /redesign-6th\.css\?v=20261115-shared-select-component-v1/, "shared dropdown stylesheet cache is refreshed");
-assert.match(html, /language\.js\?v=20261205-dropdown-anchor-scroll-v4/, "dropdown script cache is refreshed for anchor tracking during scrolling");
+assert.match(html, /language\.js\?v=20261205-dropdown-fixed-position-v5/, "dropdown script cache is refreshed after removing native popover positioning");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
@@ -318,6 +318,7 @@ assert.match(html, /game-tools\.css\?v=20261205-custom-all-dropdowns-v1/, "game 
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "all shared dropdowns use the visible trigger as their positioning anchor");
 assert.match(languageModule, /const top = rect\.bottom \+ gap/, "shared dropdowns open directly below their trigger");
 assert.match(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns stay anchored to their trigger while the page scrolls");
+assert.doesNotMatch(languageModule, /showPopover\(|hidePopover\(|setAttribute\("popover"/, "dropdown positioning does not depend on native popover top-layer placement");
 assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
 assert.match(gameToolsJs, /https:\/\/storage\.sekai\.best\/sekai-jp-assets\/character\/member\//, "full card artwork uses the working Sekai asset mirror");
 assert.ok(gameToolsJs.includes("https://storage.exmeaning.com/sekai-jp-assets/character/member/"), "failed primary card images use the community mirror fallback");
