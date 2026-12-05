@@ -27,6 +27,7 @@ function applyRegionState(region){
 }
 applyRegionState(s.region);
 const save=()=>{try{regionStates[s.region]={favorites:[...s.favorites],ownedCards:[...s.ownedCards],slots:[...s.slots],compareSlots:[...s.compareSlots],savedTeams:s.savedTeams.slice(0,30),masterRanks:{...s.masterRanks}};localStorage.setItem(KEY,JSON.stringify({region:s.region,regions:regionStates}))}catch{}};
+if (!localStorage.getItem(KEY) && localStorage.getItem("pjskGameToolsV1")) save();
 let sharedImport=null;
 let sharedImportApplied=false;
 function encodeShared(value){return btoa(unescape(encodeURIComponent(JSON.stringify(value))))}
@@ -121,4 +122,15 @@ window.addEventListener("pjsekai:pagechange",e=>{
   stabilizeGameToolsTouch();
   if(!s.cards.length&&!s.loading)load();
  }
+});
+window.addEventListener("pjsk:cloud-data-applied", () => {
+ let stored = {};
+ try { stored = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch {}
+ const nextRegion = stored.region in REGION_REPOSITORIES ? stored.region : "tw";
+ const changedRegion = nextRegion !== s.region;
+ regionStates = stored.regions && typeof stored.regions === "object" ? stored.regions : {};
+ s.region = nextRegion;
+ applyRegionState(s.region);
+ render();
+ if (changedRegion) load();
 });
