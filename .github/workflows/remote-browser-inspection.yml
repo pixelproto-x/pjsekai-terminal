@@ -83,10 +83,9 @@ jobs:
           ];
           for (const item of filterCases) {
             try {
-              await page.locator('#gtCharacter, #gtUnit, #gtAttr, #gtRarity').evaluateAll(elements => elements.forEach(element => {
-                element.value = '';
-                element.dispatchEvent(new Event('change', { bubbles: true }));
-              }));
+              for (const selector of ['#gtCharacter', '#gtUnit', '#gtAttr', '#gtRarity']) {
+                await page.locator(selector).selectOption('');
+              }
               const control = page.locator(item.selector);
               const before = await page.locator('#gtPanel .gt-card').count();
               await control.selectOption(item.value);
