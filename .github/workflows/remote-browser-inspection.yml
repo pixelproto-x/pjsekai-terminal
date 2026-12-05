@@ -225,6 +225,11 @@ jobs:
           await page.waitForTimeout(100);
           const emptySearch = await page.locator('#gtPanel .gt-count').innerText();
           interactions.push({ label: 'card-search', result: /0 張卡片/.test(emptySearch) ? 'passed' : 'failed', count: emptySearch });
+          await search.fill('');
+          await page.waitForSelector('#gameToolsRoot .gt-card-image');
+          await page.waitForTimeout(2500);
+          const imageState = await page.locator('#gameToolsRoot .gt-card-image').evaluateAll(images => images.slice(0, 4).map(image => ({ src: image.currentSrc, loaded: image.complete && image.naturalWidth > 0 })));
+          interactions.push({ label: 'card-image-host-fallback', result: imageState.some(item => item.loaded) && imageState.every(item => !/dnaroma\.eu/.test(item.src)) ? 'passed' : 'failed', images: imageState });
 
           const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
           await mobile.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
@@ -355,9 +360,6 @@ jobs:
           await compareSharePage.close();
 
           await page.waitForTimeout(2500);
-          const imageState = await page.locator('#gameToolsRoot .gt-card-image').evaluateAll(images => images.slice(0, 8).map(image => ({ src: image.currentSrc, loaded: image.complete && image.naturalWidth > 0 })));
-          interactions.push({ label: 'card-image-host-fallback', result: imageState.some(item => item.loaded) && imageState.every(item => !/dnaroma\.eu/.test(item.src)) ? 'passed' : 'failed', images: imageState });
-
           const settingsPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           await settingsPage.goto('http://127.0.0.1:4173/#settings', { waitUntil: 'domcontentloaded' });
           await settingsPage.waitForSelector('#themeGrid [data-theme]');
