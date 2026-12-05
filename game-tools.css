@@ -153,3 +153,15 @@ to{opacity:1;transform:translateY(0)}}
 #gameToolsRoot .gt-art:after{z-index:1;pointer-events:none}
 #gameToolsRoot .gt-art b{z-index:2}
 @media(max-width:700px){.app-shell:has(.page[data-page="game-tools"].active){max-width:none}#gameToolsRoot .gt-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:none;overflow:visible}}
+
+.page[data-page="game-tools"].active{width:calc(100vw - 96px);max-width:none;min-width:0}
+.page[data-page="game-tools"].active .game-tools-section,#gameToolsRoot,#gameToolsRoot #gtPanel{width:100%;max-width:none;min-width:0}
+#gameToolsRoot .gt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));width:100%;max-width:none;max-height:none;height:auto;overflow:visible;overscroll-behavior:auto;align-items:stretch}
+#gameToolsRoot .gt-card{min-width:0;width:100%}
+#gameToolsRoot .gt-art{position:relative;isolation:isolate;overflow:hidden}
+#gameToolsRoot .gt-card-image{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:center 28%;z-index:0}
+#gameToolsRoot .gt-card-image[hidden]{display:none}
+#gameToolsRoot .gt-art:after{z-index:1;pointer-events:none}
+#gameToolsRoot .gt-art b{position:relative;z-index:2}
+@media(max-width:700px){.page[data-page="game-tools"].active{width:100%;max-width:none}#gameToolsRoot .gt-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:none;overflow:visible}}
+@media(max-width:560px){#gameToolsRoot .gt-cards{grid-template-columns:1fr}}
