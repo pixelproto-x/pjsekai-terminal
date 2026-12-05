@@ -18,7 +18,8 @@ test("song playlists can be shared and imported with region validation", async (
   const songs = await read("../../songs.js");
   assert.match(songs, /data-playlist-action="share"/);
   assert.match(songs, /function encodePlaylist/);
-  assert.match(songs, /function applySharedPlaylist/);\n  assert.match(songs, /applySharedPlaylist\(\$\("#songRegion"\)\.value\)/);
+  assert.match(songs, /function applySharedPlaylist/);
+  assert.match(songs, /applySharedPlaylist\(\$\("#songRegion"\)\.value\)/);
   assert.match(songs, /DATA_REPOS\[payload\.region\]/);
   assert.match(songs, /window\.confirm\("要將分享歌單/);
   assert.match(songs, /url\.hash = "songs"/);
