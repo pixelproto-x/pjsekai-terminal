@@ -1285,6 +1285,8 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
         </div>
         <h2 style="margin-top:22px">譜面區段密度</h2>
         <div id="dojoSections" class="dojo-section-list"></div>
+        <h2 style="margin-top:22px">音符熱區</h2>
+        <div id="dojoLaneHeatmap" class="dojo-lane-heatmap"></div>
       </section>
       <section class="dojo-panel">
         <h2>AP Offset 節拍校準</h2>
@@ -1315,9 +1317,11 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
           <label>目標 EP<input id="epTarget" type="number" min="1" value="150000"></label>
           <label>目前體力<input id="epStamina" type="number" min="0" max="10" value="10"></label>
           <label>結算剩餘生命值<input id="epLife" type="number" min="0" max="1000" value="800"></label>
+          <label>下次體力回復時間<input id="epNextRecovery" type="datetime-local"></label>
         </div>
         <div class="dojo-controls"><button id="epCalculate" type="button">計算活動進度</button></div>
         <div id="epResult" class="dojo-result" aria-live="polite">輸入條件後計算活動 EP 和所需場次</div>
+        <div id="epStaminaCountdown" class="dojo-result" aria-live="polite">設定下次自然回復時間即可顯示倒數</div>
       </section>
     </div>
   </section>
