@@ -414,7 +414,38 @@ jobs:
           await firstSong.locator('[data-action="favorite"]').click();
           await songsPage.locator('#songShowFavorites').click();
           const favoriteCount = await songsPage.locator('#songList .song-card').count();
+          const getActiveSongFilter = () => songsPage.evaluate(() => {
+            const ids = ['songShowAll', 'songShowFavorites', 'songShowUnplayed', 'songRandom'];
+            return ids.filter(id => document.getElementById(id).classList.contains('active'));
+          });
+          const favoriteFilterState = await getActiveSongFilter();
+          await songsPage.locator('#songRandom').click();
+          const randomFromFavoritesState = await getActiveSongFilter();
+          const randomFromFavoritesCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songShowAll').click();
+          const allFilterState = await getActiveSongFilter();
+          const allFilterCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.locator('#songShowUnplayed').click();
+          const unplayedFilterState = await getActiveSongFilter();
+          const unplayedFilterCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.locator('#songRandom').click();
+          const randomFromUnplayedState = await getActiveSongFilter();
+          const randomFromUnplayedCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.locator('#songShowAll').click();
+          const restoredAllFilterState = await getActiveSongFilter();
+          const songFilterButtonsPassed =
+            JSON.stringify(favoriteFilterState) === JSON.stringify(['songShowFavorites']) &&
+            JSON.stringify(randomFromFavoritesState) === JSON.stringify(['songRandom']) &&
+            randomFromFavoritesCount === 1 &&
+            JSON.stringify(allFilterState) === JSON.stringify(['songShowAll']) &&
+            allFilterCount === 2 &&
+            JSON.stringify(unplayedFilterState) === JSON.stringify(['songShowUnplayed']) &&
+            unplayedFilterCount === 2 &&
+            JSON.stringify(randomFromUnplayedState) === JSON.stringify(['songRandom']) &&
+            randomFromUnplayedCount === 1 &&
+            JSON.stringify(restoredAllFilterState) === JSON.stringify(['songShowAll']);
+          interactions.push({ label: 'song-filter-button-active-state', result: songFilterButtonsPassed ? 'passed' : 'failed', favoriteFilterState, randomFromFavoritesState, randomFromFavoritesCount, allFilterState, allFilterCount, unplayedFilterState, unplayedFilterCount, randomFromUnplayedState, randomFromUnplayedCount, restoredAllFilterState });
+          const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
           const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
           await recordSong.locator('[data-role="record-difficulty"]').selectOption('expert');
           await recordSong.locator('[data-role="record-status"]').selectOption('fc');
