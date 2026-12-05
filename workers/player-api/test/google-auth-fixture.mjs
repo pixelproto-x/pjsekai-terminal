@@ -23,13 +23,13 @@ function encode(value) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-export async function createGoogleToken(subject = "community-user-123", audience = CLIENT_ID) {
+export async function createGoogleToken(subject = "community-user-123", audience = CLIENT_ID, authorizedParty = audience) {
   const header = encode({ alg: "RS256", typ: "JWT", kid: publicKey.kid });
   const now = Math.floor(Date.now() / 1000);
   const payload = encode({
     iss: "https://accounts.google.com",
     aud: audience,
-    azp: audience,
+    azp: authorizedParty,
     sub: subject,
     email: subject + "@example.com",
     email_verified: true,
@@ -46,12 +46,13 @@ export async function createGoogleToken(subject = "community-user-123", audience
 }
 
 export const GOOGLE_TOKEN = await createGoogleToken();
+export const GOOGLE_JWKS = { keys: [publicKey] };
 
 export function mockGoogle() {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
     if (String(input).startsWith(GOOGLE_JWKS_URL)) {
-      return new Response(JSON.stringify({ keys: [publicKey] }), {
+      return new Response(JSON.stringify(GOOGLE_JWKS), {
         status: 200,
         headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" }
       });
