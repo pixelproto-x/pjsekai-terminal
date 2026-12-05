@@ -32,9 +32,16 @@ function normalizeNotes(data) {
   const source = Array.isArray(data) ? data : data?.notes || data?.note_list || data?.noteList || data?.chart?.notes;
   if (!Array.isArray(source)) throw new Error("找不到譜面 notes 陣列");
   const rawTimes = source.map(note => number(note.time ?? note.t)).filter(time => time >= 0);
-  const timeScale = Math.max(...rawTimes) > 1000 ? 1000 : 1;
-  const rawLanes = source.map(note => number(note.lane ?? note.position ?? note.x, 1));
-  const zeroBasedLanes = rawLanes.length > 0 && Math.min(...rawLanes) >= 0 && Math.max(...rawLanes) <= 11;
+  const maxRawTime = rawTimes.reduce((max, time) => Math.max(max, time), 0);
+  const timeScale = maxRawTime > 1000 ? 1000 : 1;
+  let minRawLane = Infinity;
+  let maxRawLane = -Infinity;
+  for (const note of source) {
+    const lane = number(note.lane ?? note.position ?? note.x, 1);
+    minRawLane = Math.min(minRawLane, lane);
+    maxRawLane = Math.max(maxRawLane, lane);
+  }
+  const zeroBasedLanes = minRawLane >= 0 && maxRawLane <= 11;
   const normalized = source.map((note, index) => {
     const time = number(note.time ?? note.t) / timeScale;
     const rawLane = number(note.lane ?? note.position ?? note.x, 1);
@@ -57,9 +64,14 @@ function analyze(list) {
     const count = (bins.get(second) || 0) + (bins.get(second + 1) || 0);
     peak = Math.max(peak, count);
   }
+  const sectionCounts = new Map();
+  for (const note of list) {
+    const start = Math.floor(note.time / 10) * 10;
+    sectionCounts.set(start, (sectionCounts.get(start) || 0) + 1);
+  }
   const sections = [];
   for (let start = 0; start < duration; start += 10) {
-    const count = list.filter(note => note.time >= start && note.time < start + 10).length;
+    const count = sectionCounts.get(start) || 0;
     sections.push({ start, end: Math.min(duration, start + 10), count, nps: count / Math.min(10, duration - start) });
   }
   return { duration, peak, average: list.length / duration, sections };
