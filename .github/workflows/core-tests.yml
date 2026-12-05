@@ -21,6 +21,8 @@ jobs:
           node --check player-lookup.js
           node --check player-workspace.js
           node --check game-tools.js
+          node --check account-sync.js
+          node --check community.js
           node --check records.js
           node --check dojo.js
           node --check src/data/progress-center.mjs
