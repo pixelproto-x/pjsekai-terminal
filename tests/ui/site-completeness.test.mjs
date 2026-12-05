@@ -96,3 +96,12 @@ test("practice room provides local chart analysis, section looping and offset ca
     assert.ok(dojo.includes(key), key + " is implemented");
   }
 });
+
+test("player lookup records local snapshots and renders all 26 character ranks without inventing missing values", () => {
+  assert.match(lookup, /CHARACTER_NAMES = \[/);
+  assert.match(lookup, /PLAYER_SNAPSHOT_KEY = "pjskPlayerSnapshotsV1"/);
+  assert.match(lookup, /renderCharacterRankMatrix\(characters\)/);
+  assert.match(lookup, /未提供/);
+  assert.match(lookup, /savePlayerSnapshot\(result/);
+  assert.match(lookup, /snapshots\.slice\(0, 1000\)/);
+});
