@@ -271,8 +271,8 @@ async function handleCommunity(request, env, origin, url) {
   const db = env.USER_DATA_DB;
   if (!db) return json({ error: "COMMUNITY_DB_NOT_CONFIGURED" }, 503, origin);
   const path = url.pathname;
-  const postMatch = path.match(/^\/api\/community\/posts\/(\\d+)(?:\/(comments|like))?$/);
-  const commentMatch = path.match(/^\/api\/community\/comments\/(\\d+)$/);
+  const postMatch = path.match(/^\/api\/community\/posts\/(\d+)(?:\/(comments|like))?$/);
+  const commentMatch = path.match(/^\/api\/community\/comments\/(\d+)$/);
 
   if (request.method === "GET" && path === "/api/community/feed") {
     const limit = Math.max(1, Math.min(30, Number(url.searchParams.get("limit")) || 20));
@@ -462,7 +462,7 @@ export default {
       }, 200, origin);
     }
 
-    const musicResultsMatch = url.pathname.match(/^\/api\/(jp|tw|en|kr|cn)\/user\/(\\d{1,20})\/music-results$/);
+    const musicResultsMatch = url.pathname.match(/^\/api\/(jp|tw|en|kr|cn)\/user\/(\d{1,20})\/music-results$/);
     if (musicResultsMatch) {
       const [, region, uid] = musicResultsMatch;
       const source = {
