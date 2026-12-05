@@ -293,8 +293,30 @@ jobs:
           await cardSharePage.close();
 
           const songSourcePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-          await songSourcePage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
-          await songSourcePage.waitForSelector('#songList [data-song-id]', { timeout: 90000 });
+          await songSourcePage.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+          await songSourcePage.evaluate(async () => {
+            const database = await new Promise((resolve, reject) => {
+              const request = indexedDB.open('pjsk-song-catalogue', 1);
+              request.onupgradeneeded = () => {
+                if (!request.result.objectStoreNames.contains('regional-data')) request.result.createObjectStore('regional-data');
+              };
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            });
+            await new Promise((resolve, reject) => {
+              const transaction = database.transaction('regional-data', 'readwrite');
+              transaction.objectStore('regional-data').put({
+                songs: [{ id: 1, title: 'CI Test Song', publishedAt: Date.now() - 1000 }],
+                charts: [{ musicId: 1, musicDifficulty: 'expert', playLevel: 20 }],
+                savedAt: Date.now()
+              }, 'tw');
+              transaction.oncomplete = resolve;
+              transaction.onerror = () => reject(transaction.error);
+            });
+            localStorage.setItem('pjskSongRegion', 'tw');
+          });
+          await songSourcePage.evaluate(() => { location.hash = 'songs'; });
+          await songSourcePage.waitForSelector('#songList [data-song-id]', { timeout: 15000 });
           const sharedSongId = await songSourcePage.locator('#songList [data-song-id]').first().getAttribute('data-song-id');
           const playlistPayload = Buffer.from(JSON.stringify({ region: 'tw', name: 'CI 測試歌單', songIds: [Number(sharedSongId)] })).toString('base64');
           const playlistSharePage = songSourcePage;
