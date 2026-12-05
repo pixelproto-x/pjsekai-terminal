@@ -2,7 +2,7 @@ name: Core refactor tests
 
 on:
   push:
-    branches: ["main", "cleanup/keep-ui-player-lookup"]
+    branches: ["main", "cleanup/keep-ui-player-lookup", "complete-feature-stabilization"]
   pull_request:
     branches: ["main"]
 
