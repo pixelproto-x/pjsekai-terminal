@@ -38,7 +38,7 @@ assert.match(shell, /bottomBar\.addEventListener\("pointermove"/, "selection bub
 assert.match(shell, /finishIndicatorDrag\(event, true\)/, "releasing dragged bubble selects the nearest tab");
 
 assert.match(html, /transition:left var\(--tab-duration\).*width var\(--tab-duration\)/, "bottom selection bubble smoothly slides using its left position and animates its width");
-assert.match(html, /background:rgba\(255,255,255,\.78\);border:1px solid rgba\(255,255,255,\.92\)/, "bottom selection bubble is visibly rendered behind the navigation labels");
+assert.match(html, /background:rgba\(255,255,255,\.88\);border:1px solid rgba\(255,255,255,\.96\)/, "bottom selection bubble is visibly rendered behind the navigation labels");
 assert.match(html, /\.tab-indicator\{transition:left \.38s cubic-bezier/, "bottom selection bubble keeps its requested slide animation when reduced motion is enabled");
 assert.match(shell, /addEventListener\("resize", syncTabIndicator/, "bottom selection bubble realigns after viewport resizing");
 const routes = [...html.matchAll(/<section class="page[^"]*" data-page="([^"]+)"/g)].map((match) => match[1]);
