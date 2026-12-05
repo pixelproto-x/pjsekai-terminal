@@ -76,3 +76,67 @@ test("does not guess when the same UID exists in multiple regions", async () => 
   assert.equal(response.status, 409);
   assert.deepEqual((await response.json()).regions, ["jp", "tw"]);
 });
+
+
+test("routes explicit profile requests to the selected region without cross-region fallback", async () => {
+  for (const region of ["jp", "tw", "en", "kr", "cn"]) {
+    const requested = [];
+    const response = await worker.fetch(new Request(
+      `https://worker.test/api/${region}/user/123456/profile`,
+      { headers: { Origin: "https://pixelproto-x.github.io" } },
+    ), {
+      FETCH: async (url) => {
+        requested.push(String(url));
+        return Response.json({ userGamedata: { userName: "Mock Player", region } });
+      },
+    });
+
+    assert.equal(response.status, 200, region);
+    const payload = await response.json();
+    assert.equal(payload.region, region);
+    assert.equal(payload.uid, "123456");
+    assert.equal(payload.data.userGamedata.region, region);
+    if (region === "tw") {
+      assert.equal(requested[0], "https://api.hisekai.org/tw/user/123456/profile");
+    } else {
+      assert.equal(requested[0], `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`);
+    }
+    assert.equal(requested.length, 1);
+  }
+});
+
+test("auto detection refuses to guess when any other region has a transient upstream failure", async () => {
+  const workerFetch = async (url) => {
+    const parsed = new URL(url);
+    const region = parsed.pathname.match(/\\/public\\/(jp|tw|en|kr|cn)\\//)?.[1]
+      || (parsed.hostname === "api.hisekai.org" ? "tw" : null);
+    if (region === "jp") {
+      return Response.json({ userGamedata: { userName: "Mock Player" } });
+    }
+    return new Response("upstream unavailable", { status: 502 });
+  };
+  const response = await worker.fetch(new Request(
+    "https://worker.test/api/auto/user/123456/profile",
+    { headers: { Origin: "https://pixelproto-x.github.io" } },
+  ), { FETCH: workerFetch });
+
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "REGION_DETECTION_INCOMPLETE");
+});
+
+test("rejects unapproved origins before making any upstream request", async () => {
+  let calls = 0;
+  const response = await worker.fetch(new Request(
+    "https://worker.test/api/jp/user/123456/profile",
+    { headers: { Origin: "https://example.invalid" } },
+  ), {
+    FETCH: async () => {
+      calls += 1;
+      return Response.json({});
+    },
+  });
+
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "ORIGIN_NOT_ALLOWED");
+  assert.equal(calls, 0);
+});
