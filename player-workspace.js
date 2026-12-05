@@ -69,6 +69,61 @@ function shareUrl(player) {
   if (player.alias) url.searchParams.set("name", player.alias.slice(0, 40));
   return url.toString();
 }
+function encodeComparison(players) {
+  const payload = players.map((player) => ({
+    name: String(player.alias || player.profile?.name || player.name || "未提供名稱").slice(0, 40),
+    uid: String(player.uid),
+    region: String(player.region),
+    level: player.profile?.level ?? null,
+    power: player.profile?.power ?? null,
+    characterCount: player.profile?.characterCount ?? null,
+    teamCount: player.profile?.teamCount ?? null,
+    source: String(player.profile?.source || "").slice(0, 100),
+    fetchedAt: player.profile?.fetchedAt || null
+  }));
+  return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+}
+function renderSharedComparison() {
+  const encoded = new URLSearchParams(location.search).get("compare");
+  if (!encoded || !compareResult) return;
+  try {
+    const binary = atob(encoded);
+    const escaped = Array.from(binary, (character) => "%" + character.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+    const players = JSON.parse(decodeURIComponent(escaped));
+    if (!Array.isArray(players) || players.length < 2 || players.length > 4) throw new Error("分享資料不正確");
+    const fields = [
+      ["玩家名稱", (player) => player.name],
+      ["UID", (player) => player.uid],
+      ["伺服器", (player) => REGION_NAMES[player.region] || "未知伺服器"],
+      ["玩家等級", (player) => player.level],
+      ["綜合力", (player) => player.power ? Number(player.power).toLocaleString() : null],
+      ["公開角色資料", (player) => player.characterCount],
+      ["公開隊伍資料", (player) => player.teamCount],
+      ["資料來源", (player) => player.source],
+      ["最後更新", (player) => player.fetchedAt ? new Date(player.fetchedAt).toLocaleString() : null]
+    ];
+    const table = document.createElement("table");
+    table.className = "player-compare-table";
+    const head = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    headRow.append(node("th", "", "比較項目"));
+    players.forEach((player) => headRow.append(node("th", "", player.name || player.uid)));
+    head.append(headRow);
+    table.append(head);
+    const body = document.createElement("tbody");
+    fields.forEach(([label, getter]) => {
+      const row = document.createElement("tr");
+      row.append(node("th", "", label));
+      players.forEach((player) => row.append(node("td", "", getter(player) ?? "來源未提供")));
+      body.append(row);
+    });
+    table.append(body);
+    compareResult.replaceChildren(node("h3", "", "分享的玩家比較"), table);
+  } catch {
+    compareResult.replaceChildren(node("p", "player-workspace-empty", "分享比較資料無法讀取"));
+  }
+}
+
 async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -218,7 +273,7 @@ function compareSelected() {
     players.forEach((p) => row.append(node("td", "", getter(p) ?? "來源未提供")));
     body.append(row);
   });
-  table.append(body); compareResult.replaceChildren(node("h3", "", "玩家資料比較"), table);
+  table.append(body); const share = node("button", "player-action-button", "分享比較結果"); share.type = "button"; share.dataset.shareComparison = "1"; compareResult.replaceChildren(node("h3", "", "玩家資料比較"), table, share);
 }
 function handlePlayerLoaded(event) {
   currentProfile = event.detail;
@@ -281,6 +336,17 @@ $("#playerWorkspaceSearch")?.addEventListener("input", renderSaved);
 $("#playerWorkspaceTag")?.addEventListener("change", renderSaved);
 $("#playerWorkspaceFavorite")?.addEventListener("change", renderSaved);
 $("#playerCompareButton")?.addEventListener("click", compareSelected);
+compareResult?.addEventListener("click", (event) => {
+  if (!event.target.closest("[data-share-comparison]")) return;
+  const selected = [...list.querySelectorAll(".player-compare-check:checked")].map((input) => input.value);
+  const players = read(SAVED_KEY).filter((player) => selected.includes(keyOf(player)));
+  if (players.length < 2 || players.length > 4) return;
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "profile";
+  url.searchParams.set("compare", encodeComparison(players));
+  copy(url.toString());
+});
 historyList?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-history-key]");
   if (!button) return;
