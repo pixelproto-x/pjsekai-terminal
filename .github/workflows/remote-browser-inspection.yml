@@ -91,6 +91,7 @@ jobs:
             { label: '稀有度', selector: '#gtRarity', value: 'rarity_4', option: '★4' }
           ];
           for (const item of filterCases) {
+            let menuState = null;
             try {
               for (const selector of ['#gtCharacter', '#gtUnit', '#gtAttr', '#gtRarity']) {
                 await page.locator(selector).selectOption('');
@@ -101,7 +102,7 @@ jobs:
               const trigger = wrapper.locator('.styled-select-trigger');
               await trigger.click();
               await page.waitForTimeout(100);
-              const menuState = await wrapper.evaluate(element => {
+              menuState = await wrapper.evaluate(element => {
                 const button = element.querySelector('.styled-select-trigger');
                 const menu = element.querySelector('.styled-select-menu');
                 const rect = menu.getBoundingClientRect();
@@ -161,7 +162,7 @@ jobs:
                 anchored
               });
             } catch (error) {
-              interactions.push({ label: item.label, result: 'error', error: error.message });
+              interactions.push({ label: item.label, result: 'error', error: error.message, menuState });
             }
           }
 
