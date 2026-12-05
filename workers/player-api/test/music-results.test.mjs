@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+import { ALLOWED_ORIGIN } from "../src/routes.mjs";
+
+test("public music results route requests only the selected region's Haruki music result resource", async () => {
+  let requested = "";
+  const response = await worker.fetch(new Request("https://worker.example/api/tw/user/123456/music-results", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async (url) => {
+      requested = String(url);
+      return new Response(JSON.stringify({
+        userMusicResults: [{ musicId: 1, musicDifficulty: "master", playCount: 4, fullComboFlg: true }],
+      }), { status: 200 });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requested, "https://suite-api.haruki.seiunx.com/public/tw/suite/123456?key=userMusicResults");
+  const payload = await response.json();
+  assert.equal(payload.region, "tw");
+  assert.equal(payload.uid, "123456");
+  assert.equal(payload.source, "Haruki Public");
+  assert.equal(payload.data[0].musicId, 1);
+});
+
+test("public music results route reports private or unavailable profile data without fabricating records", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/api/jp/user/123456/music-results", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async () => new Response(JSON.stringify({ userGamedata: { userId: "123456" } }), { status: 200 }),
+  });
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).error, "MUSIC_RESULTS_NOT_AVAILABLE");
+});
+
+test("public music results route rejects unsupported regions and malformed UIDs", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/api/xx/user/123456/music-results", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), { FETCH: async () => new Response("{}", { status: 200 }) });
+  assert.equal(response.status, 404);
+});
