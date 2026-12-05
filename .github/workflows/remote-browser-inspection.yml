@@ -45,6 +45,8 @@ jobs:
 
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+          page.setDefaultTimeout(5000);
+          page.setDefaultNavigationTimeout(30000);
           const errors = [];
           const failedRequests = [];
           page.on('pageerror', error => errors.push(error.message));
@@ -115,14 +117,12 @@ jobs:
                   height: rect.height
                 };
               });
-              await page.screenshot({ path: `browser-output/${item.label}.png` });
               await page.evaluate(() => window.scrollBy(0, 450));
               await page.waitForTimeout(150);
               const afterScroll = await control.evaluate(element => {
                 const rect = element.getBoundingClientRect();
                 return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
               });
-              await page.screenshot({ path: `browser-output/${item.label}-after-scroll.png` });
               const passed = after > 0 && after < before && state.value === item.value && state.visible &&
                 Math.abs(afterScroll.width - state.width) < 1 && Math.abs(afterScroll.height - state.height) < 1;
               interactions.push({ label: item.label, result: passed ? 'passed' : 'failed', before, after, state, afterScroll });
@@ -163,6 +163,7 @@ jobs:
           await page.waitForTimeout(100);
           const emptySearch = await page.locator('#gtPanel .gt-count').innerText();
           interactions.push({ label: 'card-search', result: /0 張卡片/.test(emptySearch) ? 'passed' : 'failed', count: emptySearch });
+          await page.screenshot({ path: 'browser-output/final.png' });
           await fs.writeFile('browser-output/report.json', JSON.stringify({
             url,
             timestamp: new Date().toISOString(),
