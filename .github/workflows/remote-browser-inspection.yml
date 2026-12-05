@@ -419,6 +419,11 @@ jobs:
           await recordSong.locator('[data-role="record-difficulty"]').selectOption('expert');
           await recordSong.locator('[data-role="record-status"]').selectOption('fc');
           const recordSaved = await songsPage.evaluate(() => JSON.parse(localStorage.getItem('pjskSongRecords') || '{}')['1:expert']?.status);
+          await recordSong.locator('[data-action="log-play"]').click();
+          const playHistorySaved = await songsPage.evaluate(() => {
+            const entries = JSON.parse(localStorage.getItem('pjskSongPlayHistoryV1') || '[]');
+            return entries.length === 1 && entries[0].songTitle === 'CI Song Alpha' && entries[0].difficulty === 'expert' && entries[0].result === 'fc';
+          });
           await songsPage.locator('#songPlaylistName').fill('CI 歌單');
           await songsPage.locator('#songPlaylistForm button[type="submit"]').click();
           await songsPage.locator('#songList .song-card[data-song-id="1"] [data-role="playlist-target"]').selectOption('0');
@@ -428,7 +433,10 @@ jobs:
           const playlistViewCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('.song-playlist [data-playlist-action="remove"]').click();
           const playlistRemoved = await songsPage.locator('.song-playlist').count() === 0;
-          interactions.push({ label: 'song-manager-interactions', result: playlistFormVisible && songCount === 3 && searchCount === 1 && difficultyCount === 2 && favoriteCount === 1 && recordSaved === 'fc' && playlistText.includes('1 首歌曲') && playlistViewCount === 1 && playlistRemoved ? 'passed' : 'failed', playlistFormVisible, songCount, searchCount, difficultyCount, favoriteCount, recordSaved, playlistText, playlistViewCount, playlistRemoved });
+          await songsPage.goto('http://127.0.0.1:4173/#records', { waitUntil: 'domcontentloaded' });
+          await songsPage.waitForSelector('#playHistoryList .progress-play-history-row');
+          const playHistoryVisible = (await songsPage.locator('#playHistoryList').innerText()).includes('CI Song Alpha');
+          interactions.push({ label: 'song-manager-interactions', result: playlistFormVisible && songCount === 3 && searchCount === 1 && difficultyCount === 2 && favoriteCount === 1 && recordSaved === 'fc' && playHistorySaved && playHistoryVisible && playlistText.includes('1 首歌曲') && playlistViewCount === 1 && playlistRemoved ? 'passed' : 'failed', playlistFormVisible, songCount, searchCount, difficultyCount, favoriteCount, recordSaved, playHistorySaved, playHistoryVisible, playlistText, playlistViewCount, playlistRemoved });
           await songsPage.close();
 
           const mobileSongsPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
