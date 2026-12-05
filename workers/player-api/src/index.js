@@ -4,7 +4,7 @@ const UPSTREAM_TIMEOUT_MS = 8000;
 const CACHE_TTL_SECONDS = 300;
 const HANEOKA_REGIONS = new Set(["jp", "tw", "en", "kr"]);
 const PUBLIC_PROFILE_KEYS = [
-  "userGamedata", "userDecks", "userCharacters",
+  "userGamedata", "userDecks", "userCharacters", "userMusicResults",
   "userChallengeLiveSoloStages", "userChallengeLiveSoloResults",
   "userChallengeLiveSoloHighScoreRewards", "userBonds", "userMaterials",
   "userAreas", "userMysekaiFixtureGameCharacterPerformanceBonuses",
@@ -230,6 +230,166 @@ async function handleAccountData(request, env, origin) {
   return json({ error: "METHOD_NOT_ALLOWED" }, 405, origin);
 }
 
+
+const COMMUNITY_MAX_POST_BYTES = 12000;
+const COMMUNITY_MAX_COMMENT_BYTES = 3000;
+const COMMUNITY_POST_LIMIT = 5;
+const COMMUNITY_COMMENT_LIMIT = 20;
+
+async function communityIdentity(request, env, origin) {
+  const verification = await verifyGoogleIdentity(request, env);
+  if (!verification.identity) {
+    return { response: json({ error: verification.error || "UNAUTHORIZED" }, verification.status, origin) };
+  }
+  return { identity: verification.identity };
+}
+
+async function communityPayload(request, maxBytes) {
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > maxBytes) return { error: "DATA_TOO_LARGE" };
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value) ? { value } : { error: "INVALID_DATA" };
+  } catch {
+    return { error: "INVALID_JSON" };
+  }
+}
+
+function communityText(value, maxLength) {
+  return String(value ?? "").replace(/\\r\\n?/g, "\\n").trim().slice(0, maxLength);
+}
+
+async function communityRateLimit(db, table, subject, limit, windowMinutes) {
+  const since = new Date(Date.now() - windowMinutes * 60_000).toISOString();
+  const row = await db.prepare(
+    "SELECT COUNT(*) AS total FROM " + table + " WHERE google_sub = ? AND created_at >= ?"
+  ).bind(subject, since).first();
+  return Number(row?.total || 0) < limit;
+}
+
+async function handleCommunity(request, env, origin, url) {
+  const db = env.USER_DATA_DB;
+  if (!db) return json({ error: "COMMUNITY_DB_NOT_CONFIGURED" }, 503, origin);
+  const path = url.pathname;
+  const postMatch = path.match(/^\\/api\\/community\\/posts\\/(\\d+)(?:\\/(comments|like))?$/);
+  const commentMatch = path.match(/^\\/api\\/community\\/comments\\/(\\d+)$/);
+
+  if (request.method === "GET" && path === "/api/community/feed") {
+    const limit = Math.max(1, Math.min(30, Number(url.searchParams.get("limit")) || 20));
+    const cursor = Math.max(0, Number(url.searchParams.get("cursor")) || 0);
+    const query = communityText(url.searchParams.get("q"), 80);
+    const rows = await db.prepare(
+      "SELECT p.id, p.nickname, p.category, p.content, p.created_at, " +
+      "(SELECT COUNT(*) FROM community_comments c WHERE c.post_id = p.id AND c.is_hidden = 0 AND c.is_deleted = 0) AS comment_count, " +
+      "(SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS like_count " +
+      "FROM community_posts p WHERE p.is_hidden = 0 AND p.is_deleted = 0 " +
+      "AND (? = '' OR p.content LIKE ? OR p.nickname LIKE ?) " +
+      "AND (? = 0 OR p.id < ?) ORDER BY p.id DESC LIMIT ?"
+    ).bind(query, "%" + query + "%", "%" + query + "%", cursor, cursor, limit + 1).all();
+    const results = rows.results || [];
+    const hasMore = results.length > limit;
+    const posts = results.slice(0, limit);
+    return json({ posts, nextCursor: hasMore ? String(posts[posts.length - 1].id) : null }, 200, origin, { cacheSeconds: 10 });
+  }
+
+  if (request.method === "GET" && postMatch && postMatch[2] === "comments") {
+    const postId = Number(postMatch[1]);
+    const rows = await db.prepare(
+      "SELECT id, nickname, content, created_at FROM community_comments " +
+      "WHERE post_id = ? AND is_hidden = 0 AND is_deleted = 0 ORDER BY id ASC LIMIT 100"
+    ).bind(postId).all();
+    return json({ comments: rows.results || [] }, 200, origin);
+  }
+
+  if (!["POST", "DELETE"].includes(request.method)) return json({ error: "METHOD_NOT_ALLOWED" }, 405, origin);
+  const auth = await communityIdentity(request, env, origin);
+  if (auth.response) return auth.response;
+  const identity = auth.identity;
+
+  if (request.method === "POST" && path === "/api/community/posts") {
+    const parsed = await communityPayload(request, COMMUNITY_MAX_POST_BYTES);
+    if (parsed.error) return json({ error: parsed.error }, parsed.error === "DATA_TOO_LARGE" ? 413 : 400, origin);
+    const nickname = communityText(parsed.value.nickname, 24);
+    const content = communityText(parsed.value.content, 1000);
+    const category = ["general", "team", "song", "help", "showcase"].includes(parsed.value.category) ? parsed.value.category : "general";
+    if (nickname.length < 2 || !content) return json({ error: "NICKNAME_AND_CONTENT_REQUIRED" }, 400, origin);
+    if (!await communityRateLimit(db, "community_posts", identity.sub, COMMUNITY_POST_LIMIT, 60)) {
+      return json({ error: "POST_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
+    }
+    await db.prepare(
+      "INSERT INTO community_posts (google_sub, nickname, category, content, created_at) VALUES (?, ?, ?, ?, ?)"
+    ).bind(identity.sub, nickname, category, content, new Date().toISOString()).run();
+    const row = await db.prepare("SELECT last_insert_rowid() AS id").first();
+    return json({ created: true, id: Number(row?.id || 0) }, 201, origin);
+  }
+
+  if (request.method === "POST" && postMatch && postMatch[2] === "comments") {
+    const postId = Number(postMatch[1]);
+    const post = await db.prepare("SELECT id FROM community_posts WHERE id = ? AND is_hidden = 0 AND is_deleted = 0").bind(postId).first();
+    if (!post) return json({ error: "POST_NOT_FOUND" }, 404, origin);
+    const parsed = await communityPayload(request, COMMUNITY_MAX_COMMENT_BYTES);
+    if (parsed.error) return json({ error: parsed.error }, parsed.error === "DATA_TOO_LARGE" ? 413 : 400, origin);
+    const nickname = communityText(parsed.value.nickname, 24);
+    const content = communityText(parsed.value.content, 500);
+    if (nickname.length < 2 || !content) return json({ error: "NICKNAME_AND_CONTENT_REQUIRED" }, 400, origin);
+    if (!await communityRateLimit(db, "community_comments", identity.sub, COMMUNITY_COMMENT_LIMIT, 60)) {
+      return json({ error: "COMMENT_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
+    }
+    await db.prepare(
+      "INSERT INTO community_comments (post_id, google_sub, nickname, content, created_at) VALUES (?, ?, ?, ?, ?)"
+    ).bind(postId, identity.sub, nickname, content, new Date().toISOString()).run();
+    const row = await db.prepare("SELECT last_insert_rowid() AS id").first();
+    return json({ created: true, id: Number(row?.id || 0) }, 201, origin);
+  }
+
+  if (request.method === "POST" && postMatch && postMatch[2] === "like") {
+    const postId = Number(postMatch[1]);
+    const post = await db.prepare("SELECT id FROM community_posts WHERE id = ? AND is_hidden = 0 AND is_deleted = 0").bind(postId).first();
+    if (!post) return json({ error: "POST_NOT_FOUND" }, 404, origin);
+    await db.prepare("INSERT OR IGNORE INTO community_likes (post_id, google_sub, created_at) VALUES (?, ?, ?)").bind(postId, identity.sub, new Date().toISOString()).run();
+    return json({ liked: true }, 200, origin);
+  }
+
+  if (request.method === "DELETE" && postMatch && postMatch[2] === "like") {
+    await db.prepare("DELETE FROM community_likes WHERE post_id = ? AND google_sub = ?").bind(Number(postMatch[1]), identity.sub).run();
+    return json({ liked: false }, 200, origin);
+  }
+
+  if (request.method === "DELETE" && postMatch && !postMatch[2]) {
+    const result = await db.prepare("UPDATE community_posts SET is_deleted = 1 WHERE id = ? AND google_sub = ?").bind(Number(postMatch[1]), identity.sub).run();
+    if (!result.meta?.changes) return json({ error: "POST_NOT_FOUND_OR_NOT_OWNER" }, 404, origin);
+    return json({ deleted: true }, 200, origin);
+  }
+
+  if (request.method === "DELETE" && commentMatch) {
+    const result = await db.prepare("UPDATE community_comments SET is_deleted = 1 WHERE id = ? AND google_sub = ?").bind(Number(commentMatch[1]), identity.sub).run();
+    if (!result.meta?.changes) return json({ error: "COMMENT_NOT_FOUND_OR_NOT_OWNER" }, 404, origin);
+    return json({ deleted: true }, 200, origin);
+  }
+
+  if (request.method === "POST" && path === "/api/community/reports") {
+    const parsed = await communityPayload(request, 2000);
+    if (parsed.error) return json({ error: parsed.error }, 400, origin);
+    const targetType = parsed.value.targetType === "comment" ? "comment" : "post";
+    const targetId = Math.max(0, Math.floor(Number(parsed.value.targetId) || 0));
+    const reason = communityText(parsed.value.reason, 200);
+    if (!targetId || !reason) return json({ error: "REPORT_DETAILS_REQUIRED" }, 400, origin);
+    await db.prepare(
+      "INSERT OR IGNORE INTO community_reports (reporter_sub, target_type, target_id, reason, created_at) VALUES (?, ?, ?, ?, ?)"
+    ).bind(identity.sub, targetType, targetId, reason, new Date().toISOString()).run();
+    const reports = await db.prepare(
+      "SELECT COUNT(DISTINCT reporter_sub) AS total FROM community_reports WHERE target_type = ? AND target_id = ?"
+    ).bind(targetType, targetId).first();
+    if (Number(reports?.total || 0) >= 5) {
+      const table = targetType === "post" ? "community_posts" : "community_comments";
+      await db.prepare("UPDATE " + table + " SET is_hidden = 1 WHERE id = ?").bind(targetId).run();
+    }
+    return json({ reported: true, hidden: Number(reports?.total || 0) >= 5 }, 201, origin);
+  }
+
+  return json({ error: "NOT_FOUND" }, 404, origin);
+}
+
 function originFor(request) {
   return request.headers.get("Origin") === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : "";
 }
@@ -246,7 +406,7 @@ export default {
         status: 204,
         headers: {
           "access-control-allow-origin": origin,
-          "access-control-allow-methods": "GET, PUT, OPTIONS",
+          "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
           "access-control-allow-headers": "Content-Type, Authorization",
           "access-control-max-age": "86400",
           "vary": "Origin",
@@ -254,6 +414,10 @@ export default {
       });
     }
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/community/")) {
+      try { return await handleCommunity(request, env, origin, url); }
+      catch { return json({ error: "COMMUNITY_OPERATION_FAILED" }, 500, origin); }
+    }
     if (url.pathname === "/api/account/data") {
       if (!["GET", "PUT"].includes(request.method)) {
         return json({ error: "METHOD_NOT_ALLOWED" }, 405, origin);
