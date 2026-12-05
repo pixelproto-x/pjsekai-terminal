@@ -25,7 +25,7 @@ for (const theme of ["virtual-singer","leo-need","more-more-jump","vivid-bad-squ
 assert.match(html, /sekai-themes\.css/, "six-unit theme stylesheet is linked");
 assert.doesNotMatch(themes, /colorfulstage\.com|pjsekai\.sega\.jp/, "unit themes use original CSS artwork rather than embedded downloadable wallpaper assets");
 assert.match(html, /class="bottom-bar"/, "bottom navigation remains");
-assert.match(html, /grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/, "bottom navigation has one grid column per visible tab");
+assert.match(html, /grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/, "bottom navigation has one grid column per visible tab");
 assert.match(shell, /function syncTabIndicator\(\)/, "bottom selection bubble is positioned from the active tab");
 assert.match(shell, /lowResourceSignals/, "low-resource devices are detected for adaptive rendering");
 assert.match(shell, /pjsekai:pagechange/, "page navigation notifies lazy-loaded features");
