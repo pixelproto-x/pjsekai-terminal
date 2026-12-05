@@ -317,7 +317,7 @@ assert.match(html, /game-tools\.css\?v=20261205-custom-all-dropdowns-v1/, "game 
 
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "all shared dropdowns use the visible trigger as their positioning anchor");
 assert.match(languageModule, /const top = rect\.bottom \+ gap/, "shared dropdowns open directly below their trigger");
-assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns retain their fixed viewport position during page scrolling");
+assert.match(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns stay anchored to their trigger while the page scrolls");
 assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
 assert.match(gameToolsJs, /https:\/\/storage\.sekai\.best\/sekai-jp-assets\/character\/member\//, "full card artwork uses the working Sekai asset mirror");
 assert.ok(gameToolsJs.includes("https://storage.exmeaning.com/sekai-jp-assets/character/member/"), "failed primary card images use the community mirror fallback");
@@ -329,7 +329,7 @@ assert.match(gameToolsCss, /#gameToolsRoot \.gt-card-image\{position:absolute;in
 assert.match(languageModule, /setProperty\("inset","auto","important"\)/, "custom select popovers clear the browser centering inset");
 assert.match(languageModule, /setProperty\("margin","0","important"\)/, "custom select popovers disable automatic centering margins");
 assert.match(languageModule, /setProperty\("right","auto","important"\)/, "custom select popovers clear the opposing right edge");
-assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns keep their viewport position while the page scrolls");
+assert.match(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns stay anchored to their trigger while the page scrolls");
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
 assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
 assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
