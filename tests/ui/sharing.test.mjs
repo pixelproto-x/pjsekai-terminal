@@ -26,11 +26,11 @@ test("song playlists can be shared and imported with region validation", async (
 
 test("player pages and progress snapshots retain static share links", async () => {
   const workspace = await read("../../player-workspace.js");
-  const records = await read("../../records.js");
+  const records = await read("../../records.js");\n  const html = await read("../../index.html");
   assert.match(workspace, /function shareUrl\(player\)/);
   assert.match(workspace, /function encodeComparison/);
   assert.match(workspace, /data-share-comparison/);
-  assert.match(workspace, /renderSharedComparison/);
+  assert.match(workspace, /renderSharedComparison/);\n  assert.match(html, /sharedRoute[\\s\\S]*?if \(!sharedRoute && saved/);
   assert.match(records, /progress/);
   assert.match(records, /分享挑戰進度|progressShare/);
 });
