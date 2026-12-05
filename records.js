@@ -66,11 +66,35 @@ function renderActivity() {
     '<div class="progress-activity-row"><strong>' + escape(entry.title) + '</strong><small>' + escape(new Date(entry.at).toLocaleString()) + '</small></div>'
   ).join("");
 }
+function renderPlayHistory() {
+  const root = $("#playHistoryList");
+  if (!root) return;
+  const entries = read("pjskSongPlayHistoryV1", []);
+  if (!Array.isArray(entries) || !entries.length) {
+    root.innerHTML = '<div class="progress-empty">尚未新增單次遊玩紀錄。前往歌曲頁選擇難度與結果，再按「記錄這次遊玩」。</div>';
+    return;
+  }
+  const regions = { jp: "日服", tw: "台服", en: "國際服", kr: "韓服", cn: "簡中服" };
+  const difficulties = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
+  const results = { clear: "Clear", fc: "Full Combo", ap: "All Perfect" };
+  root.innerHTML = entries.slice(-100).reverse().map((entry) =>
+    '<article class="progress-play-history-row" data-play-history-id="' + escape(entry.id) + '">' +
+      '<div><strong>' + escape(entry.songTitle || "未命名歌曲") + '</strong><span>' +
+      escape(regions[entry.region] || entry.region || "未知伺服器") + ' · ' +
+      escape(difficulties[entry.difficulty] || entry.difficulty || "未知難度") +
+      (Number(entry.level) > 0 ? ' Lv.' + Number(entry.level) : '') + ' · ' +
+      escape(results[entry.result] || entry.result || "未設定") + '</span><small>' +
+      escape(new Date(entry.playedAt).toLocaleString()) + '</small></div>' +
+      '<button type="button" data-play-history-delete>刪除</button></article>'
+  ).join("");
+}
+
 function render() {
   renderOverview();
   renderGoals();
   renderAchievements();
   renderActivity();
+  renderPlayHistory();
 }
 $("#progressGoalForm")?.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -111,6 +135,27 @@ $("#progressGoalList")?.addEventListener("click", (event) => {
 $("#progressClearHistory")?.addEventListener("click", () => {
   state.activity = [];
   if (persist()) renderActivity();
+});
+$("#playHistoryList")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-play-history-delete]");
+  const row = button?.closest("[data-play-history-id]");
+  if (!row) return;
+  const entries = read("pjskSongPlayHistoryV1", []);
+  if (!Array.isArray(entries)) return;
+  const next = entries.filter((entry) => String(entry.id) !== row.dataset.playHistoryId);
+  try {
+    localStorage.setItem("pjskSongPlayHistoryV1", JSON.stringify(next));
+    renderPlayHistory();
+  } catch {
+    $("#progressDataStatus").textContent = "無法更新遊玩紀錄，請檢查瀏覽器儲存空間。";
+  }
+});
+$("#playHistoryClear")?.addEventListener("click", () => {
+  const entries = read("pjskSongPlayHistoryV1", []);
+  if (!Array.isArray(entries) || !entries.length) return;
+  if (!window.confirm("確定要清除全部逐場遊玩紀錄嗎？")) return;
+  localStorage.removeItem("pjskSongPlayHistoryV1");
+  renderPlayHistory();
 });
 $("#progressExport")?.addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
@@ -168,5 +213,6 @@ if (sharedProgress) {
   } catch { $("#progressDataStatus").textContent = "分享連結內容無法讀取。"; }
 }
 window.addEventListener("pjsk:player-loaded", render);
+window.addEventListener("pjsk:play-history-updated", renderPlayHistory);
 window.addEventListener("pjsk:cloud-data-applied", render);
 render();
