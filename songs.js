@@ -12,6 +12,7 @@ const STORAGE = {
   favorites: "pjskSongFavorites",
   records: "pjskSongRecords",
   playlists: "pjskSongPlaylists",
+  playHistory: "pjskSongPlayHistoryV1",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
 const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), favorites: new Set(), records: {}, playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
@@ -183,7 +184,7 @@ function renderSongs() {
       '<div class="song-record"><label>紀錄難度</label><select data-role="record-difficulty" aria-label="紀錄難度">' + charts.map((chart) => '<option value="' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + '</option>').join("") + '</select>' +
       '<select data-role="record-status" aria-label="遊玩結果"><option value="" ' + (!currentStatus ? "selected" : "") + '>未設定</option><option value="clear" ' + (currentStatus === "clear" ? "selected" : "") + '>Clear</option><option value="fc" ' + (currentStatus === "fc" ? "selected" : "") + '>Full Combo</option><option value="ap" ' + (currentStatus === "ap" ? "selected" : "") + '>All Perfect</option></select>' +
       '<select data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' +
-      '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button></div></article>';
+      '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button><button class="song-playlist-add" type="button" data-action="log-play">記錄這次遊玩</button></div></article>';
   }).join("");
   $("#songEmpty").hidden = songs.length > 0;
   if (!loadMoreButton) {
@@ -348,6 +349,29 @@ $("#songList").addEventListener("click", (event) => {
     writeStorage(STORAGE.playlists, state.playlists);
     renderPlaylists();
     window.PJSEKAI?.toast("已加入 " + playlist.name);
+  }
+  if (button.dataset.action === "log-play") {
+    const song = state.songs.find((item) => Number(item.id) === songId);
+    const difficulty = $("select[data-role=record-difficulty]", card)?.value || "";
+    const result = $("select[data-role=record-status]", card)?.value || "";
+    if (!song || !difficulty || !result) return window.PJSEKAI?.toast("請先選擇難度與遊玩結果");
+    const chart = getCharts(songId).find((item) => item.musicDifficulty === difficulty);
+    const history = readStorage(STORAGE.playHistory, []);
+    const entries = Array.isArray(history) ? history : [];
+    entries.push({
+      id: crypto.randomUUID(),
+      region: $("#songRegion").value,
+      songId,
+      songTitle: song.title,
+      difficulty,
+      level: Number(chart?.playLevel) || null,
+      result,
+      playedAt: new Date().toISOString()
+    });
+    if (writeStorage(STORAGE.playHistory, entries.slice(-1000))) {
+      window.dispatchEvent(new Event("pjsk:play-history-updated"));
+      window.PJSEKAI?.toast("已新增一筆單次遊玩紀錄");
+    }
   }
 });
 $("#songList").addEventListener("change", (event) => {
