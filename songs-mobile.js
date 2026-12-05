@@ -25,17 +25,29 @@
   songScroll.append(songList);
   if (songEmpty) songScroll.append(songEmpty);
 
+  const mobileQuery = window.matchMedia('(max-width: 640px)');
+  let activePanel = 'library';
+
   function setPanel(panel) {
-    const showPlaylists = panel === 'playlists';
+    activePanel = panel === 'playlists' ? 'playlists' : 'library';
+    if (!mobileQuery.matches) {
+      overview.hidden = false;
+      workbench.hidden = false;
+      playlists.hidden = false;
+      tabs.hidden = true;
+      return;
+    }
+    const showPlaylists = activePanel === 'playlists';
     overview.hidden = showPlaylists;
     workbench.hidden = showPlaylists;
     playlists.hidden = !showPlaylists;
+    tabs.hidden = false;
     tabs.querySelectorAll('[data-song-panel]').forEach((button) => {
-      const active = button.dataset.songPanel === panel;
+      const active = button.dataset.songPanel === activePanel;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', String(active));
     });
-    try { sessionStorage.setItem('pjskSongsMobilePanel', panel); } catch {}
+    try { sessionStorage.setItem('pjskSongsMobilePanel', activePanel); } catch {}
   }
 
   tabs.addEventListener('click', (event) => {
@@ -51,9 +63,9 @@
   new MutationObserver(updateCount).observe(document.getElementById('songPlaylistTotal'), { childList: true, characterData: true, subtree: true });
   updateCount();
 
-  let initial = 'library';
   try {
-    if (sessionStorage.getItem('pjskSongsMobilePanel') === 'playlists') initial = 'playlists';
+    if (sessionStorage.getItem('pjskSongsMobilePanel') === 'playlists') activePanel = 'playlists';
   } catch {}
-  setPanel(initial);
+  setPanel(activePanel);
+  mobileQuery.addEventListener('change', () => setPanel(activePanel));
 })();
