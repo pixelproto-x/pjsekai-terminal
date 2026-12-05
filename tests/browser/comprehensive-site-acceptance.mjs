@@ -57,7 +57,7 @@ await record("card-image-loading-fallback-and-collection", async () => {
   const card = page.locator("#gtPanel .gt-card").filter({ has: page.locator("button[data-training-preview]") }).first();
   await card.locator("button[data-training-preview]").click();
   const image = card.locator("img.gt-card-image");
-  await page.waitForFunction(element => element.dataset.trained === "true" && element.dataset.fallbackIndex === "1" && element.complete && element.naturalWidth > 0, await image.elementHandle(), { timeout: 30000 });
+  await page.waitForFunction(() => { const element = document.querySelector("#gtPanel .gt-card button[data-training-preview]")?.closest(".gt-card")?.querySelector("img.gt-card-image"); return element?.dataset.trained === "true" && element.dataset.fallbackIndex === "1" && element.complete && element.naturalWidth > 0; }, null, { timeout: 30000 });
   const fallback = await image.evaluate(element => ({ src: element.currentSrc, trained: element.dataset.trained, width: element.naturalWidth }));
   assert.ok(fallback.src.includes("storage.exmeaning.com"));
   await card.locator("button[data-owned]").click();
@@ -222,6 +222,7 @@ await record("community-authenticated-ui-interactions", async () => {
     isMine: false
   }];
   let comments = [];
+  const actions = [];
   page.on("dialog", async dialog => {
     if (dialog.type === "prompt") await dialog.accept("測試檢舉原因");
     else await dialog.accept();
@@ -234,19 +235,22 @@ await record("community-authenticated-ui-interactions", async () => {
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (path === "/api/community/feed" && method === "GET") return json({ posts, nextCursor: null });
     if (path === "/api/community/posts" && method === "POST") {
+      actions.push("post");
       const payload = request.postDataJSON();
       posts.unshift({ id: 8, nickname: payload.nickname, category: payload.category, content: payload.content, created_at: new Date().toISOString(), comment_count: 0, like_count: 0, likedByMe: false, isMine: true });
       return json({ created: true, id: 8 }, 201);
     }
-    if (path === "/api/community/posts/8/like" && method === "POST") return json({ liked: true });
+    if (path === "/api/community/posts/8/like" && method === "POST") { actions.push("like"); return json({ liked: true }); }
     if (path === "/api/community/posts/8/comments" && method === "GET") return json({ comments });
     if (path === "/api/community/posts/8/comments" && method === "POST") {
+      actions.push("comment");
       const payload = request.postDataJSON();
       comments.push({ id: 9, nickname: payload.nickname, content: payload.content, created_at: new Date().toISOString(), isMine: true });
       return json({ created: true, id: 9 }, 201);
     }
-    if (path === "/api/community/reports" && method === "POST") return json({ reported: true, hidden: false }, 201);
+    if (path === "/api/community/reports" && method === "POST") { actions.push("report"); return json({ reported: true, hidden: false }, 201); }
     if (path === "/api/community/posts/8" && method === "DELETE") {
+      actions.push("delete");
       posts = posts.filter(post => post.id !== 8);
       return json({ deleted: true });
     }
@@ -270,8 +274,10 @@ await record("community-authenticated-ui-interactions", async () => {
   await post.locator(".community-action.danger").click();
   await page.waitForFunction(() => !document.querySelector('.community-post[data-post-id="8"]'));
   const status = await page.locator("#communityComposeStatus").innerText();
+  assert.deepEqual(actions, ["post", "like", "comment", "report", "delete"]);
+  assert.equal(comments.length, 1);
   await page.close();
-  return { createdPost: true, liked: true, comments: comments.length, reportRecorded: true, deleted: true, status };
+  return { actions, status };
 });
 
 await browser.close();
