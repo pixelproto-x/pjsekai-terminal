@@ -57,7 +57,7 @@ function render(){
  root.addEventListener("click",click);
  root.addEventListener("change",change);
  root.addEventListener("input",input);
- root.addEventListener("error",event=>{const image=event.target;if(!(image instanceof HTMLImageElement)||!image.classList.contains("gt-card-image"))return;image.dataset.fallbackTried="1";const asset=String(image.dataset.assetbundle||"").trim();const candidates=asset?[ "https://storage.exmeaning.com/sekai-jp-assets/character/member/"+encodeURIComponent(asset)+"/card_normal.webp", "https://sekai-res.dnaroma.eu/sekai-assets/thumbnail/chara_rip/"+encodeURIComponent(asset)+"_normal.png" ]:[];const next=Number(image.dataset.fallbackIndex||0);if(next<candidates.length){image.dataset.fallbackIndex=String(next+1);image.src=candidates[next];return}image.hidden=true;image.closest(".gt-art")?.classList.add("gt-art-image-unavailable")},true);
+ root.addEventListener("error",event=>{const image=event.target;if(!(image instanceof HTMLImageElement)||!image.classList.contains("gt-card-image"))return;image.dataset.fallbackTried="1";const asset=String(image.dataset.assetbundle||"").trim();const candidates=asset?["https://storage.exmeaning.com/sekai-jp-assets/character/member/"+encodeURIComponent(asset)+"/card_normal.webp"]:[];const next=Number(image.dataset.fallbackIndex||0);if(next<candidates.length){image.dataset.fallbackIndex=String(next+1);image.src=candidates[next];return}image.hidden=true;image.closest(".gt-art")?.classList.add("gt-art-image-unavailable")},true);
  root.dataset.bound="1";
 }
  panel();
