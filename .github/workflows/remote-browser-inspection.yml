@@ -447,7 +447,6 @@ jobs:
             JSON.stringify(restoredAllFilterState) === JSON.stringify(['songShowAll']);
           interactions.push({ label: 'song-filter-button-active-state', result: songFilterButtonsPassed ? 'passed' : 'failed', favoriteFilterState, randomFromFavoritesState, randomFromFavoritesCount, allFilterState, allFilterCount, unplayedFilterState, unplayedFilterCount, randomFromUnplayedState, randomFromUnplayedCount, restoredAllFilterState });
           const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
-          const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
           await recordSong.locator('[data-role="record-difficulty"]').selectOption('expert');
           await recordSong.locator('[data-role="record-status"]').selectOption('fc');
           const recordSaved = await songsPage.evaluate(() => JSON.parse(localStorage.getItem('pjskSongRecords') || '{}')['1:expert']?.status);
