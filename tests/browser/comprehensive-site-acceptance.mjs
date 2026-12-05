@@ -296,7 +296,7 @@ await record("community-authenticated-ui-interactions", async () => {
   let comments = [];
   const actions = [];
   page.on("dialog", async dialog => {
-    if (dialog.type === "prompt") await dialog.accept("測試檢舉原因");
+    if (dialog.type() === "prompt") await dialog.accept("測試檢舉原因");
     else await dialog.accept();
   });
   await page.route("https://pjsekai-player-api.a0983439343.workers.dev/**", async route => {
