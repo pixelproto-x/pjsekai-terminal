@@ -291,7 +291,10 @@ await record("mobile-layout-all-pages", async () => {
 
 await record("community-authenticated-ui-interactions", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
-  await page.addInitScript(() => sessionStorage.setItem("pjskGoogleAccessToken", "mock-token"));
+  await page.addInitScript(() => {
+    sessionStorage.setItem("pjskGoogleAccessToken", "mock-token");
+    sessionStorage.setItem("pjskGoogleAccessTokenExpiresAt", String(Date.now() + 3600000));
+  });
   let posts = [{
     id: 7,
     nickname: "測試玩家",
@@ -309,6 +312,25 @@ await record("community-authenticated-ui-interactions", async () => {
   const routeLog = [];
   page.on("request", request => {
     if (request.url().includes("pjsekai-player-api.a0983439343.workers.dev")) requestLog.push({ method: request.method(), url: request.url() });
+  });
+  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
+    status: 200,
+    contentType: "application/javascript",
+    body: "window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken(){}})}}};"
+  }));
+  await page.route("**/api/account/data", async route => {
+    const method = route.request().method();
+    if (method === "GET") return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ accountSub: "mock-account", data: {}, updatedAt: "2026-12-05T00:00:00.000Z" })
+    });
+    if (method === "PUT") return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ updatedAt: "2026-12-05T00:00:01.000Z" })
+    });
+    return route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "METHOD_NOT_ALLOWED" }) });
   });
   page.on("dialog", async dialog => {
     if (dialog.type() === "prompt") await dialog.accept("測試檢舉原因");
