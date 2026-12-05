@@ -28,3 +28,10 @@
 .dojo-event-grid label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:800;color:var(--ink)}
 .dojo-event-grid input,.dojo-event-grid select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--panel-solid);color:var(--ink);font:inherit;font-size:12px}
 @media(max-width:640px){.dojo-event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dojo-event-panel{grid-column:auto}}
+
+.dojo-lane-heatmap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:10px}
+.dojo-lane-cell{display:grid;gap:4px;padding:9px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.52)}
+.dojo-lane-cell span{font-size:9px;color:var(--muted)}
+.dojo-lane-cell strong{font-size:13px}
+.dojo-lane-cell i{display:block;height:4px;max-width:100%;border-radius:99px;background:linear-gradient(90deg,#72d9f2,#ff7bb5)}
+@media(max-width:420px){.dojo-lane-heatmap{grid-template-columns:repeat(4,minmax(0,1fr))}}
