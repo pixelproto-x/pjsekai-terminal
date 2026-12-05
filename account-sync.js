@@ -88,6 +88,7 @@ function applySnapshot(data) {
 
 function clearGoogleSession(message = "Google 登入已逾期，請重新登入") {
   accessToken = "";
+  window.dispatchEvent(new Event("pjsk:account-session"));
   sessionStorage.removeItem(ACCESS_TOKEN_SESSION_KEY);
   sessionStorage.removeItem(ACCESS_TOKEN_EXPIRES_AT_KEY);
   clearInterval(cloudPollTimer);
@@ -244,6 +245,7 @@ async function finishAccountConnection(cloud) {
   }
   if (signOutButton) signOutButton.hidden = false;
   if (!cloudPollTimer) cloudPollTimer = window.setInterval(pullCloudChanges, 15000);
+  window.dispatchEvent(new Event("pjsk:account-session"));
 }
 
 async function onGoogleCredential(response) {
