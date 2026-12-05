@@ -24,7 +24,7 @@ test("all six primary pages and navigation entries are present", () => {
     assert.ok(html.includes(script), script + " is loaded");
   }
   assert.match(app, /function go\(route/);
-  assert.match(app, /pjsk:pagechange/);
+  assert.match(app, /pjsekai:pagechange/);
 });
 
 test("player lookup supports automatic and all five server routes", () => {
@@ -40,9 +40,9 @@ test("player workspace supports saved players, search, filters, history and comp
   for (const key of ["pjskSavedPlayersV2", "pjskPlayerHistoryV1", "playerWorkspaceSearch", "playerWorkspaceTag", "playerWorkspaceFavorite", "playerCompareButton"]) {
     assert.ok(workspace.includes(key), key + " is wired");
   }
-  assert.match(workspace, /data-action="favorite"/);
-  assert.match(workspace, /data-action="share"/);
-  assert.match(workspace, /data-action="remove"/);
+  assert.match(workspace, /case "favorite"/);
+  assert.match(workspace, /case "share"/);
+  assert.match(workspace, /case "remove"/);
   assert.match(workspace, /renderSharedComparison\(\)/);
 });
 
