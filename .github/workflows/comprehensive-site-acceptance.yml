@@ -51,6 +51,7 @@ jobs:
           exit 1
       - name: Run comprehensive browser acceptance
         run: |
+          set -o pipefail
           mkdir -p browser-output
           node tests/browser/comprehensive-site-acceptance.mjs | tee browser-output/report.json
       - uses: actions/upload-artifact@v4
