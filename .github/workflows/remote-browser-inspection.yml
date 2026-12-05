@@ -200,6 +200,29 @@ jobs:
           await page.waitForTimeout(100);
           const emptySearch = await page.locator('#gtPanel .gt-count').innerText();
           interactions.push({ label: 'card-search', result: /0 張卡片/.test(emptySearch) ? 'passed' : 'failed', count: emptySearch });
+
+          const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+          await mobile.addInitScript(() => {
+            localStorage.setItem('pjskInterfaceLanguage', 'zh-TW');
+            document.cookie = 'googtrans=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+          });
+          await mobile.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
+          await mobile.waitForSelector('#gtCharacter', { timeout: 90000 });
+          await mobile.waitForSelector('#gtPanel .gt-count', { timeout: 90000 });
+          const mobileFilter = mobile.locator('#gtCharacter');
+          const mobileBefore = await mobileFilter.boundingBox();
+          await mobileFilter.selectOption('1');
+          await mobile.waitForTimeout(150);
+          const mobileCount = await mobile.locator('#gtPanel .gt-count').innerText();
+          await mobile.evaluate(() => window.scrollBy(0, 500));
+          const mobileAfter = await mobileFilter.boundingBox();
+          const mobilePassed = Boolean(mobileBefore && mobileAfter && mobileBefore.width > 0 &&
+            Math.abs(mobileBefore.width - mobileAfter.width) < 1 &&
+            /符合條件 50 張卡片/.test(mobileCount));
+          interactions.push({ label: 'mobile-filter-scroll', result: mobilePassed ? 'passed' : 'failed', before: mobileBefore, after: mobileAfter, count: mobileCount });
+          await mobile.screenshot({ path: 'browser-output/mobile.png', fullPage: true });
+          await mobile.close();
+
           await page.screenshot({ path: 'browser-output/final.png' });
           await fs.writeFile('browser-output/report.json', JSON.stringify({
             url,
