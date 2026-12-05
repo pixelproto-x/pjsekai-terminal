@@ -27,7 +27,18 @@ await record("five-region-live-game-database", async () => {
     const countText = await page.locator("#gtPanel .gt-count").first().innerText();
     const count = Number(countText.replace(/[^0-9]/g, ""));
     assert.ok(count > 0, region + " returned no game database entries");
-    checked.push({ region, count, status: await page.locator("#gtStatus").innerText() });
+    const status = await page.locator("#gtStatus").innerText();
+    const stats = status.match(/載入完成 · ([0-9,]+) 張卡片 · ([0-9,]+) 位角色 · ([0-9,]+) 個活動 · ([0-9,]+) 首歌曲/);
+    assert.ok(stats, region + " did not report all loaded data bundles");
+    assert.ok(stats.slice(1).every(value => Number(value.replace(/,/g, "")) > 0), region + " has an empty core dataset");
+    const image = page.locator("#gtPanel .gt-card-image").first();
+    await image.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const item = document.querySelector("#gtPanel .gt-card-image");
+      return item && item.complete && item.naturalWidth > 0;
+    }, null, { timeout: 30000 });
+    const artwork = await image.evaluate(item => ({ src: item.currentSrc, width: item.naturalWidth }));
+    checked.push({ region, count, stats: stats.slice(1), artwork, status });
   }
   assert.deepEqual(pageErrors, []);
   await page.close();
