@@ -177,3 +177,9 @@ body[data-sekai-theme] .player-workspace-tools select{
 .character-rank-item span{font-size:10px;font-weight:800;color:var(--unit-accent,#9179f5)}
 .character-rank-item.is-unavailable span{color:var(--muted);font-weight:600}
 @media(max-width:640px){.character-rank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.player-year-summary{display:grid;gap:8px;margin-top:10px}
+.player-year-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.48)}
+.player-year-row strong{font-size:12px;white-space:nowrap}
+.player-year-row span{font-size:10px;line-height:1.7;color:var(--muted);text-align:right}
+@media(max-width:640px){.player-year-row{flex-direction:column;gap:4px}.player-year-row span{text-align:left}}
