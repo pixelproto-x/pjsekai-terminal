@@ -1169,6 +1169,14 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
 }
 </style>
 
+
+<style id="bottom-nav-motion-override">
+@media(prefers-reduced-motion:reduce){
+  .bottom-bar .tab-indicator{
+    transition:left .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1) !important;
+  }
+}
+</style>
 </head>
 
 <body>
@@ -1498,7 +1506,7 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
 <button class="scroll-top-fab" id="scrollTopBtn" type="button" aria-label="回到頂端"><span aria-hidden="true">↑</span><span>回到頂端</span></button>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="language.js?v=20261205-all-select-dropdown-v1"></script>
-<script type="module" src="app-shell.js?v=20261123-dropdown-alignment-v7"></script>
+<script type="module" src="app-shell.js?v=20261205-bottom-nav-indicator-slide-v1"></script>
 <script type="module" src="player-lookup.js?v=20261205-character-ranks-year-review-v1"></script>
 <script type="module" src="player-workspace.js?v=20261115-native-song-picker-v1"></script>
 <script type="module" src="songs.js?v=20261205-random-filter-unified-v5"></script>
