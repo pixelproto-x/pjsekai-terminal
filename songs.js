@@ -201,7 +201,7 @@ async function loadMvDatabase() {
 }
 function renderSongMv(song) {
   const videos = state.mvBySong.get(Number(song.id)) || [];
-  if (!videos.length) return '<div class="song-mv-section"><span class="song-mv-unavailable">目前沒有可用的 MV 影片連結</span></div>';
+  if (!videos.length) return '<div class="song-mv-section"><span class="song-mv-unavailable">這首歌沒有可用的MV</span></div>';
   const links = videos.map((video) => {
     const videoId = String(video.videoId || "");
     if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return "";
@@ -210,7 +210,7 @@ function renderSongMv(song) {
     const title = video.title || song.title;
     return '<a class="song-mv-version" href="https://www.youtube.com/watch?v=' + videoId + '" target="_blank" rel="noopener noreferrer" aria-label="觀看 ' + escapeHTML(title) + '（' + escapeHTML(label) + '）">' + escapeHTML(label) + '<small>' + typeLabel + '</small></a>';
   }).filter(Boolean).join("");
-  if (!links) return '<div class="song-mv-section"><span class="song-mv-unavailable">目前沒有可用的 MV 影片連結</span></div>';
+  if (!links) return '<div class="song-mv-section"><span class="song-mv-unavailable">這首歌沒有可用的MV</span></div>';
   return '<div class="song-mv-section"><div class="song-mv-versions">' + links + '</div></div>';
 }
 
