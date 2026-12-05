@@ -159,7 +159,7 @@ assert.match(accountSync, /Storage\.prototype\.setItem/, "cloud sync observes ac
 assert.doesNotMatch(accountSync, /document\.addEventListener\("click", scheduleSync\)/, "ordinary clicks do not trigger cloud writes");
 assert.match(accountSync, /syncRunning|syncQueued/, "cloud writes are serialized to prevent stale requests overwriting newer data");
 assert.doesNotMatch(accountSync, /700\);/, "persistent changes are not held behind the old 700ms sync delay");
-for (const key of ["pjskSongViewV1", "pjskUiStateV1", "pjskLastPlayerLookup"]) {
+for (const key of ["pjskSongViewV1", "pjskUiStateV1", "pjskLastPlayerLookup", "pjskProgressCenterV1"]) {
   assert.ok(accountSync.includes('"'+key+'"'), key + " is included in cross-device account sync");
 }
 assert.match(accountSync, /setInterval\(pullCloudChanges, 15000\)/, "signed-in devices receive remote updates automatically");
