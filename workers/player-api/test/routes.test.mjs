@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import worker from "../src/index.js";
 import { ALLOWED_ORIGIN, REGIONS, parseProfilePath } from "../src/routes.mjs";
 
 test("allows only the published website origin", () => {
@@ -32,7 +33,6 @@ test("rejects malformed UIDs, unknown regions, and arbitrary paths", () => {
   assert.equal(parseProfilePath("/internal/accounts"), null);
   assert.equal(parseProfilePath("/api/tw/123456/profile"), null);
 });
-
 
 test("does not expose the removed event-ranking route", () => {
   assert.equal(parseProfilePath("/api/tw/user/123456/event-ranking"), null);
