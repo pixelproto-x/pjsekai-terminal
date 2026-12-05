@@ -16,6 +16,13 @@ const STORAGE = {
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
 const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), favorites: new Set(), records: {}, playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
+let sharedPlaylist=null;
+let sharedPlaylistApplied=false;
+function encodePlaylist(value){return btoa(unescape(encodeURIComponent(JSON.stringify(value))))}
+function decodePlaylist(value){const binary=atob(value);const encoded=Array.from(binary,c=>"%"+c.charCodeAt(0).toString(16).padStart(2,"0")).join("");return JSON.parse(decodeURIComponent(encoded))}
+async function copyPlaylistLink(url){try{await navigator.clipboard.writeText(url);window.PJSEKAI?.toast("歌單分享連結已複製")}catch{const input=document.createElement("textarea");input.value=url;input.style.position="fixed";input.style.opacity="0";document.body.append(input);input.select();const ok=document.execCommand("copy");input.remove();window.PJSEKAI?.toast(ok?"歌單分享連結已複製":"無法複製分享連結")}}
+function applySharedPlaylist(region){if(!sharedPlaylist||sharedPlaylistApplied||sharedPlaylist.region!==region)return;sharedPlaylistApplied=true;const ids=[...new Set(sharedPlaylist.songIds.map(Number).filter(id=>state.songs.some(song=>Number(song.id)===id)))];if(!ids.length){window.PJSEKAI?.toast("分享歌單沒有目前伺服器可用的歌曲");return}if(!window.confirm("要將分享歌單「"+String(sharedPlaylist.name||"未命名歌單").slice(0,32)+"」加入我的歌單嗎？"))return;let name=("分享 "+String(sharedPlaylist.name||"歌單")).slice(0,32);let suffix=2;while(state.playlists.some(item=>item.name.toLowerCase()===name.toLowerCase()))name=("分享 "+String(sharedPlaylist.name||"歌單")+" "+suffix++).slice(0,32);state.playlists.push({name,songIds:ids});writeStorage(STORAGE.playlists,state.playlists);renderPlaylists();updateOverview();window.PJSEKAI?.toast("分享歌單已加入")}
+
 let songsLoaded = false;
 let searchTimer = 0;
 const SONGS_PER_RENDER = 60;
@@ -198,7 +205,7 @@ function renderSongs() {
 }
 function renderPlaylists() {
   $("#songPlaylistList").innerHTML = state.playlists.map((playlist, index) =>
-    '<article class="song-playlist"><strong>' + escapeHTML(playlist.name) + '</strong><small>' + playlist.songIds.length + ' 首歌曲</small><div class="song-playlist-actions"><button type="button" data-playlist-action="view" data-playlist-index="' + index + '">查看歌單</button><button type="button" data-playlist-action="remove" data-playlist-index="' + index + '">刪除歌單</button></div></article>'
+    '<article class="song-playlist"><strong>' + escapeHTML(playlist.name) + '</strong><small>' + playlist.songIds.length + ' 首歌曲</small><div class="song-playlist-actions"><button type="button" data-playlist-action="view" data-playlist-index="' + index + '">查看歌單</button><button type="button" data-playlist-action="share" data-playlist-index="' + index + '">分享歌單</button><button type="button" data-playlist-action="remove" data-playlist-index="' + index + '">刪除歌單</button></div></article>'
   ).join("") || '<div class="songs-empty">尚未建立歌單</div>';
 }
 function setFilter(filter) {
@@ -270,6 +277,16 @@ async function loadSongs(region = $("#songRegion").value) {
   }
 }
 $("#songRegion").value = readStorage("pjskSongRegion", "tw");
+try {
+  const encodedPlaylist = new URLSearchParams(location.search).get("playlist");
+  if (encodedPlaylist) {
+    const payload = decodePlaylist(encodedPlaylist);
+    if (payload && DATA_REPOS[payload.region] && Array.isArray(payload.songIds) && payload.songIds.length <= 1000) {
+      sharedPlaylist = { name: String(payload.name || "分享歌單").slice(0, 32), songIds: payload.songIds, region: payload.region };
+      $("#songRegion").value = payload.region;
+    }
+  }
+} catch { sharedPlaylist = null; }
 $("#songSearch").value = savedSongView.search || "";
 $("#songDifficulty").value = savedSongView.difficulty || "";
 $("#songLevel").value = savedSongView.level || "";
@@ -368,6 +385,14 @@ $("#songPlaylistList").addEventListener("click", (event) => {
   const index = Number(button.dataset.playlistIndex);
   const playlist = state.playlists[index];
   if (!playlist) return;
+  if (button.dataset.playlistAction === "share") {
+    const url = new URL(location.href);
+    url.search = "";
+    url.hash = "songs";
+    url.searchParams.set("playlist", encodePlaylist({ name: playlist.name, songIds: playlist.songIds, region: $("#songRegion").value }));
+    copyPlaylistLink(url.toString());
+    return;
+  }
   if (button.dataset.playlistAction === "remove") {
     state.playlists.splice(index, 1);
     writeStorage(STORAGE.playlists, state.playlists);
