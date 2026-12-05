@@ -210,11 +210,18 @@ function renderPlaylists() {
   ).join("") || '<div class="songs-empty">尚未建立歌單</div>';
 }
 function syncSongFilterButtons() {
-  const normalFilterActive = state.randomId === null;
-  $("#songShowAll").classList.toggle("active", normalFilterActive && state.filter === "all");
-  $("#songShowFavorites").classList.toggle("active", normalFilterActive && state.filter === "favorites");
-  $("#songShowUnplayed").classList.toggle("active", normalFilterActive && state.filter === "unplayed");
-  $("#songRandom").classList.toggle("active", state.randomId !== null);
+  const activeButtonId = state.randomId !== null
+    ? "songRandom"
+    : state.filter === "favorites"
+      ? "songShowFavorites"
+      : state.filter === "unplayed"
+        ? "songShowUnplayed"
+        : state.filter === "all"
+          ? "songShowAll"
+          : null;
+  ["songShowAll", "songShowFavorites", "songShowUnplayed", "songRandom"].forEach((id) => {
+    $("#" + id).classList.toggle("active", id === activeButtonId);
+  });
 }
 function setFilter(filter) {
   renderedSongLimit = SONGS_PER_RENDER;
@@ -329,15 +336,13 @@ $("#songSearch").addEventListener("input", () => {
 $("#songShowAll").addEventListener("click", () => setFilter("all"));
 $("#songShowFavorites").addEventListener("click", () => setFilter("favorites"));
 $("#songShowUnplayed").addEventListener("click", () => setFilter("unplayed"));
-document.addEventListener("click", (event) => {
-  if (event.target.closest("#songRandom") || state.randomId === null) return;
-  state.randomId = null;
-  syncSongFilterButtons();
-  saveSongView();
-}, true);
 $("#songRandom").addEventListener("click", () => {
+  state.randomId = null;
   const songs = visibleSongs();
-  if (!songs.length) return window.PJSEKAI?.toast("目前條件沒有可抽選的歌曲");
+  if (!songs.length) {
+    syncSongFilterButtons();
+    return window.PJSEKAI?.toast("目前條件沒有可抽選的歌曲");
+  }
   state.randomId = songs[Math.floor(Math.random() * songs.length)].id;
   syncSongFilterButtons();
   saveSongView();
