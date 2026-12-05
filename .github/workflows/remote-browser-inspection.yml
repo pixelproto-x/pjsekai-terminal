@@ -297,6 +297,17 @@ jobs:
           interactions.push({ label: 'shared-song-playlist-import', result: importedPlaylistText.includes('分享 CI 測試歌單') ? 'passed' : 'failed', text: importedPlaylistText });
           await playlistSharePage.close();
 
+          const comparePayload = Buffer.from(JSON.stringify([
+            { name: 'CI 玩家 A', uid: '123456', region: 'tw', level: '100', power: '250000', source: '測試資料', fetchedAt: '2026-12-05T00:00:00.000Z' },
+            { name: 'CI 玩家 B', uid: '654321', region: 'jp', level: '120', power: '300000', source: '測試資料', fetchedAt: '2026-12-05T00:00:00.000Z' }
+          ])).toString('base64');
+          const compareSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await compareSharePage.goto('http://127.0.0.1:4173/?compare=' + encodeURIComponent(comparePayload) + '#profile', { waitUntil: 'domcontentloaded' });
+          await compareSharePage.waitForSelector('#playerCompareResult table', { timeout: 30000 });
+          const sharedCompareText = await compareSharePage.locator('#playerCompareResult').innerText();
+          interactions.push({ label: 'shared-player-comparison-view', result: sharedCompareText.includes('CI 玩家 A') && sharedCompareText.includes('CI 玩家 B') ? 'passed' : 'failed', text: sharedCompareText });
+          await compareSharePage.close();
+
           await page.screenshot({ path: 'browser-output/final.png' });
           await fs.writeFile('browser-output/report.json', JSON.stringify({
             url,
