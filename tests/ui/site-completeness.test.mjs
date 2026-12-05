@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+const html = await read("../../index.html");
+const app = await read("../../app-shell.js");
+const lookup = await read("../../player-lookup.js");
+const workspace = await read("../../player-workspace.js");
+const songs = await read("../../songs.js");
+const gameTools = await read("../../game-tools.js");
+const records = await read("../../records.js");
+const language = await read("../../language.js");
+const worker = await read("../../workers/player-api/wrangler.toml");
+const roadmap = await read("../../docs/REFACTOR_ROADMAP.md");
+
+test("all six primary pages and navigation entries are present", () => {
+  for (const page of ["home", "songs", "game-tools", "profile", "records", "settings"]) {
+    assert.match(html, new RegExp('data-page="' + page + '"'));
+    assert.match(html, new RegExp('data-go="' + page + '"'));
+  }
+  for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "game-tools.js", "records.js", "account-sync.js", "language.js"]) {
+    assert.ok(html.includes(script), script + " is loaded");
+  }
+  assert.match(app, /function go\(route/);
+  assert.match(app, /pjsk:pagechange/);
+});
+
+test("player lookup supports automatic and all five server routes", () => {
+  for (const region of ["jp", "tw", "en", "kr", "cn"]) assert.ok(lookup.includes(region));
+  assert.match(lookup, /getProfileAuto/);
+  assert.match(lookup, /saveLookupCache/);
+  assert.match(lookup, /pjsk:player-loaded/);
+  assert.match(html, /id="homePlayerLookup"/);
+  assert.match(html, /id="playerLookupForm"/);
+});
+
+test("player workspace supports saved players, search, filters, history and comparisons", () => {
+  for (const key of ["pjskSavedPlayersV2", "pjskPlayerHistoryV1", "playerWorkspaceSearch", "playerWorkspaceTag", "playerWorkspaceFavorite", "playerCompareButton"]) {
+    assert.ok(workspace.includes(key), key + " is wired");
+  }
+  assert.match(workspace, /data-action="favorite"/);
+  assert.match(workspace, /data-action="share"/);
+  assert.match(workspace, /data-action="remove"/);
+  assert.match(workspace, /renderSharedComparison\(\)/);
+});
+
+test("song manager supports five servers, filtering, records, favorites and playlists", () => {
+  for (const region of ["jp", "tw", "en", "kr", "cn"]) assert.ok(songs.includes(region));
+  for (const key of ["songSearch", "songDifficulty", "songLevel", "songSort", "songRandom", "pjskSongFavorites", "pjskSongRecords", "pjskSongPlaylists"]) {
+    assert.ok(songs.includes(key), key + " is wired");
+  }
+  assert.match(songs, /data-playlist-action="share"/);
+  assert.match(songs, /applySharedPlaylist\(\$\("#songRegion"\)\.value\)/);
+});
+
+test("game database uses only reachable card image hosts", () => {
+  assert.match(gameTools, /https:\/\/storage\.sekai\.best/);
+  assert.match(gameTools, /https:\/\/storage\.exmeaning\.com/);
+  assert.doesNotMatch(gameTools, /dnaroma\.eu|sekai-res\.dnaroma\.eu|minio\.dnaroma\.eu/);
+});
+
+test("settings expose six themes, language selection and opacity controls", () => {
+  for (const theme of ["virtual-singer", "leo-need", "more-more-jump", "vivid-bad-squad", "wonderlands-showtime", "nightcord"]) {
+    assert.ok(language.includes(theme) || html.includes(theme), theme + " theme exists");
+  }
+  assert.match(html, /id="interfaceLanguageSelect"/);
+  assert.match(html, /id="anniversaryCoverSelect"/);
+  assert.match(html, /id="opacityRange"/);
+  assert.match(html, /data-opacity="48"/);
+});
+
+test("progress center supports goal lifecycle, activity, achievements and data backup", () => {
+  for (const key of ["progressGoalForm", "progressExport", "progressImport", "progressShare", "progress-achievement", "progress-activity-row"]) {
+    assert.ok(records.includes(key) || html.includes(key), key + " exists");
+  }
+});
+
+test("free architecture does not require paid Cloudflare products", () => {
+  assert.match(roadmap, /Workers Free/);
+  assert.match(roadmap, /D1 Free/);
+  assert.doesNotMatch(worker, /durable_objects|containers|paid/i);
+});
