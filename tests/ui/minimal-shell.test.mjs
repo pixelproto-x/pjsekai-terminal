@@ -161,12 +161,12 @@ assert.match(accountSync, /Storage\.prototype\.setItem/, "cloud sync observes ac
 assert.doesNotMatch(accountSync, /document\.addEventListener\("click", scheduleSync\)/, "ordinary clicks do not trigger cloud writes");
 assert.match(accountSync, /syncRunning|syncQueued/, "cloud writes are serialized to prevent stale requests overwriting newer data");
 assert.doesNotMatch(accountSync, /700\);/, "persistent changes are not held behind the old 700ms sync delay");
-for (const key of ["pjskSongViewV1", "pjskUiStateV1", "pjskLastPlayerLookup", "pjskProgressCenterV1"]) {
+for (const key of ["pjskSongViewV1", "pjskUiStateV1", "pjskLastPlayerLookup", "pjskProgressCenterV1", "pjskGameToolsV2", "pjskDojoSettingsV1", "pjskApOffsetV1", "pjskNextStaminaRecoveryV1", "pjskInterfaceLanguage", "pjskCommunityNickname"]) {
   assert.ok(accountSync.includes('"'+key+'"'), key + " is included in cross-device account sync");
 }
 assert.match(accountSync, /setInterval\(pullCloudChanges, 15000\)/, "signed-in devices receive remote updates automatically");
 assert.match(accountSync, /window\.confirm\("確定要登出 Google 帳號嗎？登出後將停止雲端同步。"\)/, "Google sign-out requires explicit confirmation");
-assert.match(accountSync, /if \(!accessToken\) return;[\s\S]*?window\.confirm\([\s\S]*?\)[\s\S]*?signOut\(\);/, "canceling the sign-out confirmation keeps the Google session connected");
+assert.match(accountSync, /if \(!idToken\) return;[\s\S]*?window\.confirm\([\s\S]*?\)[\s\S]*?signOut\(\);/, "canceling the sign-out confirmation keeps the Google session connected");
 assert.doesNotMatch(accountSync, /window\.location\.reload\(\)/, "cloud updates do not reload and jump the page");
 assert.match(app, /applyCloudSettings/, "cloud appearance settings apply without a page reload");
 assert.match(await readFile(new URL("../../songs.js", import.meta.url), "utf8"), /refreshCloudSongData/, "cloud song data refreshes in place");
