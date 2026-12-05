@@ -144,7 +144,7 @@ assert.match(css, /img_kv_miku_pc\.webp/, "official sixth anniversary key visual
 assert.match(css, /@media\(max-width:640px\)/, "mobile layout remains");
 assert.match(css, /prefers-reduced-motion/, "reduced motion is respected");
 
-assert.equal(routes.length, 6, "home, player lookup, song management, game tools, progress center, and appearance settings remain");
+assert.equal(routes.length, 7, "home, player lookup, song management, game tools, progress center, community, and appearance settings remain");
 
 
 const accountSync = await readFile(new URL("../../account-sync.js", import.meta.url), "utf8");
