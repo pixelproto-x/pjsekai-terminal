@@ -23,3 +23,8 @@
 .dojo-result{padding:12px;border-radius:14px;background:rgba(255,255,255,.58);border:1px solid var(--line);font-size:12px;line-height:1.7;overflow-wrap:anywhere}
 @media(max-width:850px){.dojo-layout{grid-template-columns:1fr}.dojo-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.dojo-panel{padding:15px}.dojo-section-list{grid-template-columns:1fr}.dojo-controls{align-items:flex-start}.dojo-controls label{width:100%;justify-content:space-between}.dojo-controls select,.dojo-controls input[type=number]{max-width:58%}}
+.dojo-event-panel{grid-column:1/-1}
+.dojo-event-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dojo-event-grid label{display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:800;color:var(--ink)}
+.dojo-event-grid input,.dojo-event-grid select{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--panel-solid);color:var(--ink);font:inherit;font-size:12px}
+@media(max-width:640px){.dojo-event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dojo-event-panel{grid-column:auto}}
