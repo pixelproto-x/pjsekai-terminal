@@ -1,0 +1,62 @@
+name: Comprehensive site acceptance
+
+on:
+  push:
+    branches: ["main", "test/full-site-acceptance-2026-12-05"]
+    paths:
+      - ".github/workflows/comprehensive-site-acceptance.yml"
+      - "tests/browser/comprehensive-site-acceptance.mjs"
+      - "index.html"
+      - "app-shell.js"
+      - "game-tools.js"
+      - "dojo.js"
+      - "language.js"
+      - "community.js"
+      - "src/data/**"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/comprehensive-site-acceptance.yml"
+      - "tests/browser/comprehensive-site-acceptance.mjs"
+      - "index.html"
+      - "app-shell.js"
+      - "game-tools.js"
+      - "dojo.js"
+      - "language.js"
+      - "community.js"
+      - "src/data/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Start local site
+        run: |
+          python3 -m http.server 4173 --directory . >/tmp/pjsekai-http.log 2>&1 &
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Run comprehensive browser acceptance
+        run: |
+          mkdir -p browser-output
+          node tests/browser/comprehensive-site-acceptance.mjs | tee browser-output/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comprehensive-site-acceptance
+          path: browser-output/
+          if-no-files-found: ignore
+          retention-days: 7
