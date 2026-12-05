@@ -18,6 +18,7 @@ on:
       - index.html
       - language.js
       - tests/ui/sharing.test.mjs
+      - tests/ui/site-completeness.test.mjs
       - src/**
   workflow_dispatch:
 
@@ -339,6 +340,99 @@ jobs:
           const sharedCompareText = await compareSharePage.locator('#playerCompareResult').innerText();
           interactions.push({ label: 'shared-player-comparison-view', result: sharedCompareText.includes('CI 玩家 A') && sharedCompareText.includes('CI 玩家 B') ? 'passed' : 'failed', text: sharedCompareText });
           await compareSharePage.close();
+
+          const imageCards = page.locator('#gameToolsRoot .gt-card-image').first();
+          await imageCards.evaluate(image => image.decode().catch(() => {}));
+          const imageState = await page.locator('#gameToolsRoot .gt-card-image').evaluateAll(images => images.slice(0, 8).map(image => ({ src: image.currentSrc, loaded: image.complete && image.naturalWidth > 0 })));
+          interactions.push({ label: 'card-image-host-fallback', result: imageState.some(item => item.loaded) && imageState.every(item => !/dnaroma\\.eu/.test(item.src)) ? 'passed' : 'failed', images: imageState });
+
+          const settingsPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await settingsPage.goto('http://127.0.0.1:4173/#settings', { waitUntil: 'domcontentloaded' });
+          await settingsPage.waitForSelector('#themeGrid [data-theme]');
+          await settingsPage.locator('#themeGrid [data-theme="leo-need"]').click();
+          const selectedTheme = await settingsPage.evaluate(() => ({ theme: document.body.dataset.sekaiTheme, saved: localStorage.getItem('sekaiTheme') }));
+          await settingsPage.locator('[data-opacity="35"]').click();
+          const opacityState = await settingsPage.evaluate(() => ({ value: document.querySelector('#opacityRange')?.value, label: document.querySelector('#opacityValue')?.textContent }));
+          await settingsPage.locator('#anniversaryCoverSelect').selectOption('5');
+          const coverState = await settingsPage.evaluate(() => ({ cover: document.querySelector('[data-anniversary-cover]')?.dataset.anniversaryCover, status: document.querySelector('#anniversaryCoverStatus')?.textContent }));
+          interactions.push({ label: 'appearance-settings', result: selectedTheme.theme === 'leo-need' && selectedTheme.saved === 'leo-need' && Number(opacityState.value) === 35 && coverState.cover === '5' ? 'passed' : 'failed', selectedTheme, opacityState, coverState });
+          await settingsPage.close();
+
+          const songsPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await songsPage.route('https://sekai-world.github.io/**/musics.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+            { id: 1, title: 'CI Song Alpha', composer: 'CI Composer', publishedAt: Date.now() - 10000, secForMusicScoreMaker: 120 },
+            { id: 2, title: 'CI Song Beta', composer: 'CI Composer', publishedAt: Date.now() - 9000, secForMusicScoreMaker: 150 },
+            { id: 3, title: 'CI Song Gamma', composer: 'CI Composer', publishedAt: Date.now() - 8000, secForMusicScoreMaker: 180 }
+          ]) }));
+          await songsPage.route('https://sekai-world.github.io/**/musicDifficulties.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+            { musicId: 1, musicDifficulty: 'expert', playLevel: 30 },
+            { musicId: 1, musicDifficulty: 'master', playLevel: 32 },
+            { musicId: 2, musicDifficulty: 'expert', playLevel: 28 },
+            { musicId: 3, musicDifficulty: 'hard', playLevel: 18 }
+          ]) }));
+          await songsPage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
+          await songsPage.waitForSelector('#songList .song-card[data-song-id="1"]', { timeout: 30000 });
+          const songCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.locator('#songSearch').fill('CI Song Alpha');
+          await songsPage.waitForTimeout(200);
+          const searchCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.locator('#songSearch').fill('');
+          await songsPage.locator('#songDifficulty').selectOption('expert');
+          const difficultyCount = await songsPage.locator('#songList .song-card').count();
+          const firstSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
+          await firstSong.locator('[data-action="favorite"]').click();
+          await songsPage.locator('#songShowFavorites').click();
+          const favoriteCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.locator('#songShowAll').click();
+          const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
+          await recordSong.locator('[data-role="record-difficulty"]').selectOption('expert');
+          await recordSong.locator('[data-role="record-status"]').selectOption('fc');
+          const recordSaved = await songsPage.evaluate(() => JSON.parse(localStorage.getItem('pjskSongRecords') || '{}')['1:expert']?.status);
+          await songsPage.locator('#songPlaylistName').fill('CI 歌單');
+          await songsPage.locator('#songPlaylistForm button[type="submit"]').click();
+          await songsPage.locator('#songList .song-card[data-song-id="1"] [data-role="playlist-target"]').selectOption('0');
+          await songsPage.locator('#songList .song-card[data-song-id="1"] [data-action="playlist-add"]').click();
+          const playlistText = await songsPage.locator('.song-playlist').first().innerText();
+          await songsPage.locator('.song-playlist [data-playlist-action="view"]').click();
+          const playlistViewCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.locator('.song-playlist [data-playlist-action="remove"]').click();
+          const playlistRemoved = await songsPage.locator('.song-playlist').count() === 0;
+          interactions.push({ label: 'song-manager-interactions', result: songCount === 3 && searchCount === 1 && difficultyCount === 2 && favoriteCount === 1 && recordSaved === 'fc' && playlistText.includes('1 首歌曲') && playlistViewCount === 1 && playlistRemoved ? 'passed' : 'failed', songCount, searchCount, difficultyCount, favoriteCount, recordSaved, playlistText, playlistViewCount, playlistRemoved });
+          await songsPage.close();
+
+          const profilePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await profilePage.route('https://pjsekai-player-api.a0983439343.workers.dev/**', route => {
+            const match = route.request().url().match(/user\\/(\\d+)\\/profile/);
+            const uid = match?.[1] || '123456';
+            const name = uid === '654321' ? 'CI 玩家乙' : 'CI 玩家甲';
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+              data: { userGamedata: { userId: uid, name, rank: 100 }, userCharacters: [{ characterId: 1 }], userDecks: [{ name: 'CI Team' }] },
+              uid, region: uid === '654321' ? 'jp' : 'tw', source: 'Cloudflare Player API', fetchedAt: new Date().toISOString(), cached: false
+            }) });
+          });
+          await profilePage.goto('http://127.0.0.1:4173/#profile', { waitUntil: 'domcontentloaded' });
+          await profilePage.locator('#playerUid').fill('123456');
+          await profilePage.locator('#playerRegion').selectOption('tw');
+          await profilePage.locator('#playerLookupForm').evaluate(form => form.requestSubmit());
+          await profilePage.waitForSelector('.saved-player-card', { timeout: 15000 });
+          const firstSaved = profilePage.locator('.saved-player-card').first();
+          await firstSaved.locator('[data-field="alias"]').fill('我的玩家甲');
+          await firstSaved.locator('[data-field="alias"]').dispatchEvent('change');
+          await firstSaved.locator('[data-field="tags"]').fill('收藏, 測試');
+          await firstSaved.locator('[data-field="tags"]').dispatchEvent('change');
+          await firstSaved.locator('[data-action="favorite"]').click();
+          await profilePage.locator('#playerUid').fill('654321');
+          await profilePage.locator('#playerRegion').selectOption('jp');
+          await profilePage.locator('#playerLookupForm').evaluate(form => form.requestSubmit());
+          await profilePage.waitForFunction(() => document.querySelectorAll('.saved-player-card').length === 2, { timeout: 15000 });
+          await profilePage.locator('.saved-player-card .player-compare-check').nth(0).check();
+          await profilePage.locator('.saved-player-card .player-compare-check').nth(1).check();
+          await profilePage.locator('#playerCompareButton').click();
+          const comparePlayers = await profilePage.locator('#playerCompareResult table thead').innerText();
+          const savedProfileData = await profilePage.evaluate(() => JSON.parse(localStorage.getItem('pjskSavedPlayersV2') || '[]'));
+          const profileHistory = await profilePage.locator('.player-history-row').count();
+          interactions.push({ label: 'player-workspace-management', result: savedProfileData.length === 2 && savedProfileData.some(player => player.alias === '我的玩家甲' && player.favorite && player.tags.includes('測試')) && profileHistory === 2 && comparePlayers.includes('我的玩家甲') ? 'passed' : 'failed', savedPlayers: savedProfileData.length, profileHistory, comparePlayers });
+          await profilePage.close();
 
           await page.screenshot({ path: 'browser-output/final.png' });
           await fs.writeFile('browser-output/report.json', JSON.stringify({
