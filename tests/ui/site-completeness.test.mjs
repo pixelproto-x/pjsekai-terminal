@@ -12,16 +12,17 @@ const songs = await read("../../songs.js");
 const songsMobile = await read("../../songs-mobile.js");
 const gameTools = await read("../../game-tools.js");
 const records = await read("../../records.js");
+const dojo = await read("../../dojo.js");
 const language = await read("../../language.js");
 const worker = await read("../../workers/player-api/wrangler.toml");
 const roadmap = await read("../../docs/REFACTOR_ROADMAP.md");
 
 test("all six primary pages and navigation entries are present", () => {
-  for (const page of ["home", "songs", "game-tools", "profile", "records", "settings"]) {
+  for (const page of ["home", "songs", "game-tools", "profile", "records", "settings", "dojo"]) {
     assert.match(html, new RegExp('data-page="' + page + '"'));
     assert.match(html, new RegExp('data-go="' + page + '"'));
   }
-  for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "game-tools.js", "records.js", "account-sync.js", "language.js"]) {
+  for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "game-tools.js", "records.js", "dojo.js", "account-sync.js", "language.js"]) {
     assert.ok(html.includes(script), script + " is loaded");
   }
   assert.match(app, /function go\(route/);
@@ -84,4 +85,14 @@ test("free architecture does not require paid Cloudflare products", () => {
   assert.match(roadmap, /Workers Free/);
   assert.match(roadmap, /D1 Free/);
   assert.doesNotMatch(worker, /durable_objects|containers|paid/i);
+});
+
+
+test("practice room provides local chart analysis, section looping and offset calibration", () => {
+  for (const key of ["dojoFile", "dojoCanvas", "dojoSpeed", "dojoMirror", "dojoStart", "dojoEnd", "dojoMetronomeStart", "dojoTap"]) {
+    assert.ok(html.includes('id="' + key + '"'), key + " exists");
+  }
+  for (const key of ["normalizeNotes", "analyze", "togglePlayback", "lanePosition", "scheduleBeat", "pjskApOffsetV1"]) {
+    assert.ok(dojo.includes(key), key + " is implemented");
+  }
 });
