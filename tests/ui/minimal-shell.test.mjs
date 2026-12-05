@@ -318,7 +318,7 @@ assert.match(languageModule, /const top = rect\.bottom \+ gap/, "shared dropdown
 assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns retain their fixed viewport position during page scrolling");
 assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
 assert.match(gameToolsJs, /class="gt-card-image"[^>]*loading="lazy"/, "card artwork loads lazily");
-assert.match(gameToolsJs, /classList\.contains\("gt-card-image"\).*target\.hidden=true/, "failed card artwork falls back to the card background");
+assert.match(gameToolsJs, /fallbackTried[\s\S]*?image\.hidden=true/, "failed full card artwork retries a thumbnail before falling back to the card background");
 assert.match(gameToolsCss, /#gameToolsRoot,#gameToolsRoot #gtPanel,#gameToolsRoot \.gt-cards\{width:100%;max-width:none\}/, "game database panels use the full available width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-card-image\{position:absolute;inset:0;width:100%;height:100%;object-fit:cover/, "card artwork fills the visual card area");
 
