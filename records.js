@@ -1,0 +1,170 @@
+import { PROGRESS_STORAGE_KEY, createProgressState, normalizeGoal, updateGoalProgress, summarizeProgress, getProgressAchievements, validateProgressBackup } from "./src/data/progress-center.mjs";
+
+const $ = (selector) => document.querySelector(selector);
+const categoryNames = { song: "歌曲", card: "卡片與角色", event: "活動", player: "玩家資料", other: "其他" };
+const read = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; }
+};
+let state = createProgressState(read(PROGRESS_STORAGE_KEY, {}));
+const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+const id = () => crypto.randomUUID();
+function persist() {
+  try { localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(state)); return true; }
+  catch { $("#progressDataStatus").textContent = "瀏覽器儲存空間不足，請先匯出備份或刪除部分資料。"; return false; }
+}
+function addActivity(title, delta = 0) {
+  state.activity.unshift({ id: id(), title: String(title).slice(0, 100), delta, at: new Date().toISOString() });
+  state.activity = state.activity.slice(0, 200);
+}
+function externalData() {
+  return {
+    songRecords: read("pjskSongRecords", {}),
+    savedPlayers: read("pjskSavedPlayersV2", []),
+    cardFavorites: read("pjskGameToolsV2", {}).favorites || []
+  };
+}
+function renderOverview() {
+  const summary = summarizeProgress(state, externalData());
+  $("#progressGoalTotal").textContent = summary.goals;
+  $("#progressCompletedTotal").textContent = summary.completed;
+  $("#progressSongRecordTotal").textContent = summary.songRecords;
+  $("#progressPlayerTotal").textContent = summary.favorites;
+}
+function renderGoals() {
+  const root = $("#progressGoalList");
+  if (!state.goals.length) {
+    root.innerHTML = '<div class="progress-empty">目前沒有挑戰，建立第一個目標開始追蹤</div>';
+    return;
+  }
+  root.innerHTML = state.goals.map((goal) => {
+    const complete = goal.progress >= goal.target;
+    const percent = Math.min(100, Math.round(goal.progress / goal.target * 100));
+    return '<article class="progress-goal-card' + (complete ? ' is-complete' : '') + '" data-goal-id="' + escape(goal.id) + '">' +
+      '<div class="progress-goal-top"><div><h3>' + escape(goal.title) + '</h3><div class="progress-goal-meta">' + escape(categoryNames[goal.category] || categoryNames.other) + (goal.unit ? ' · ' + escape(goal.unit) : '') + '</div></div>' +
+      '<strong class="progress-goal-value">' + goal.progress.toLocaleString() + ' / ' + goal.target.toLocaleString() + '</strong></div>' +
+      '<div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="' + goal.target + '" aria-valuenow="' + goal.progress + '"><span style="width:' + percent + '%"></span></div>' +
+      '<div class="progress-goal-actions"><button type="button" data-goal-action="minus">−1</button><button type="button" data-goal-action="plus">+1</button><button type="button" data-goal-action="plus-five">+5</button>' +
+      (complete ? '<button type="button" data-goal-action="reopen">重新開啟</button>' : '<button type="button" data-goal-action="complete">完成</button>') +
+      '<button type="button" data-goal-action="delete">刪除</button></div></article>';
+  }).join("");
+}
+function renderAchievements() {
+  const achievements = getProgressAchievements(state, externalData());
+  const unlocked = achievements.filter((item) => item.unlocked).length;
+  $("#progressAchievementCount").textContent = unlocked + " / " + achievements.length + " 已解鎖";
+  $("#progressAchievements").innerHTML = achievements.map((item) =>
+    '<article class="progress-achievement' + (item.unlocked ? ' is-unlocked' : '') + '"><strong>' + escape(item.title) + '</strong><span>' + escape(item.description) + '</span><small>' + (item.unlocked ? "已解鎖" : "尚未解鎖") + '</small></article>'
+  ).join("");
+}
+function renderActivity() {
+  const root = $("#progressActivityList");
+  if (!state.activity.length) {
+    root.innerHTML = '<div class="progress-empty">完成挑戰或更新進度後，這裡會顯示最近紀錄</div>';
+    return;
+  }
+  root.innerHTML = state.activity.slice(0, 30).map((entry) =>
+    '<div class="progress-activity-row"><strong>' + escape(entry.title) + '</strong><small>' + escape(new Date(entry.at).toLocaleString()) + '</small></div>'
+  ).join("");
+}
+function render() {
+  renderOverview();
+  renderGoals();
+  renderAchievements();
+  renderActivity();
+}
+$("#progressGoalForm")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (state.goals.length >= 100) { window.PJSEKAI?.toast("最多建立 100 個挑戰"); return; }
+  try {
+    const goal = normalizeGoal({
+      title: $("#progressGoalTitle").value,
+      category: $("#progressGoalCategory").value,
+      target: $("#progressGoalTarget").value,
+      unit: $("#progressGoalUnit").value
+    });
+    state.goals.unshift(goal);
+    addActivity("建立挑戰：" + goal.title);
+    if (!persist()) return;
+    event.target.reset();
+    $("#progressGoalTarget").value = "1";
+    render();
+  } catch (error) { window.PJSEKAI?.toast(error.message); }
+});
+$("#progressGoalList")?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-goal-action]");
+  const card = button?.closest("[data-goal-id]");
+  if (!button || !card) return;
+  const goal = state.goals.find((item) => item.id === card.dataset.goalId);
+  if (!goal) return;
+  const action = button.dataset.goalAction;
+  if (action === "delete") {
+    state.goals = state.goals.filter((item) => item.id !== goal.id);
+    addActivity("刪除挑戰：" + goal.title);
+  } else {
+    const delta = action === "minus" ? -1 : action === "plus-five" ? 5 : action === "plus" ? 1 : action === "complete" ? goal.target : action === "reopen" ? -goal.target : 0;
+    const updated = updateGoalProgress(goal, delta);
+    state.goals = state.goals.map((item) => item.id === goal.id ? updated : item);
+    addActivity((updated.progress >= updated.target ? "完成挑戰：" : "更新挑戰：") + goal.title + "（" + updated.progress + "/" + updated.target + "）", delta);
+  }
+  if (persist()) render();
+});
+$("#progressClearHistory")?.addEventListener("click", () => {
+  state.activity = [];
+  if (persist()) renderActivity();
+});
+$("#progressExport")?.addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "pjsekai-progress-backup.json";
+  link.click();
+  URL.revokeObjectURL(url);
+  $("#progressDataStatus").textContent = "備份檔已產生。";
+});
+$("#progressImport")?.addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const imported = validateProgressBackup(JSON.parse(await file.text()));
+    state = imported;
+    if (persist()) {
+      render();
+      $("#progressDataStatus").textContent = "備份匯入完成。";
+    }
+  } catch (error) {
+    $("#progressDataStatus").textContent = error.message || "無法讀取備份檔。";
+  } finally { event.target.value = ""; }
+});
+$("#progressShare")?.addEventListener("click", async () => {
+  const payload = {
+    title: "我的世界計畫挑戰進度",
+    goals: state.goals.map(({ title, category, target, progress, unit }) => ({ title, category, target, progress, unit }))
+  };
+  const url = new URL(location.href);
+  url.search = "";
+  url.hash = "records";
+  url.searchParams.set("progress", btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+  const shareText = url.toString();
+  try {
+    if (navigator.share) await navigator.share({ title: payload.title, url: shareText });
+    else {
+      await navigator.clipboard.writeText(shareText);
+      $("#progressDataStatus").textContent = "分享連結已複製。";
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") $("#progressDataStatus").textContent = "無法分享，請改用匯出備份。";
+  }
+});
+const sharedProgress = new URLSearchParams(location.search).get("progress");
+if (sharedProgress) {
+  try {
+    const payload = JSON.parse(decodeURIComponent(escape(atob(sharedProgress))));
+    if (payload && Array.isArray(payload.goals)) {
+      $("#progressDataStatus").textContent = "這是分享檢視，內容不會覆蓋你的個人資料：" + payload.goals.slice(0, 100).map((goal) => String(goal.title || "未命名") + " " + Number(goal.progress || 0) + "/" + Number(goal.target || 0)).join(" · ");
+    }
+  } catch { $("#progressDataStatus").textContent = "分享連結內容無法讀取。"; }
+}
+window.addEventListener("pjsk:player-loaded", render);
+window.addEventListener("pjsk:cloud-data-applied", render);
+render();
