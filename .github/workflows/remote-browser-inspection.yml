@@ -75,28 +75,54 @@ jobs:
           });
 
           const interactions = [];
-          for (const label of ['角色', '團體', '屬性', '稀有度']) {
-            const candidates = page.locator('#gameToolsRoot button').filter({ hasText: label });
-            const count = await candidates.count();
-            if (!count) {
-              interactions.push({ label, result: 'no matching button' });
-              continue;
-            }
+          const filterCases = [
+            { label: '角色', selector: '#gtCharacter', value: '1' },
+            { label: '團體', selector: '#gtUnit', value: 'light_sound' },
+            { label: '屬性', selector: '#gtAttr', value: 'cool' },
+            { label: '稀有度', selector: '#gtRarity', value: 'rarity_4' }
+          ];
+          for (const item of filterCases) {
             try {
-              await candidates.first().click({ timeout: 2500 });
-              await page.waitForTimeout(300);
-              interactions.push({
-                label,
-                result: 'clicked',
-                visibleText: (await page.locator('body').innerText()).slice(-1800)
+              await page.locator('#gtCharacter, #gtUnit, #gtAttr, #gtRarity').evaluateAll(elements => elements.forEach(element => {
+                element.value = '';
+                element.dispatchEvent(new Event('change', { bubbles: true }));
+              }));
+              const control = page.locator(item.selector);
+              const before = await page.locator('#gtPanel .gt-card').count();
+              await control.selectOption(item.value);
+              await page.waitForTimeout(250);
+              const after = await page.locator('#gtPanel .gt-card').count();
+              const parent = control.locator('xpath=..');
+              const alignment = await control.evaluate(element => {
+                const controlRect = element.getBoundingClientRect();
+                const parentRect = element.parentElement.getBoundingClientRect();
+                return {
+                  controlLeft: controlRect.left,
+                  controlRight: controlRect.right,
+                  parentLeft: parentRect.left,
+                  parentRight: parentRect.right,
+                  contained: controlRect.left >= parentRect.left - 1 && controlRect.right <= parentRect.right + 1
+                };
               });
-              await page.screenshot({ path: `browser-output/${label}.png`, fullPage: true });
-              await page.mouse.wheel(0, 450);
-              await page.waitForTimeout(300);
-              await page.screenshot({ path: `browser-output/${label}-after-scroll.png`, fullPage: true });
-              await page.keyboard.press('Escape').catch(() => {});
+              await page.screenshot({ path: `browser-output/${item.label}.png`, fullPage: true });
+              await page.evaluate(() => window.scrollBy(0, 450));
+              await page.waitForTimeout(250);
+              const afterScroll = await control.evaluate(element => ({
+                top: element.getBoundingClientRect().top,
+                parentTop: element.parentElement.getBoundingClientRect().top,
+                contained: element.getBoundingClientRect().top >= element.parentElement.getBoundingClientRect().top - 1
+              }));
+              await page.screenshot({ path: `browser-output/${item.label}-after-scroll.png`, fullPage: true });
+              interactions.push({
+                label: item.label,
+                result: after > 0 && after < before && alignment.contained && afterScroll.contained ? 'passed' : 'failed',
+                before,
+                after,
+                alignment,
+                afterScroll
+              });
             } catch (error) {
-              interactions.push({ label, result: 'click failed', error: error.message });
+              interactions.push({ label: item.label, result: 'error', error: error.message });
             }
           }
 
