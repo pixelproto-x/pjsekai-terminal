@@ -23,7 +23,7 @@ export const GAME_DATABASE_BUNDLES = Object.freeze({
   cards: Object.freeze(["cards", "gameCharacters", "gameCharacterUnits", "characterProfiles", "cardRarities", "skills"]),
   characters: Object.freeze(["gameCharacters", "characterProfiles"]),
   honors: Object.freeze(["honors", "honorGroups", "gameCharacters"]),
-  events: Object.freeze(["events", "eventCards", "eventDeckBonuses", "eventTotalPowerLimits", "eventSkillScoreUpLimits", "eventRarityBonusRates", "cards", "gameCharacters", "gameCharacterUnits"]),
+  events: Object.freeze(["events", "eventCards", "eventDeckBonuses", "eventRarityBonusRates", "cards", "gameCharacters", "gameCharacterUnits"]),
   score: Object.freeze(["musics", "musicDifficulties"])
 });
 
