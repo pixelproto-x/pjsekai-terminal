@@ -40,6 +40,9 @@ assert.match(js, /pjskSongViewV1/, "song search and filter state persists locall
 assert.match(js, /pjskSongFavorites/, "favorite list has a dedicated storage key");
 assert.match(js, /pjskSongRecords/, "play records have a dedicated storage key");
 assert.match(js, /pjskSongPlaylists/, "playlists have a dedicated storage key");
+assert.match(js, /pjskSongPlayHistoryV1/, "single-play history has a dedicated storage key");
+assert.match(js, /data-action="log-play"/, "users can manually record each play");
+assert.match(js, /pjsk:play-history-updated/, "new play records notify the records page");
 assert.match(js, /Full Combo/, "FC record option exists");
 assert.match(js, /All Perfect/, "AP record option exists");
 assert.match(css, /\.song-card/, "song cards have dedicated styling");
@@ -74,3 +77,10 @@ const youtubeSource = await readFile(new URL("../../songs.js", import.meta.url),
 assert.match(youtubeSource, /youtube\.com\/results\?search_query=/);
 assert.match(youtubeSource, /Project SEKAI official MV/);
 assert.match(youtubeSource, /YouTube 搜尋 MV/);
+
+const records = await readFile(new URL("../../records.js", import.meta.url), "utf8");
+const accountSync = await readFile(new URL("../../account-sync.js", import.meta.url), "utf8");
+assert.match(html, /id="playHistoryList"/, "records page displays individual play history");
+assert.match(records, /function renderPlayHistory\(/, "records page renders individual plays");
+assert.match(records, /data-play-history-delete/, "individual play history entries can be deleted");
+assert.match(accountSync, /"pjskSongPlayHistoryV1"/, "individual play history is included in optional cloud sync");
