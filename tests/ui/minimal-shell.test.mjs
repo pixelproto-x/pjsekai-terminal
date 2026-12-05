@@ -318,7 +318,7 @@ assert.match(languageModule, /const top = rect\.bottom \+ gap/, "shared dropdown
 assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns retain their fixed viewport position during page scrolling");
 assert.match(gameToolsJs, /function cardImageUrl\(c\)/, "card artwork URLs are derived from each card asset bundle");
 assert.match(gameToolsJs, /https:\/\/storage\.sekai\.best\/sekai-jp-assets\/character\/member\//, "full card artwork uses the working Sekai asset mirror");
-assert.match(gameToolsJs, /https:\/\/storage\.exmeaning\.com\/sekai-jp-assets\/character\/member\//, "fallback uses the Sekai community asset mirror");
+assert.ok(gameToolsJs.includes("https://storage.exmeaning.com/sekai-jp-assets/character/member/"), "failed primary card images use the community mirror fallback");
 assert.match(gameToolsJs, /class="gt-card-image"[^>]*loading="lazy"/, "card artwork loads lazily");
 assert.match(gameToolsJs, /fallbackTried[\s\S]*?image\.hidden=true/, "failed full card artwork retries a thumbnail before falling back to the card background");
 assert.match(gameToolsCss, /#gameToolsRoot,#gameToolsRoot #gtPanel,#gameToolsRoot \.gt-cards\{width:100%;max-width:none\}/, "game database panels use the full available width");
@@ -329,7 +329,7 @@ assert.match(languageModule, /setProperty\("margin","0","important"\)/, "custom 
 assert.match(languageModule, /setProperty\("right","auto","important"\)/, "custom select popovers clear the opposing right edge");
 assert.doesNotMatch(languageModule, /addEventListener\("scroll",\s*\(\)\s*=>\s*\{\s*if\s*\(!menu\.hidden\)\s*placeMenu\(\)/, "open dropdowns keep their viewport position while the page scrolls");
 assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
-assert.match(gameToolsJs, /storage\\.sekai\\.best\\/sekai-jp-assets\\/character\\/member\\//, "card artwork uses the Sekai asset mirror path");
+assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
 assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
 assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:calc\(100vw - 96px\)/, "game database page expands to the available viewport width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{display:grid;grid-template-columns:repeat\(auto-fit/, "card grid adapts to the expanded database width");
