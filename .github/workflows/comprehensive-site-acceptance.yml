@@ -1,18 +1,6 @@
 name: Comprehensive site acceptance
 
 on:
-  push:
-    branches: ["main", "test/full-site-acceptance-2026-12-05"]
-    paths:
-      - ".github/workflows/comprehensive-site-acceptance.yml"
-      - "tests/browser/comprehensive-site-acceptance.mjs"
-      - "index.html"
-      - "app-shell.js"
-      - "game-tools.js"
-      - "dojo.js"
-      - "language.js"
-      - "community.js"
-      - "src/data/**"
   pull_request:
     branches: ["main"]
     paths:
