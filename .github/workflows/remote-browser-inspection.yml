@@ -285,9 +285,11 @@ jobs:
           interactions.push({ label: 'shared-card-favorites-import', result: sharedFavorite === 'true' ? 'passed' : 'failed', favorite: sharedFavorite });
           await cardSharePage.close();
 
-          await page.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
-          await page.waitForSelector('#songList [data-song-id]', { timeout: 90000 });
-          const sharedSongId = await page.locator('#songList [data-song-id]').first().getAttribute('data-song-id');
+          const songSourcePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await songSourcePage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
+          await songSourcePage.waitForSelector('#songList [data-song-id]', { timeout: 90000 });
+          const sharedSongId = await songSourcePage.locator('#songList [data-song-id]').first().getAttribute('data-song-id');
+          await songSourcePage.close();
           const playlistPayload = Buffer.from(JSON.stringify({ region: 'tw', name: 'CI 測試歌單', songIds: [Number(sharedSongId)] })).toString('base64');
           const playlistSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           playlistSharePage.on('dialog', dialog => dialog.accept());
