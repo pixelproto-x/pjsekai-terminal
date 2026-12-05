@@ -275,7 +275,8 @@ jobs:
           await teamSharePage.waitForSelector('#gtPanel [data-slot-input="0"]', { timeout: 90000 });
           const sharedTeamValue = await teamSharePage.locator('#gtPanel [data-slot-input="0"]').inputValue();
           const sharedTeamName = await teamSharePage.locator('#gtTeamName').inputValue();
-          interactions.push({ label: 'shared-team-import', result: sharedTeamValue.includes('#4') && sharedTeamName === 'CI 分享隊伍' ? 'passed' : 'failed', value: sharedTeamValue, name: sharedTeamName });
+          const sharedTeamRoute = await teamSharePage.locator('.page.active').getAttribute('data-page');
+          interactions.push({ label: 'shared-team-import', result: sharedTeamValue.includes('#4') && sharedTeamName === 'CI 分享隊伍' && sharedTeamRoute === 'game-tools' ? 'passed' : 'failed', value: sharedTeamValue, name: sharedTeamName, route: sharedTeamRoute });
           await teamSharePage.close();
 
           const cardPayload = Buffer.from(JSON.stringify({ region: 'tw', ids: ['4', '6'] })).toString('base64');
