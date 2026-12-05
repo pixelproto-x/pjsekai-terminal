@@ -54,7 +54,7 @@ jobs:
           const url = 'http://127.0.0.1:4173/#game-tools';
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
           await page.waitForTimeout(12000);
-          await page.screenshot({ path: 'browser-output/initial.png', fullPage: true });
+          await page.screenshot({ path: 'browser-output/initial.png' });
 
           const initial = await page.evaluate(() => {
             const root = document.querySelector('#gameToolsRoot');
@@ -119,7 +119,7 @@ jobs:
                 const wrapperRect = menu.parentElement.getBoundingClientRect();
                 return { left: menuRect.left, top: menuRect.top, expectedLeft: wrapperRect.left, expectedTop: wrapperRect.bottom + 7 };
               });
-              await page.screenshot({ path: `browser-output/${item.label}.png`, fullPage: true });
+              await page.screenshot({ path: `browser-output/${item.label}.png` });
               await page.evaluate(() => window.scrollBy(0, 450));
               await page.waitForTimeout(250);
               const menuAfter = await wrapper.locator('.styled-select-menu').evaluate(menu => {
@@ -127,7 +127,7 @@ jobs:
                 const wrapperRect = menu.parentElement.getBoundingClientRect();
                 return { left: menuRect.left, top: menuRect.top, expectedLeft: wrapperRect.left, expectedTop: wrapperRect.bottom + 7 };
               });
-              await page.screenshot({ path: `browser-output/${item.label}-after-scroll.png`, fullPage: true });
+              await page.screenshot({ path: `browser-output/${item.label}-after-scroll.png` });
               await page.keyboard.press('Escape').catch(() => {});
               const anchored = Math.abs(menuBefore.left - menuBefore.expectedLeft) < 2 &&
                 Math.abs(menuBefore.top - menuBefore.expectedTop) < 3 &&
