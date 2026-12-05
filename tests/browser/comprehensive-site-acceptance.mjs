@@ -104,6 +104,23 @@ await record("practice-room-full-interaction", async () => {
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskDojoSettingsV1")));
   assert.equal(settings.speed, "1.5");
   assert.equal(settings.mirror, true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#dojoFile");
+  const restoredSettings = await page.evaluate(() => ({
+    speed: document.querySelector("#dojoSpeed").value,
+    mirror: document.querySelector("#dojoMirror").checked
+  }));
+  assert.deepEqual(restoredSettings, { speed: "1.5", mirror: true });
+  await page.locator("#dojoFile").setInputFiles({
+    name: "acceptance-chart.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify([
+      { time: 0, lane: 0, type: "tap" },
+      { time: 1, lane: 5, type: "hold" },
+      { time: 2, lane: 11, type: "tap" }
+    ]))
+  });
+  await page.waitForFunction(() => document.querySelector("#dojoNoteCount")?.textContent.trim() === "3");
   await page.locator("#dojoStart").fill("1");
   await page.locator("#dojoEnd").fill("0.5");
   await page.locator("#dojoApplyRange").click();
@@ -122,15 +139,27 @@ await record("practice-room-full-interaction", async () => {
   assert.ok(Number.isFinite(offset.medianMs));
   assert.match(await page.locator("#dojoOffsetResult").innerText(), /中位數/);
   await page.locator("#epTarget").fill("50000");
+  await page.locator("#epCurrent").fill("20000");
+  const epModes = {};
+  for (const mode of ["solo", "auto", "multi", "cheerful"]) {
+    await page.locator("#epMode").selectOption(mode);
+    await page.locator("#epCalculate").click();
+    epModes[mode] = await page.locator("#epResult").innerText();
+    assert.match(epModes[mode], /單場約/);
+  }
+  assert.notEqual(epModes.solo, epModes.multi);
+  await page.locator("#epBoost").selectOption("10");
+  await page.locator("#epLife").fill("0");
+  await page.locator("#epMode").selectOption("cheerful");
   await page.locator("#epCalculate").click();
   const ep = await page.locator("#epResult").innerText();
-  assert.match(ep, /單場約/);
+  assert.match(ep, /還差 30,000 EP/);
   await page.locator("#epNextRecovery").fill("2000-01-01T00:00");
   await page.locator("#epNextRecovery").dispatchEvent("change");
   const countdown = await page.locator("#epStaminaCountdown").innerText();
   assert.match(countdown, /已到達設定的自然回復時間/);
   await page.close();
-  return { analysis, invalidRange, offset, ep, countdown };
+  return { analysis, settings, restoredSettings, invalidRange, offset, epModes, ep, countdown };
 });
 
 await record("language-auto-detection-and-manual-switch", async () => {
