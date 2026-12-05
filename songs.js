@@ -328,6 +328,12 @@ $("#songSearch").addEventListener("input", () => {
 $("#songShowAll").addEventListener("click", () => setFilter("all"));
 $("#songShowFavorites").addEventListener("click", () => setFilter("favorites"));
 $("#songShowUnplayed").addEventListener("click", () => setFilter("unplayed"));
+document.addEventListener("click", (event) => {
+  if (event.target.closest("#songRandom") || state.randomId === null) return;
+  state.randomId = null;
+  syncSongFilterButtons();
+  saveSongView();
+}, true);
 $("#songRandom").addEventListener("click", () => {
   const songs = visibleSongs();
   if (!songs.length) return window.PJSEKAI?.toast("目前條件沒有可抽選的歌曲");
