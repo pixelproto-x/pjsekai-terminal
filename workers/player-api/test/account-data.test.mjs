@@ -58,6 +58,28 @@ test("rejects account data requests without a Google ID token", async () => {
   assert.deepEqual(await response.json(), { error: "UNAUTHORIZED" });
 });
 
+test("retries a temporary Google signing-key verification failure", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls === 1) return new Response("temporary failure", { status: 503 });
+    return new Response(JSON.stringify(GOOGLE_JWKS), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
+    });
+  };
+  try {
+    const token = await createGoogleToken("retry-google-user");
+    const response = await worker.fetch(request("GET", undefined, token), makeEnv(makeDatabase()));
+    assert.equal(response.status, 200);
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
 test("rejects Google ID tokens requested by a different OAuth client", async () => {
   const restore = mockGoogle();
   try {
@@ -91,32 +113,11 @@ test("rejects Google ID tokens with a mismatched authorized party", async () => 
   }
 });
 
-test("retries a temporary Google signing-key verification failure", async () => {
-  const originalFetch = globalThis.fetch;
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls += 1;
-    if (calls === 1) return new Response("temporary failure", { status: 503 });
-    return new Response(JSON.stringify(GOOGLE_JWKS), {
-      status: 200,
-      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" },
-    });
-  };
-  try {
-    const token = await createGoogleToken("retry-google-user");
-    const response = await worker.fetch(request("GET", undefined, token), makeEnv(makeDatabase()));
-    assert.equal(response.status, 200);
-    assert.equal(calls, 2);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
 test("keeps the account session when Google's signing-key service is unavailable", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response("temporarily unavailable", { status: 503 });
   try {
-    const token = await createGoogleToken("google-key-service-down-user");
+    const token = await createGoogleToken("google-key-service-down-user", CLIENT_ID, CLIENT_ID, "rotated-key-not-in-cache");
     const response = await worker.fetch(request("GET", undefined, token), makeEnv(makeDatabase()));
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: "GOOGLE_AUTH_PROVIDER_UNAVAILABLE" });
