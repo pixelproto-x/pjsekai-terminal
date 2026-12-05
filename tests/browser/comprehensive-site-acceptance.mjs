@@ -328,12 +328,19 @@ await record("community-authenticated-ui-interactions", async () => {
     }
     return json({ error: "UNEXPECTED_TEST_REQUEST", path, method }, 500);
   });
+  const initialFeed = page.waitForResponse(response => new URL(response.url()).pathname === "/api/community/feed" && response.request().method() === "GET");
   await page.goto(base + "/#community", { waitUntil: "domcontentloaded" });
+  await initialFeed;
   await page.waitForSelector(".community-post");
+  await page.waitForTimeout(150);
   assert.equal(await page.locator("#communityPublishButton").isEnabled(), true);
   await page.locator("#communityNickname").fill("測試帳號");
   await page.locator("#communityContent").fill("完整社群操作測試");
-  await page.locator("#communityPostForm").evaluate(form => form.requestSubmit());
+  const createResponsePromise = page.waitForResponse(response => new URL(response.url()).pathname === "/api/community/posts" && response.request().method() === "POST");
+  await page.locator("#communityPublishButton").click();
+  const createResponse = await createResponsePromise;
+  assert.equal(createResponse.status(), 201, await createResponse.text());
+  await page.waitForFunction(() => document.querySelector("#communityComposeStatus")?.textContent.includes("動態已發布"));
   await page.waitForSelector('.community-post[data-post-id="8"]');
   const post = page.locator('.community-post[data-post-id="8"]');
   await post.locator(".community-action").filter({ hasText: "讚" }).click();
