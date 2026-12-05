@@ -1,34 +1,44 @@
-# Cloudflare player API migration
+# 免費玩家資料 API 架構
 
-The public website continues to call the existing Cloudflare Worker URL. The
-Worker is being migrated from legacy public upstream endpoints to the current
-self-hosted Haruki Sekai API v6.33.0 container.
+## 目前架構
 
-## Architecture
+正式網站使用既有的 Cloudflare Worker：
 
-- Cloudflare Worker: public CORS and route adapter.
-- Cloudflare Container: official Haruki image
-  `ghcr.io/team-haruki/haruki-sekai-api:6.33.0`.
-- Durable Object: starts the container on demand and lets it sleep after
-  inactivity.
-- The user's computer does not need to remain online.
-- No Render service is used.
+- Worker：一般 HTTP Worker，使用 Workers Free，不使用 Containers 或 Durable Objects。
+- 玩家資料來源：台服優先使用 HiSekai 公開個人資料 API；其他區服使用 Haruki 公開 Suite API，台服也保留 Haruki 作為備援。
+- 帳號同步：使用現有 D1 資料庫，D1 有 Workers Free 免費額度。
+- 前端：GitHub Pages。
 
-## Required operator setup
+公開路由維持：
 
-Cloudflare Containers require the Workers Paid plan. The account owner must
-also create encrypted Worker Secrets named `HARUKI_CONFIG_YAML` and
-`HARUKI_ACCOUNTS_JSON`. See
-`workers/player-api/README.md` and
-`workers/player-api/haruki-sekai-configs.template.yaml`.
+- `GET /health`
+- `GET /api/{region}/user/{uid}/profile`
+- `GET /api/auto/user/{uid}/profile`
 
-The five regions cannot be enabled with guessed values. Each needs valid
-region-specific API settings, encryption values, and an account session.
-Never store these secrets in the repository.
+支援區服代碼：`jp`、`tw`、`en`、`kr`、`cn`。
 
-## Deployment and verification
+## 零付費規則
 
-The deploy workflow is manual until the paid plan and both Worker secrets are
-ready. It deploys the container and then checks the live `/health` response
-for version `6.33.0` and all five healthy regions. A successful GitHub Pages
-build or Worker deployment by itself is not proof of live upstream access.
+本專案不得要求使用者升級 Cloudflare Workers Paid，也不得依賴：
+
+- Cloudflare Containers
+- Durable Objects
+- 付費 VPS 或常駐主機
+- 付費資料庫、付費代理 API 或付費網域
+
+部署工作流程使用 Cloudflare API Token 與 Account ID 作為 GitHub Actions Secrets。這些是部署權限，不代表需要付費方案。不得把 Token 寫入程式碼或提交至 GitHub。
+
+D1 僅使用 Workers Free 額度。若免費額度用盡，帳號同步應暫時回報服務額度不足，不可自動升級或產生費用。
+
+## 免費方案限制
+
+免費不等於無限量。Cloudflare Workers Free 目前有每日請求量與單次 CPU 時間限制；D1 Free 亦有每日讀寫列數及總儲存量限制。超出免費額度時，相關服務可能暫時失敗，額度重置後才恢復。不可將付費升級當作自動解決方案。
+
+玩家資料 API 另受第三方公開資料來源的可用性、更新頻率、速率限制與服務政策影響。五服路由存在，不代表五服上游在每個時間點都保證可用。不可用假資料或 HTTP 成功狀態冒充玩家資料查詢成功。
+
+## 驗證標準
+
+- Worker 健康檢查必須回報 `Cloudflare Workers Free`。
+- 五服路由必須通過格式與路由測試。
+- 每個區服的真實玩家資料測試必須獨立記錄結果；沒有有效公開 UID 或上游拒絕請求時，標記為無法驗證，不得標成成功。
+- GitHub Pages 建置成功不代表玩家 API 或 D1 同步已成功。
