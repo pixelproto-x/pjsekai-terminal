@@ -86,3 +86,9 @@ assert.match(records, /data-play-history-delete/, "individual play history entri
 assert.match(records, /songPlayHistory: read\("pjskSongPlayHistoryV1", \[\]\)/, "single-play history is included in exported backups");
 assert.match(records, /allowedResults = \["clear", "fc", "ap"\]/, "imported play history is validated before restoring");
 assert.match(accountSync, /"pjskSongPlayHistoryV1"/, "individual play history is included in optional cloud sync");
+
+const filterSync = js.slice(js.indexOf("function syncSongFilterButtons()"), js.indexOf("function setFilter("));
+assert.match(filterSync, /classList\.toggle\("active", id === activeButtonId\)/, "exactly the selected song filter button receives the active class");
+assert.match(js, /\$\("#songRandom"\)\.addEventListener\("click"/, "random selection has a dedicated click handler");
+assert.match(js, /state\.randomId = null;[\s\S]*?const songs = visibleSongs\(\)/, "repeated random selections start from the full currently filtered song list");
+assert.match(js, /syncSongFilterButtons\(\);[\s\S]*?saveSongView\(\);[\s\S]*?renderSongs\(\);/, "random selection synchronizes button state before rendering");
