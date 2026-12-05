@@ -100,40 +100,10 @@
     }
     parent.insertBefore(wrapper, select);
     wrapper.append(select, trigger);
-    document.body.append(menu);
+    wrapper.append(menu);
     select.classList.add("styled-select-native");
     select.tabIndex = -1;
     select.setAttribute("aria-hidden", "true");
-
-    const placeMenu = () => {
-      // Anchor the popup to the complete visible select field, not the hidden
-      // native select or an assumed viewport position.
-      const rect = trigger.getBoundingClientRect();
-      const margin = 8;
-      const gap = 7;
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-      const width = Math.min(Math.max(160, rect.width), viewportWidth - margin * 2);
-      const left = Math.max(margin, Math.min(rect.left, viewportWidth - width - margin));
-      const top = rect.bottom + gap;
-      const availableBelow = Math.max(0, viewportHeight - top - margin);
-      const maxHeight = Math.min(310, availableBelow);
-      menu.style.setProperty("position","fixed","important");
-      menu.style.setProperty("z-index","2147483647","important");
-      menu.style.setProperty("inset","auto","important");
-      menu.style.setProperty("left",left+"px","important");
-      menu.style.setProperty("right","auto","important");
-      menu.style.setProperty("top",top+"px","important");
-      menu.style.setProperty("bottom","auto","important");
-      menu.style.setProperty("width",width+"px","important");
-      menu.style.setProperty("min-width",width+"px","important");
-      menu.style.setProperty("max-width",width+"px","important");
-      menu.style.setProperty("max-height",maxHeight+"px","important");
-      menu.style.setProperty("margin","0","important");
-      menu.style.setProperty("transform","none","important");
-      menu.style.setProperty("translate","none","important");
-      menu.style.setProperty("overflow-y","auto","important");
-    };
 
     const close = (restoreFocus = false) => {
       menu.hidden = true;
@@ -176,7 +146,6 @@
       menu.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       wrapper.classList.add("is-open");
-      placeMenu();
     });
 
     document.addEventListener("click", (event) => {
@@ -188,11 +157,6 @@
         close(true);
       }
     });
-    window.addEventListener("resize", () => { if (!menu.hidden) placeMenu(); }, { passive: true });
-    window.addEventListener("scroll", () => { if (!menu.hidden) placeMenu(); }, { passive: true, capture: true });
-    window.visualViewport?.addEventListener("scroll", () => { if (!menu.hidden) placeMenu(); }, { passive: true });
-    const triggerResizeObserver = new ResizeObserver(() => { if (!menu.hidden) placeMenu(); });
-    triggerResizeObserver.observe(trigger);
     select.addEventListener("change", refresh);
 
     wrapper._refreshStyledSelect = refresh;
