@@ -50,3 +50,6 @@
 .progress-data-actions input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #progressDataStatus{min-height:1em;margin-bottom:0}
 @media(max-width:760px){.progress-overview{grid-template-columns:repeat(2,minmax(0,1fr))}.progress-goal-form{grid-template-columns:repeat(2,minmax(0,1fr))}.progress-goal-form label:first-child{grid-column:1/-1}.progress-goal-form button{grid-column:1/-1}.progress-goal-list{grid-template-columns:1fr}.progress-achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.progress-panel{padding:16px}}
+
+.progress-panel:has(.progress-goal-form:focus-within){position:relative;z-index:1000}
+.progress-goal-form select:focus{position:relative;z-index:1001}
