@@ -220,6 +220,12 @@
 
   initializeSelector();
   enhanceSelectTree(document);
+  window.addEventListener("pjsk:cloud-data-applied", () => {
+    const next = localStorage.getItem(STORAGE_KEY) || "auto";
+    if (next === preference) return;
+    writeTranslateCookie(effectiveLanguage(next));
+    location.reload();
+  });
 
   const selectObserver = new MutationObserver((records) => {
     for (const record of records) {
