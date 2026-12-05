@@ -420,9 +420,10 @@ jobs:
           await recordSong.locator('[data-role="record-status"]').selectOption('fc');
           const recordSaved = await songsPage.evaluate(() => JSON.parse(localStorage.getItem('pjskSongRecords') || '{}')['1:expert']?.status);
           await recordSong.locator('[data-action="log-play"]').click();
+          await recordSong.locator('[data-action="log-play"]').click();
           const playHistorySaved = await songsPage.evaluate(() => {
             const entries = JSON.parse(localStorage.getItem('pjskSongPlayHistoryV1') || '[]');
-            return entries.length === 1 && entries[0].songTitle === 'CI Song Alpha' && entries[0].difficulty === 'expert' && entries[0].result === 'fc';
+            return entries.length === 2 && entries.every(entry => entry.songTitle === 'CI Song Alpha' && entry.difficulty === 'expert' && entry.result === 'fc');
           });
           await songsPage.locator('#songPlaylistName').fill('CI 歌單');
           await songsPage.locator('#songPlaylistForm button[type="submit"]').click();
@@ -435,8 +436,13 @@ jobs:
           const playlistRemoved = await songsPage.locator('.song-playlist').count() === 0;
           await songsPage.goto('http://127.0.0.1:4173/#records', { waitUntil: 'domcontentloaded' });
           await songsPage.waitForSelector('#playHistoryList .progress-play-history-row');
-          const playHistoryVisible = (await songsPage.locator('#playHistoryList').innerText()).includes('CI Song Alpha');
-          interactions.push({ label: 'song-manager-interactions', result: playlistFormVisible && songCount === 3 && searchCount === 1 && difficultyCount === 2 && favoriteCount === 1 && recordSaved === 'fc' && playHistorySaved && playHistoryVisible && playlistText.includes('1 首歌曲') && playlistViewCount === 1 && playlistRemoved ? 'passed' : 'failed', playlistFormVisible, songCount, searchCount, difficultyCount, favoriteCount, recordSaved, playHistorySaved, playHistoryVisible, playlistText, playlistViewCount, playlistRemoved });
+          const playHistoryVisible = (await songsPage.locator('#playHistoryList').innerText()).includes('CI Song Alpha') && await songsPage.locator('#playHistoryList .progress-play-history-row').count() === 2;
+          await songsPage.locator('#playHistoryList [data-play-history-delete]').first().click();
+          const playHistoryDeleteCount = await songsPage.locator('#playHistoryList .progress-play-history-row').count();
+          songsPage.once('dialog', dialog => dialog.accept());
+          await songsPage.locator('#playHistoryClear').click();
+          const playHistoryClearCount = await songsPage.locator('#playHistoryList .progress-play-history-row').count();
+          interactions.push({ label: 'song-manager-interactions', result: playlistFormVisible && songCount === 3 && searchCount === 1 && difficultyCount === 2 && favoriteCount === 1 && recordSaved === 'fc' && playHistorySaved && playHistoryVisible && playHistoryDeleteCount === 1 && playHistoryClearCount === 0 && playlistText.includes('1 首歌曲') && playlistViewCount === 1 && playlistRemoved ? 'passed' : 'failed', playlistFormVisible, songCount, searchCount, difficultyCount, favoriteCount, recordSaved, playHistorySaved, playHistoryVisible, playHistoryDeleteCount, playHistoryClearCount, playlistText, playlistViewCount, playlistRemoved });
           await songsPage.close();
 
           const mobileSongsPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
