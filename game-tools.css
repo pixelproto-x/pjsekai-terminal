@@ -165,3 +165,7 @@ to{opacity:1;transform:translateY(0)}}
 #gameToolsRoot .gt-art b{position:relative;z-index:2}
 @media(max-width:700px){.page[data-page="game-tools"].active{width:100%;max-width:none}#gameToolsRoot .gt-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:none;overflow:visible}}
 @media(max-width:560px){#gameToolsRoot .gt-cards{grid-template-columns:1fr}}
+
+#gameToolsRoot .styled-select{position:relative;width:100%;min-width:0;max-width:none;margin:0;z-index:2}
+#gameToolsRoot .styled-select.is-open{z-index:120}
+#gameToolsRoot .styled-select-trigger{width:100%;min-width:0}
