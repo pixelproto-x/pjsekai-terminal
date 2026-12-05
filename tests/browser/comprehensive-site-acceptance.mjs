@@ -318,13 +318,7 @@ await record("community-authenticated-ui-interactions", async () => {
     const url = new URL(request.url());
     const method = request.method();
     const path = url.pathname;
-    const corsHeaders = {
-      "Access-Control-Allow-Origin": "http://127.0.0.1:4173",
-      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Authorization, Content-Type"
-    };
-    if (method === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders });
-    const json = (body, status = 200) => route.fulfill({ status, headers: corsHeaders, contentType: "application/json", body: JSON.stringify(body) });
+    const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (path === "/api/community/feed" && method === "GET") return json({ posts, nextCursor: null });
     if (path === "/api/community/posts" && method === "POST") {
       actions.push("post");
