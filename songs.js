@@ -169,6 +169,7 @@ async function loadMvDatabase() {
       if (!Array.isArray(database.songs)) throw new Error("MV 資料格式不正確");
       const grouped = new Map();
       for (const entry of database.songs) {
+        if (entry.sekaiMusicId === null || entry.sekaiMusicId === undefined) continue;
         const songId = Number(entry.sekaiMusicId);
         if (!Number.isInteger(songId) || !Array.isArray(entry.videos)) continue;
         const videos = entry.videos.filter((video) =>
