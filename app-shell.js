@@ -74,7 +74,7 @@ function syncTabIndicator() {
   const barRect = bottomBar.getBoundingClientRect();
   const tabRect = activeTab.getBoundingClientRect();
   const left = tabRect.left - barRect.left - bottomBar.clientLeft;
-  tabIndicator.style.setProperty("--tab-left", left + "px");
+  tabIndicator.style.left = left + "px";
   tabIndicator.style.setProperty("--tab-w", tabRect.width + "px");
 }
 
@@ -121,7 +121,7 @@ if (bottomBar && tabIndicator) {
     if (deltaX > 4) indicatorDrag.moved = true;
     const left = Math.max(0, Math.min(indicatorDrag.maxLeft,
       event.clientX - indicatorDrag.barLeft - indicatorDrag.offsetX));
-    tabIndicator.style.setProperty("--tab-left", left + "px");
+    tabIndicator.style.left = left + "px";
   });
 
   const finishIndicatorDrag = (event, shouldNavigate) => {
