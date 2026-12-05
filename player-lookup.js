@@ -73,7 +73,7 @@ const PLAYER_SNAPSHOT_KEY = "pjskPlayerSnapshotsV1";
 function renderCharacterRankMatrix(characters) {
   const ranks = new Map();
   for (const character of characters) {
-    const characterId = Number(character?.characterId ?? character?.gameCharacterId ?? character?.id);
+    const characterId = Number(character?.characterId ?? character?.gameCharacterId);
     const rank = character?.characterRank ?? character?.character_rank ?? character?.rank;
     if (Number.isInteger(characterId) && characterId >= 1 && characterId <= 26 && rank != null && Number.isFinite(Number(rank))) {
       ranks.set(characterId, Math.max(Number(rank), ranks.get(characterId) || 0));
@@ -112,16 +112,18 @@ function savePlayerSnapshot(result, identity, level, power, characters) {
     characterCount: characters.length,
     capturedAt
   };
-  const sameDay = snapshots.findIndex(item => item.account === account && String(item.capturedAt || "").slice(0, 10) === day);
-  if (sameDay >= 0) snapshots[sameDay] = snapshot;
-  else snapshots.unshift(snapshot);
-  snapshots.sort((a, b) => String(b.capturedAt).localeCompare(String(a.capturedAt)));
-  snapshots = snapshots.slice(0, 1000);
-  try { localStorage.setItem(PLAYER_SNAPSHOT_KEY, JSON.stringify(snapshots)); } catch {}
+  if (!result.cached) {
+    const sameDay = snapshots.findIndex(item => item.account === account && String(item.capturedAt || "").slice(0, 10) === day);
+    if (sameDay >= 0) snapshots[sameDay] = snapshot;
+    else snapshots.unshift(snapshot);
+    snapshots.sort((a, b) => String(b.capturedAt).localeCompare(String(a.capturedAt)));
+    snapshots = snapshots.slice(0, 1000);
+    try { localStorage.setItem(PLAYER_SNAPSHOT_KEY, JSON.stringify(snapshots)); } catch {}
+  }
   const history = snapshots.filter(item => item.account === account).slice(0, 12);
   const section = createNode("section", "player-snapshot-history");
   section.append(createNode("h3", "", "玩家成長快照"));
-  section.append(createNode("p", "player-empty-note", "每個帳號每天保留一筆本機快照 從首次查詢開始累積 不會補造過去資料"));
+  section.append(createNode("p", "player-empty-note", result.cached ? "目前顯示快取資料 不會將快取誤記為新的成長快照" : "每個帳號每天保留一筆本機快照 從首次查詢開始累積 不會補造過去資料"));
   const list = createNode("div", "player-team-list");
   if (history.length < 2) {
     list.append(createNode("div", "player-team-row", "目前只有首次快照 後續日期再次查詢後就能比較變化"));
