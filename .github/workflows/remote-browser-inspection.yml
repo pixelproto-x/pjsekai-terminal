@@ -484,6 +484,25 @@ jobs:
             errors,
             failedRequests
           }, null, 2));
+          const workerOrigin = 'https://pixelproto-x.github.io';
+          let liveHealth = null;
+          let liveAccountStatus = 0;
+          try {
+            const response = await fetch('https://pjsekai-player-api.a0983439343.workers.dev/health', { headers: { Origin: workerOrigin } });
+            liveHealth = await response.json();
+            interactions.push({ label: 'live-player-api-health', result: response.ok && liveHealth.status === 'ok' && liveHealth.runtime === 'Cloudflare Workers Free' && ['jp', 'tw', 'en', 'kr', 'cn'].every(region => liveHealth.regions.includes(region)) ? 'passed' : 'failed', status: response.status, health: liveHealth });
+          } catch (error) {
+            interactions.push({ label: 'live-player-api-health', result: 'failed', error: String(error) });
+          }
+          try {
+            const response = await fetch('https://pjsekai-player-api.a0983439343.workers.dev/api/account/data', { headers: { Origin: workerOrigin } });
+            liveAccountStatus = response.status;
+            const body = await response.json();
+            interactions.push({ label: 'live-account-sync-protection', result: response.status === 401 ? 'passed' : 'failed', status: response.status, error: body.error || '' });
+          } catch (error) {
+            interactions.push({ label: 'live-account-sync-protection', result: 'failed', error: String(error) });
+          }
+
           const failed = interactions.filter(item => item.result !== 'passed');
           await browser.close();
           if (failed.length) {
