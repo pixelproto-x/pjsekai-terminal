@@ -142,6 +142,34 @@ function savePlayerSnapshot(result, identity, level, power, characters) {
     });
   }
   section.append(list);
+  const years = new Map();
+  snapshots.filter(item => item.account === account).forEach(item => {
+    const year = String(item.capturedAt || "").slice(0, 4);
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push(item);
+  });
+  if (years.size) {
+    section.append(createNode("h4", "", "年度成長回顧"));
+    const yearList = createNode("div", "player-year-summary");
+    [...years.entries()].sort((a, b) => b[0].localeCompare(a[0])).forEach(([year, items]) => {
+      const ordered = [...items].sort((a, b) => String(a.capturedAt).localeCompare(String(b.capturedAt)));
+      const first = ordered[0];
+      const latest = ordered[ordered.length - 1];
+      const powerValues = ordered.map(item => item.power).filter(value => Number.isFinite(value));
+      const powerChange = first.power != null && latest.power != null ? latest.power - first.power : null;
+      const levelChange = first.level != null && latest.level != null ? latest.level - first.level : null;
+      const row = createNode("div", "player-year-row");
+      const summary = [
+        "追蹤 " + items.length + " 天",
+        levelChange == null ? "等級資料不足" : "等級 " + (levelChange >= 0 ? "+" : "") + levelChange,
+        powerChange == null ? "綜合力資料不足" : "綜合力 " + (powerChange >= 0 ? "+" : "") + powerChange.toLocaleString(),
+        powerValues.length ? "最高 " + Math.max(...powerValues).toLocaleString() : "最高綜合力未提供"
+      ].join("　");
+      row.append(createNode("strong", "", year), createNode("span", "", summary));
+      yearList.append(row);
+    });
+    section.append(yearList);
+  }
   return section;
 }
 
