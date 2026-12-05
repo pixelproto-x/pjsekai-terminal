@@ -9,11 +9,16 @@ on:
       - .github/workflows/remote-browser-inspection.yml
       - game-tools.js
       - game-tools.css
+      - app-shell.js
+      - account-sync.js
+      - player-workspace.js
+      - songs.js
       - records.js
       - records.css
       - index.html
       - language.js
-      - tests/ui/sharing.test.mjs\n      - src/**
+      - tests/ui/sharing.test.mjs
+      - src/**
   workflow_dispatch:
 
 permissions:
