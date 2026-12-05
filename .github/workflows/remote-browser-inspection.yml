@@ -1,0 +1,119 @@
+name: Remote browser inspection
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/remote-browser-inspection.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Inspect published website
+        run: |
+          mkdir -p browser-output
+          node --input-type=module <<'NODE'
+          import { chromium } from 'playwright';
+          import fs from 'node:fs/promises';
+
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+          const errors = [];
+          const failedRequests = [];
+          page.on('pageerror', error => errors.push(error.message));
+          page.on('console', message => {
+            if (message.type() === 'error') errors.push(message.text());
+          });
+          page.on('requestfailed', request => failedRequests.push({
+            url: request.url(),
+            error: request.failure()?.errorText ?? 'unknown'
+          }));
+
+          const url = 'https://pixelproto-x.github.io/pjsekai-terminal/#game-tools';
+          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
+          await page.waitForTimeout(12000);
+          await page.screenshot({ path: 'browser-output/initial.png', fullPage: true });
+
+          const initial = await page.evaluate(() => {
+            const root = document.querySelector('#gameToolsRoot');
+            return {
+              title: document.title,
+              readyState: document.readyState,
+              initialPage: document.documentElement.dataset.initialPage ?? null,
+              activePage: document.querySelector('.page.active')?.dataset.page ?? null,
+              rootExists: Boolean(root),
+              rootHTML: root?.innerHTML.slice(0, 12000) ?? null,
+              statusText: document.querySelector('#gtStatus')?.textContent ?? null,
+              selects: [...(root?.querySelectorAll('select') ?? [])].map(element => ({
+                id: element.id,
+                ariaLabel: element.getAttribute('aria-label'),
+                value: element.value,
+                rect: (() => { const r = element.getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })()
+              })),
+              buttons: [...(root?.querySelectorAll('button') ?? [])].slice(0, 80).map(element => ({
+                text: element.innerText.trim(),
+                ariaLabel: element.getAttribute('aria-label'),
+                ariaExpanded: element.getAttribute('aria-expanded'),
+                className: String(element.className),
+                rect: (() => { const r = element.getBoundingClientRect(); return { x:r.x, y:r.y, width:r.width, height:r.height }; })()
+              })),
+              cardCount: root?.querySelectorAll('.gt-card').length ?? 0
+            };
+          });
+
+          const interactions = [];
+          for (const label of ['角色', '團體', '屬性', '稀有度']) {
+            const candidates = page.locator('#gameToolsRoot button').filter({ hasText: label });
+            const count = await candidates.count();
+            if (!count) {
+              interactions.push({ label, result: 'no matching button' });
+              continue;
+            }
+            try {
+              await candidates.first().click({ timeout: 2500 });
+              await page.waitForTimeout(300);
+              interactions.push({
+                label,
+                result: 'clicked',
+                visibleText: (await page.locator('body').innerText()).slice(-1800)
+              });
+              await page.screenshot({ path: `browser-output/${label}.png`, fullPage: true });
+              await page.mouse.wheel(0, 450);
+              await page.waitForTimeout(300);
+              await page.screenshot({ path: `browser-output/${label}-after-scroll.png`, fullPage: true });
+              await page.keyboard.press('Escape').catch(() => {});
+            } catch (error) {
+              interactions.push({ label, result: 'click failed', error: error.message });
+            }
+          }
+
+          await fs.writeFile('browser-output/report.json', JSON.stringify({
+            url,
+            timestamp: new Date().toISOString(),
+            initial,
+            interactions,
+            errors,
+            failedRequests
+          }, null, 2));
+          await browser.close();
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: remote-browser-inspection
+          path: browser-output/
+          if-no-files-found: error
+          retention-days: 7
