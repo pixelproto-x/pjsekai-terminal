@@ -48,7 +48,7 @@ function render(){
  root.addEventListener("click",click);
  root.addEventListener("change",change);
  root.addEventListener("input",input);
- root.addEventListener("error",event=>{if(event.target instanceof HTMLImageElement&&event.target.classList.contains("gt-card-image"))event.target.hidden=true},true);
+ root.addEventListener("error",event=>{const image=event.target;if(!(image instanceof HTMLImageElement)||!image.classList.contains("gt-card-image"))return;if(!image.dataset.fallbackTried){image.dataset.fallbackTried="1";const name=String(image.closest(".gt-card")?.querySelector("small")?.textContent||"").replace(/^卡片 ID：/,"");const card=s.cards.find(item=>String(item.id)===name);const asset=String(card?.assetbundleName||"").trim();if(asset){image.src="https://sekai-res.dnaroma.eu/sekai-assets/thumbnail/chara_rip/"+encodeURIComponent(asset)+"_normal.png";return}}image.hidden=true},true);
  root.dataset.bound="1";
 }
  panel();
@@ -62,7 +62,7 @@ function updateSearchResults(){
  if(s.tab==="events"){const rows=s.events.filter(e=>!s.q||JSON.stringify(e).toLowerCase().includes(s.q.toLowerCase())).sort((a,b)=>Number(b.startAt||0)-Number(a.startAt||0));const list=p.querySelector(".gt-list");if(list)list.innerHTML=rows.slice(0,150).map(e=>`<article><div><b>${esc(e.name||e.assetbundleName||"活動 #"+e.id)}</b><small>${esc(e.eventType||"活動")} · ID ${e.id}</small></div><button data-event="${e.id}" type="button">計算此活動</button></article>`).join("")||'<div class="gt-empty">找不到活動</div>'}
 }
 function filtered(){const q=s.q.toLowerCase();return s.cards.filter(c=>{const ch=char(c.characterId);return(!q||[ctitle(c),cname(ch),c.attr].join(" ").toLowerCase().includes(q))&&(!s.character||String(c.characterId)===s.character)&&(!s.unit||cardUnit(c,s.gameCharacterUnits)===s.unit)&&(!s.attr||c.attr===s.attr)&&(!s.rarity||c.cardRarityType===s.rarity)})}
-function cardImageUrl(c){const name=String(c?.assetbundleName||"").trim();return name?"https://sekai-res.dnaroma.eu/sekai-assets/thumbnail/chara_rip/"+encodeURIComponent(name)+"_normal.png":""}
+function cardImageUrl(c){const name=String(c?.assetbundleName||"").trim();return name?"https://sekai-res.dnaroma.eu/file/sekai-assets/character/member/"+encodeURIComponent(name)+"_rip/card_normal.webp":""}
 function cardHtml(c,withAdd=false){const id=String(c.id),fav=s.favorites.has(id),selected=s.slots.includes(id),image=cardImageUrl(c);return `<article class="gt-card"><div class="gt-art">${image?`<img class="gt-card-image" src="${image}" alt="${esc(ctitle(c))}" loading="lazy" decoding="async">`:""}<b>${esc(rarities[c.cardRarityType]||c.cardRarityType||"卡片")}</b><b>${esc(attrs[c.attr]||c.attr||"—")}</b></div><div class="gt-card-body"><h3>${esc(ctitle(c))}</h3><p>${esc(cname(char(c.characterId)))} · ${esc(cardUnitName(c))}</p><small>卡片 ID：${esc(id)}</small></div><div class="gt-actions"><button data-fav="${id}" type="button" aria-pressed="${fav}">${fav?"★ 已收藏":"☆ 收藏"}</button>${withAdd?`<button data-add="${id}" type="button" ${selected?"disabled":""}>${selected?"已加入":"加入隊伍"}</button>`:""}</div></article>`}
 function panel(){
  const p=$("#gtPanel");if(!p)return;if(s.loading){p.innerHTML='<div class="gt-empty">正在載入所需資料…</div>';return}
