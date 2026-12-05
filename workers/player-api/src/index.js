@@ -235,6 +235,7 @@ const COMMUNITY_MAX_POST_BYTES = 12000;
 const COMMUNITY_MAX_COMMENT_BYTES = 3000;
 const COMMUNITY_POST_LIMIT = 5;
 const COMMUNITY_COMMENT_LIMIT = 20;
+const COMMUNITY_REPORT_LIMIT = 10;
 
 async function communityIdentity(request, env, origin) {
   const verification = await verifyGoogleIdentity(request, env);
@@ -391,6 +392,12 @@ async function handleCommunity(request, env, origin, url) {
     const targetId = Math.max(0, Math.floor(Number(parsed.value.targetId) || 0));
     const reason = communityText(parsed.value.reason, 200);
     if (!targetId || !reason) return json({ error: "REPORT_DETAILS_REQUIRED" }, 400, origin);
+    const targetTable = targetType === "post" ? "community_posts" : "community_comments";
+    const target = await db.prepare("SELECT id FROM " + targetTable + " WHERE id = ? AND is_deleted = 0").bind(targetId).first();
+    if (!target) return json({ error: "REPORT_TARGET_NOT_FOUND" }, 404, origin);
+    if (!await communityRateLimit(db, "community_reports", identity.sub, COMMUNITY_REPORT_LIMIT, 60)) {
+      return json({ error: "REPORT_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
+    }
     await db.prepare(
       "INSERT OR IGNORE INTO community_reports (reporter_sub, target_type, target_id, reason, created_at) VALUES (?, ?, ?, ?, ?)"
     ).bind(identity.sub, targetType, targetId, reason, new Date().toISOString()).run();
