@@ -1,5 +1,5 @@
 const API_BASE = "https://pjsekai-player-api.a0983439343.workers.dev";
-const TOKEN_KEY = "pjskGoogleAccessToken";
+const TOKEN_KEY = "pjskGoogleIdToken";
 const NICKNAME_KEY = "pjskCommunityNickname";
 const $ = (selector) => document.querySelector(selector);
 const feedRoot = $("#communityFeed");
