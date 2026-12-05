@@ -306,6 +306,7 @@ await record("community-authenticated-ui-interactions", async () => {
   let comments = [];
   const actions = [];
   const requestLog = [];
+  const routeLog = [];
   page.on("request", request => {
     if (request.url().includes("pjsekai-player-api.a0983439343.workers.dev")) requestLog.push({ method: request.method(), url: request.url() });
   });
@@ -313,11 +314,12 @@ await record("community-authenticated-ui-interactions", async () => {
     if (dialog.type() === "prompt") await dialog.accept("測試檢舉原因");
     else await dialog.accept();
   });
-  await page.route("https://pjsekai-player-api.a0983439343.workers.dev/**", async route => {
+  await page.route("**/api/community/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
     const method = request.method();
     const path = url.pathname;
+    routeLog.push({ method, path });
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (path === "/api/community/feed" && method === "GET") return json({ posts, nextCursor: null });
     if (path === "/api/community/posts" && method === "POST") {
@@ -342,9 +344,7 @@ await record("community-authenticated-ui-interactions", async () => {
     }
     return json({ error: "UNEXPECTED_TEST_REQUEST", path, method }, 500);
   });
-  const initialFeed = page.waitForResponse(response => new URL(response.url()).pathname === "/api/community/feed" && response.request().method() === "GET");
   await page.goto(base + "/#community", { waitUntil: "domcontentloaded" });
-  await initialFeed;
   await page.waitForSelector(".community-post");
   await page.waitForTimeout(150);
   assert.equal(await page.locator("#communityPublishButton").isEnabled(), true);
@@ -352,7 +352,7 @@ await record("community-authenticated-ui-interactions", async () => {
   await page.locator("#communityContent").fill("完整社群操作測試");
   const createResponsePromise = page.waitForResponse(response => new URL(response.url()).pathname === "/api/community/posts" && response.request().method() === "POST");
   await page.locator("#communityPublishButton").click();
-  const createResponse = await createResponsePromise.catch(error => { throw new Error(error.message + " " + JSON.stringify(requestLog)); });
+  const createResponse = await createResponsePromise.catch(error => { throw new Error(error.message + " " + JSON.stringify({ requestLog, routeLog })); });
   assert.equal(createResponse.status(), 201, await createResponse.text());
   await page.waitForFunction(() => document.querySelector("#communityComposeStatus")?.textContent.includes("動態已發布"));
   await page.waitForSelector('.community-post[data-post-id="8"]');
@@ -370,7 +370,7 @@ await record("community-authenticated-ui-interactions", async () => {
   assert.deepEqual(actions, ["post", "like", "comment", "report", "delete"]);
   assert.equal(comments.length, 1);
   await page.close();
-  return { actions, status, requestLog };
+  return { actions, status, requestLog, routeLog };
 });
 
 await browser.close();
