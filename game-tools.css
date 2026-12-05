@@ -204,3 +204,25 @@ to{opacity:1;transform:translateY(0)}}
 #gameToolsRoot .gt-art.gt-art-image-unavailable{
   background:linear-gradient(135deg,color-mix(in srgb,var(--unit-accent) 28%,#25283a),color-mix(in srgb,var(--unit-accent-2) 24%,#171927));
 }
+
+
+#gameToolsRoot .styled-select-menu{
+  scrollbar-width:thin;
+  scrollbar-color:#778196 #252a3a;
+  color-scheme:dark;
+}
+#gameToolsRoot .styled-select-menu::-webkit-scrollbar{
+  width:8px;
+}
+#gameToolsRoot .styled-select-menu::-webkit-scrollbar-track{
+  background:#252a3a;
+  border-radius:999px;
+}
+#gameToolsRoot .styled-select-menu::-webkit-scrollbar-thumb{
+  background:#778196;
+  border:2px solid #252a3a;
+  border-radius:999px;
+}
+#gameToolsRoot .styled-select-menu::-webkit-scrollbar-thumb:hover{
+  background:#9aa4b8;
+}
