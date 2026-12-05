@@ -112,3 +112,11 @@ test("card catalogue supports before and after special training artwork previews
   assert.match(gameTools, /查看未特訓/);
   assert.match(gameTools, /查看特訓後/);
 });
+
+test("game tools includes full owned-card collection and trained card art preview", () => {
+  assert.match(gameTools, /ownedCards:new Set\(\)/);
+  assert.match(gameTools, /\["collection","持有圖鑑"\]/);
+  assert.match(gameTools, /data-collection-more/);
+  assert.match(gameTools, /data-owned=/);
+  assert.match(gameTools, /card_after_training\.webp/);
+});
