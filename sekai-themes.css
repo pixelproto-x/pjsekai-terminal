@@ -714,3 +714,112 @@ body[data-sekai-theme="nightcord"] .theme-choice.active{background:linear-gradie
 @media(prefers-reduced-motion:reduce){
  body[data-sekai-theme] .page :is(.settings-card,.hub-lookup,.player-panel,.player-result-card,.song-card,.song-playlist){transition:none}
 }
+
+
+body[data-sekai-theme] .home-explore{
+ position:relative;isolation:isolate;overflow:hidden;
+ border:1px solid var(--unit-line);border-radius:var(--unit-radius);
+ background:var(--unit-panel);color:var(--unit-ink);
+ box-shadow:var(--unit-shadow);backdrop-filter:blur(18px) saturate(135%);
+ -webkit-backdrop-filter:blur(18px) saturate(135%);
+}
+body[data-sekai-theme] .home-explore:before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:var(--unit-pattern);opacity:.22;
+}
+body[data-sekai-theme] .home-explore-heading h2,
+body[data-sekai-theme] .home-explore-copy strong{color:var(--unit-ink)}
+body[data-sekai-theme] .home-explore-heading p,
+body[data-sekai-theme] .home-explore-copy small{color:var(--unit-muted)}
+body[data-sekai-theme] .home-explore-eyebrow,
+body[data-sekai-theme] .home-explore-arrow{color:var(--unit-accent)}
+body[data-sekai-theme] .home-explore-count{
+ border-color:var(--unit-line);background:var(--unit-panel-strong);
+ color:var(--unit-muted);
+}
+body[data-sekai-theme] .home-explore-card{
+ position:relative;overflow:hidden;
+ border:1px solid var(--unit-line);border-radius:var(--unit-radius);
+ background:var(--unit-panel-strong);color:var(--unit-ink);
+ box-shadow:0 10px 26px color-mix(in srgb,var(--unit-accent) 12%,transparent),inset 0 1px 0 rgba(255,255,255,.16);
+}
+body[data-sekai-theme] .home-explore-card:hover{
+ border-color:var(--unit-accent);
+ box-shadow:0 14px 30px color-mix(in srgb,var(--unit-accent) 22%,transparent);
+}
+body[data-sekai-theme] .home-explore-icon{
+ background:color-mix(in srgb,var(--unit-accent) 16%,var(--unit-panel-strong));
+ color:var(--unit-accent);border:1px solid var(--unit-line);
+}
+body[data-sekai-theme] .home-explore-songs .home-explore-icon,
+body[data-sekai-theme] .home-explore-tools .home-explore-icon,
+body[data-sekai-theme] .home-explore-dojo .home-explore-icon,
+body[data-sekai-theme] .home-explore-community .home-explore-icon,
+body[data-sekai-theme] .home-explore-settings .home-explore-icon{
+ background:color-mix(in srgb,var(--unit-accent-2) 17%,var(--unit-panel-strong));
+ color:var(--unit-accent-2);
+}
+
+body[data-sekai-theme="virtual-singer"] .home-explore{
+ --unit-radius:22px;
+ background:linear-gradient(135deg,rgba(209,250,255,.94),rgba(226,226,255,.9) 58%,rgba(255,230,247,.92));
+}
+body[data-sekai-theme="virtual-singer"] .home-explore:before{
+ background-image:linear-gradient(rgba(33,174,210,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(33,174,210,.12) 1px,transparent 1px);
+ background-size:28px 28px;opacity:.7;
+}
+body[data-sekai-theme="virtual-singer"] .home-explore-card{background:rgba(255,255,255,.78);border-radius:18px}
+
+body[data-sekai-theme="leo-need"] .home-explore{
+ --unit-radius:14px;
+ background:linear-gradient(145deg,rgba(15,35,66,.96),rgba(25,48,83,.94));
+}
+body[data-sekai-theme="leo-need"] .home-explore:before{
+ background-image:radial-gradient(circle,rgba(185,219,255,.75) 1px,transparent 1.8px);
+ background-size:31px 31px;opacity:.32;
+}
+body[data-sekai-theme="leo-need"] .home-explore-card{background:rgba(20,43,75,.94);border-color:rgba(125,177,235,.3)}
+body[data-sekai-theme="leo-need"] .home-explore-count{background:rgba(20,43,75,.9)}
+
+body[data-sekai-theme="more-more-jump"] .home-explore{
+ --unit-radius:28px;
+ background:linear-gradient(135deg,rgba(255,235,246,.97),rgba(233,255,246,.95) 55%,rgba(255,246,220,.96));
+}
+body[data-sekai-theme="more-more-jump"] .home-explore:before{
+ background-image:radial-gradient(circle,rgba(238,117,171,.34) 2px,transparent 2.8px);
+ background-size:22px 22px;opacity:.6;
+}
+body[data-sekai-theme="more-more-jump"] .home-explore-card{background:rgba(255,255,255,.84);border-style:dashed;border-radius:23px}
+
+body[data-sekai-theme="vivid-bad-squad"] .home-explore{
+ --unit-radius:8px;
+ background:linear-gradient(125deg,rgba(19,23,35,.98),rgba(34,29,44,.97));
+}
+body[data-sekai-theme="vivid-bad-squad"] .home-explore:before{
+ background:repeating-linear-gradient(135deg,rgba(255,67,99,.14) 0 2px,transparent 2px 20px),repeating-linear-gradient(45deg,rgba(43,219,229,.1) 0 1px,transparent 1px 25px);
+ opacity:.75;
+}
+body[data-sekai-theme="vivid-bad-squad"] .home-explore-card{background:rgba(28,32,47,.96);border-color:rgba(255,85,112,.35);border-radius:7px}
+body[data-sekai-theme="vivid-bad-squad"] .home-explore-card:nth-child(even){border-color:rgba(44,216,228,.38)}
+
+body[data-sekai-theme="wonderlands-showtime"] .home-explore{
+ --unit-radius:24px;
+ background:linear-gradient(135deg,rgba(255,243,218,.97),rgba(240,229,255,.97) 52%,rgba(255,229,243,.96));
+}
+body[data-sekai-theme="wonderlands-showtime"] .home-explore:before{
+ background-image:radial-gradient(circle,rgba(255,255,255,.95) 2px,transparent 3px);
+ background-size:25px 25px;opacity:.7;
+}
+body[data-sekai-theme="wonderlands-showtime"] .home-explore-card{background:rgba(255,251,255,.86);border:1px solid rgba(155,117,205,.3);border-radius:20px 8px 20px 8px}
+
+body[data-sekai-theme="nightcord"] .home-explore{
+ --unit-radius:15px;
+ background:linear-gradient(145deg,rgba(17,18,31,.98),rgba(30,29,49,.98));
+ border-color:rgba(166,143,221,.32);
+}
+body[data-sekai-theme="nightcord"] .home-explore:before{
+ background:repeating-linear-gradient(0deg,rgba(180,163,224,.08) 0 1px,transparent 1px 5px),linear-gradient(90deg,transparent 49.8%,rgba(166,143,221,.08) 50%,transparent 50.2%);
+ opacity:.9;
+}
+body[data-sekai-theme="nightcord"] .home-explore-card{background:rgba(35,34,56,.96);border-color:rgba(166,143,221,.26)}
+body[data-sekai-theme="nightcord"] .home-explore-count{background:rgba(35,34,56,.96)}
