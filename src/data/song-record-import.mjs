@@ -14,6 +14,7 @@ function difficultyName(value) {
 }
 
 function findMusicResults(value) {
+  if (Array.isArray(value)) return value;
   const seen = new WeakSet();
   const stack = [value];
   while (stack.length) {
