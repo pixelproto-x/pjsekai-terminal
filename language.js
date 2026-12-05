@@ -219,9 +219,21 @@
   };
 
   initializeSelector();
+  enhanceSelectTree(document);
 
-  // Only the two appearance-setting selectors use the custom settings popup.
-  // Song, player-workspace, and game-tool controls stay native like the working song filters.
+  const selectObserver = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.target instanceof HTMLSelectElement) {
+        refreshStyledSelect(record.target);
+      }
+      record.addedNodes.forEach((node) => {
+        if (node instanceof Element) enhanceSelectTree(node);
+      });
+    }
+  });
+
+  selectObserver.observe(document.documentElement, { childList: true, subtree: true });
+
   const script = document.createElement("script");
   script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
   script.async = true;
