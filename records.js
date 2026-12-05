@@ -1,4 +1,4 @@
-import { PROGRESS_STORAGE_KEY, createProgressState, normalizeGoal, updateGoalProgress, summarizeProgress, getProgressAchievements, validateProgressBackup } from "./src/data/progress-center.mjs";
+import { PROGRESS_STORAGE_KEY, createProgressState, normalizeGoal, updateGoalProgress, summarizeProgress, validateProgressBackup } from "./src/data/progress-center.mjs";
 import { loadHonorCatalog, extractPlayerHonorRows, buildHonorCollection } from "./src/data/game-achievements.mjs";
 import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs";
 
@@ -146,7 +146,7 @@ async function syncGameAchievements() {
     }
     currentHonorCollection = buildHonorCollection(catalog, playerRows);
     renderGameHonorCollection(currentHonorCollection);
-    achievementStatus.textContent = "已同步 " + region.toUpperCase() + " 玩家 " + uid + " 的稱號資料。遊戲目錄 " + currentHonorCollection.total + " 種，已取得 " + currentHonorCollection.owned + " 種。資料來源：Haruki 公開玩家 API 與 Sekai Master DB。";
+    achievementStatus.textContent = "已同步 " + region.toUpperCase() + " 玩家 " + uid + " 的稱號資料。遊戲目錄 " + currentHonorCollection.total + " 種，已取得 " + currentHonorCollection.owned + " 種。資料來源：" + (profile.source || "公開玩家資料 API") + " 與 Sekai Master DB。";
     try {
       localStorage.setItem("pjskLastPlayerLookup", JSON.stringify({ uid, region }));
     } catch {}
