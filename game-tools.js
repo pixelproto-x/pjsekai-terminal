@@ -49,12 +49,9 @@ function render(){
  root.addEventListener("change",change);
  root.addEventListener("input",input);
  root.addEventListener("error",event=>{const image=event.target;if(!(image instanceof HTMLImageElement)||!image.classList.contains("gt-card-image"))return;image.dataset.fallbackTried="1";const asset=String(image.dataset.assetbundle||"").trim();const candidates=asset?[ "https://storage.exmeaning.com/sekai-jp-assets/character/member/"+encodeURIComponent(asset)+"/card_normal.webp", "https://sekai-res.dnaroma.eu/sekai-assets/thumbnail/chara_rip/"+encodeURIComponent(asset)+"_normal.png" ]:[];const next=Number(image.dataset.fallbackIndex||0);if(next<candidates.length){image.dataset.fallbackIndex=String(next+1);image.src=candidates[next];return}image.hidden=true;image.closest(".gt-art")?.classList.add("gt-art-image-unavailable")},true);
- const observer=new MutationObserver(()=>enhanceGameToolSelects(root));
- observer.observe(root,{childList:true,subtree:true});
  root.dataset.bound="1";
 }
  panel();
- enhanceGameToolSelects(root);
 }
 function filters(){return `<div class="gt-filters player-workspace-tools"><div class="gt-filter-field player-workspace-search"><label for="gtQuery">搜尋</label><input id="gtQuery" type="search" value="${esc(s.q)}" placeholder="卡片或角色名稱"></div><div class="gt-filter-field"><label for="gtCharacter">角色</label><select id="gtCharacter"><option value="">全部角色</option>${s.characters.map(c=>`<option value="${c.id}" ${String(s.character)===String(c.id)?"selected":""}>${esc(cname(c))}</option>`).join("")}</select></div><div class="gt-filter-field"><label for="gtUnit">團體</label><select id="gtUnit"><option value="">全部團體</option>${Object.entries(units).map(([k,v])=>`<option value="${k}" ${s.unit===k?"selected":""}>${v}</option>`).join("")}</select></div><div class="gt-filter-field"><label for="gtAttr">屬性</label><select id="gtAttr"><option value="">全部屬性</option>${Object.entries(attrs).map(([k,v])=>`<option value="${k}" ${s.attr===k?"selected":""}>${v}</option>`).join("")}</select></div><div class="gt-filter-field"><label for="gtRarity">稀有度</label><select id="gtRarity"><option value="">全部</option>${Object.entries(rarities).map(([k,v])=>`<option value="${k}" ${s.rarity===k?"selected":""}>${v}</option>`).join("")}</select></div></div>`}
 function updateSearchResults(){
