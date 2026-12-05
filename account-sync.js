@@ -1,16 +1,18 @@
 const GOOGLE_CLIENT_ID = "724422617291-j4req87o5hn7bckbpom1fnpflqumbl2q.apps.googleusercontent.com";
 const API_BASE = "https://pjsekai-player-api.a0983439343.workers.dev";
 const ACCOUNT_SCOPE_KEY = "pjskCloudAccountSub";
-const ACCESS_TOKEN_SESSION_KEY = "pjskGoogleAccessToken";
-const ACCESS_TOKEN_EXPIRES_AT_KEY = "pjskGoogleAccessTokenExpiresAt";
+const ID_TOKEN_SESSION_KEY = "pjskGoogleIdToken";
+const ID_TOKEN_EXPIRES_AT_KEY = "pjskGoogleIdTokenExpiresAt";
 const SYNC_KEYS = [
-  "sekaiTheme", "sekaiGlassOpacity", "pjskAnniversaryCover",
+  "sekaiTheme", "sekaiGlassOpacity", "pjskAnniversaryCover", "pjskInterfaceLanguage",
   "pjskSongFavorites", "pjskSongRecords", "pjskSongPlaylists", "pjskSongPlayHistoryV1",
   "pjskSongRegion", "pjskSongViewV1", "pjskUiStateV1",
-  "pjskLastPlayerLookup", "pjskSavedPlayersV2", "pjskPlayerHistoryV1", "pjskProgressCenterV1"
+  "pjskLastPlayerLookup", "pjskSavedPlayersV2", "pjskPlayerHistoryV1", "pjskProgressCenterV1",
+  "pjskGameToolsV2", "pjskDojoSettingsV1", "pjskApOffsetV1", "pjskNextStaminaRecoveryV1",
+  "pjskCommunityNickname"
 ];
 
-let accessToken = "";
+let idToken = "";
 let applyingCloud = false;
 let syncRunning = false;
 let syncQueued = false;
@@ -25,13 +27,20 @@ function showStatus(message) {
   if (status) status.textContent = message;
 }
 
+function tokenExpiry(token) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return Number(payload.exp) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
 function snapshot() {
   const data = {};
   for (const key of SYNC_KEYS) {
     const value = localStorage.getItem(key);
     if (value === null) continue;
-
-    // The active page and scroll position belong to this device, never the account.
     if (key === "pjskUiStateV1") {
       try {
         const state = JSON.parse(value);
@@ -53,7 +62,6 @@ function applySnapshot(data) {
     for (const key of SYNC_KEYS) {
       if (Object.prototype.hasOwnProperty.call(data, key)) {
         if (key === "pjskUiStateV1") {
-          // Merge shared controls while retaining this device's own route and scroll.
           let localState = {};
           let incomingState = {};
           try {
@@ -78,8 +86,6 @@ function applySnapshot(data) {
     applyingCloud = false;
   }
 
-  // Update visible controls and lists in place. Do not reload the whole page:
-  // a reload resets scroll position, animations and the user's current view.
   window.PJSEKAI?.applyCloudSettings?.();
   window.PJSEKAI?.applyCloudUiState?.();
   window.PJSEKAI?.refreshCloudSongData?.();
@@ -87,10 +93,12 @@ function applySnapshot(data) {
 }
 
 function clearGoogleSession(message = "Google 登入已逾期，請重新登入") {
-  accessToken = "";
+  idToken = "";
   window.dispatchEvent(new Event("pjsk:account-session"));
-  sessionStorage.removeItem(ACCESS_TOKEN_SESSION_KEY);
-  sessionStorage.removeItem(ACCESS_TOKEN_EXPIRES_AT_KEY);
+  sessionStorage.removeItem(ID_TOKEN_SESSION_KEY);
+  sessionStorage.removeItem(ID_TOKEN_EXPIRES_AT_KEY);
+  sessionStorage.removeItem("pjskGoogleAccessToken");
+  sessionStorage.removeItem("pjskGoogleAccessTokenExpiresAt");
   clearInterval(cloudPollTimer);
   cloudPollTimer = 0;
   syncQueued = false;
@@ -106,7 +114,7 @@ async function api(method, body) {
   const response = await fetch(API_BASE + "/api/account/data", {
     method,
     headers: {
-      Authorization: "Bearer " + accessToken,
+      Authorization: "Bearer " + idToken,
       ...(body ? { "Content-Type": "application/json" } : {})
     },
     ...(body ? { body: JSON.stringify(body) } : {})
@@ -122,10 +130,8 @@ async function api(method, body) {
   return payload;
 }
 
-// Serialize writes. A slow earlier request can no longer finish after a newer
-// request and overwrite the newer snapshot.
 async function syncNow() {
-  if (!accessToken || applyingCloud) return;
+  if (!idToken || applyingCloud) return;
   if (syncRunning) {
     syncQueued = true;
     return;
@@ -137,7 +143,7 @@ async function syncNow() {
       syncQueued = false;
       const result = await api("PUT", { data: snapshot() });
       lastCloudUpdatedAt = result.updatedAt || lastCloudUpdatedAt;
-    } while (syncQueued && accessToken);
+    } while (syncQueued && idToken);
     showStatus("已即時同步至 Google 帳號");
   } catch (error) {
     showStatus("同步失敗：" + error.message);
@@ -147,29 +153,25 @@ async function syncNow() {
 }
 
 function scheduleSync() {
-  if (!accessToken || applyingCloud) return;
+  if (!idToken || applyingCloud) return;
   syncQueued = true;
   syncNow();
 }
 
 async function pullCloudChanges() {
-  if (!accessToken || applyingCloud || syncRunning || syncQueued) return;
+  if (!idToken || applyingCloud || syncRunning || syncQueued) return;
   try {
     const cloud = await api("GET");
-    if (!accessToken || syncQueued || syncRunning) return;
+    if (!idToken || syncQueued || syncRunning) return;
     if (cloud.accountSub !== localStorage.getItem(ACCOUNT_SCOPE_KEY)) return;
     if (cloud.updatedAt && cloud.updatedAt !== lastCloudUpdatedAt) {
       lastCloudUpdatedAt = cloud.updatedAt;
       applySnapshot(cloud.data || {});
       showStatus("已接收其他裝置的最新變更");
     }
-  } catch {
-    // A temporary network failure must not interrupt the local interface.
-  }
+  } catch {}
 }
 
-// Watch only actual changes to allowlisted persistent data. Clicks, scrolling,
-// typing in unrelated fields and page navigation must not upload a snapshot.
 const originalSetItem = Storage.prototype.setItem;
 const originalRemoveItem = Storage.prototype.removeItem;
 Storage.prototype.setItem = function(key, value) {
@@ -184,10 +186,6 @@ Storage.prototype.removeItem = function(key) {
   if (this === localStorage && SYNC_KEYS.includes(String(key)) &&
       oldValue !== null) scheduleSync();
 };
-
-function signOut() {
-  clearGoogleSession("尚未登入");
-}
 
 const ACCOUNT_BACKUP_PREFIX = "pjskCloudBackup:";
 
@@ -210,8 +208,6 @@ async function finishAccountConnection(cloud) {
   let accountLocalData = localData;
 
   if (previousSubject && previousSubject !== subject) {
-    // Preserve the previous account's local copy before changing account scope.
-    // Never merge one Google account's settings into another account.
     try {
       localStorage.setItem(ACCOUNT_BACKUP_PREFIX + previousSubject, JSON.stringify(localData));
     } catch {}
@@ -221,9 +217,6 @@ async function finishAccountConnection(cloud) {
 
   lastCloudUpdatedAt = cloud.updatedAt || null;
   const cloudData = cloud.data || {};
-  // Cloud values win, while account-scoped local backups fill keys not yet in
-  // the cloud. This also prevents a newly selected account from inheriting
-  // the previous account's local settings.
   const mergedData = { ...accountLocalData, ...cloudData };
   const missingCloudKeys = Object.keys(mergedData).some(
     (key) => !Object.prototype.hasOwnProperty.call(cloudData, key)
@@ -249,21 +242,23 @@ async function finishAccountConnection(cloud) {
 }
 
 async function onGoogleCredential(response) {
-  accessToken = response.access_token || "";
-  if (!accessToken) {
+  idToken = response.credential || "";
+  if (!idToken) {
     if (button) button.disabled = false;
-    showStatus(response.error ? "Google 登入未完成：" + response.error : "Google 沒有回傳授權權杖");
+    showStatus("Google 沒有回傳有效的登入憑證");
     return;
   }
 
-  sessionStorage.setItem(ACCESS_TOKEN_SESSION_KEY, accessToken);
-  const expiresIn = Number(response.expires_in);
-  if (Number.isFinite(expiresIn) && expiresIn > 0) {
-    // Leave a 60-second safety margin before Google's one-hour token expiry.
-    sessionStorage.setItem(ACCESS_TOKEN_EXPIRES_AT_KEY, String(Date.now() + Math.max(0, expiresIn - 60) * 1000));
-  } else {
-    sessionStorage.removeItem(ACCESS_TOKEN_EXPIRES_AT_KEY);
+  const expiresAt = tokenExpiry(idToken);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + 30000) {
+    if (button) button.disabled = false;
+    showStatus("Google 登入憑證已逾期，請重新登入");
+    return;
   }
+  sessionStorage.setItem(ID_TOKEN_SESSION_KEY, idToken);
+  sessionStorage.setItem(ID_TOKEN_EXPIRES_AT_KEY, String(expiresAt));
+  sessionStorage.removeItem("pjskGoogleAccessToken");
+  sessionStorage.removeItem("pjskGoogleAccessTokenExpiresAt");
   if (button) button.disabled = true;
   showStatus("正在載入雲端資料…");
   try {
@@ -285,11 +280,21 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") pullCloudChanges();
 });
 
+function promptForGoogleAccount() {
+  if (!window.google?.accounts?.id) return;
+  window.google.accounts.id.prompt((notification) => {
+    if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
+      if (!idToken) showStatus("按下 Google 登入即可選擇帳號並授權同步");
+      if (button) button.disabled = false;
+    }
+  });
+}
+
 async function initializeGoogleSignIn() {
   if (!button) return;
   try {
     await new Promise((resolve, reject) => {
-      if (window.google?.accounts?.oauth2) return resolve();
+      if (window.google?.accounts?.id) return resolve();
       const script = document.createElement("script");
       script.src = "https://accounts.google.com/gsi/client";
       script.async = true;
@@ -298,41 +303,41 @@ async function initializeGoogleSignIn() {
       document.head.append(script);
     });
 
-    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+    window.google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
-      scope: "openid email profile",
       callback: onGoogleCredential,
-      error_callback: (error) => {
-        if (error.type === "popup_closed") showStatus("已取消 Google 登入");
-        else showStatus("Google 登入視窗無法開啟，請允許彈出式視窗後重試");
-        if (button) button.disabled = false;
-      }
+      auto_select: true,
+      cancel_on_tap_outside: false
     });
 
     button.addEventListener("click", () => {
       if (button.disabled) return;
       button.disabled = true;
-      showStatus("正在開啟 Google 帳號授權視窗…");
-      tokenClient.requestAccessToken({ prompt: "select_account" });
+      showStatus("正在開啟 Google 帳號登入視窗…");
+      promptForGoogleAccount();
     });
-    showStatus("按下按鈕即可使用 Google 帳號登入並同步資料");
+
+    await restoreSession();
+    if (!idToken) {
+      showStatus("正在確認是否有已授權的 Google 帳號…");
+      promptForGoogleAccount();
+    }
   } catch {
     showStatus("Google 登入元件載入失敗，請檢查網路後重新整理");
   }
 }
 
 async function restoreSession() {
-  const savedToken = sessionStorage.getItem(ACCESS_TOKEN_SESSION_KEY);
+  const savedToken = sessionStorage.getItem(ID_TOKEN_SESSION_KEY);
   if (!savedToken) return;
 
-  const expiresAt = Number(sessionStorage.getItem(ACCESS_TOKEN_EXPIRES_AT_KEY));
-  // Tokens saved before expiry tracking was added are deliberately not reused.
-  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + 30000) {
+  const expiresAt = Number(sessionStorage.getItem(ID_TOKEN_EXPIRES_AT_KEY));
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + 30000 || tokenExpiry(savedToken) <= Date.now() + 30000) {
     clearGoogleSession();
     return;
   }
 
-  accessToken = savedToken;
+  idToken = savedToken;
   if (button) button.disabled = true;
   showStatus("正在確認 Google 登入狀態…");
   try {
@@ -344,9 +349,14 @@ async function restoreSession() {
   }
 }
 
+function signOut() {
+  window.google?.accounts?.id?.disableAutoSelect?.();
+  clearGoogleSession("尚未登入");
+}
+
 signOutButton?.addEventListener("click", () => {
-  if (!accessToken) return;
+  if (!idToken) return;
   if (!window.confirm("確定要登出 Google 帳號嗎？登出後將停止雲端同步。")) return;
   signOut();
 });
-initializeGoogleSignIn().then(() => restoreSession());
+initializeGoogleSignIn();
