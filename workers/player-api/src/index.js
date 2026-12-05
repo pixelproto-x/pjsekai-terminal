@@ -278,27 +278,46 @@ async function handleCommunity(request, env, origin, url) {
     const limit = Math.max(1, Math.min(30, Number(url.searchParams.get("limit")) || 20));
     const cursor = Math.max(0, Number(url.searchParams.get("cursor")) || 0);
     const query = communityText(url.searchParams.get("q"), 80);
+    let viewerSub = "";
+    if (request.headers.get("Authorization")) {
+      const viewer = await verifyGoogleIdentity(request, env);
+      viewerSub = viewer.identity?.sub || "";
+    }
     const rows = await db.prepare(
-      "SELECT p.id, p.nickname, p.category, p.content, p.created_at, " +
+      "SELECT p.id, p.google_sub, p.nickname, p.category, p.content, p.created_at, " +
       "(SELECT COUNT(*) FROM community_comments c WHERE c.post_id = p.id AND c.is_hidden = 0 AND c.is_deleted = 0) AS comment_count, " +
-      "(SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS like_count " +
+      "(SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS like_count, " +
+      "(SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id AND l.google_sub = ?) AS liked_by_me " +
       "FROM community_posts p WHERE p.is_hidden = 0 AND p.is_deleted = 0 " +
       "AND (? = '' OR p.content LIKE ? OR p.nickname LIKE ?) " +
       "AND (? = 0 OR p.id < ?) ORDER BY p.id DESC LIMIT ?"
-    ).bind(query, "%" + query + "%", "%" + query + "%", cursor, cursor, limit + 1).all();
+    ).bind(viewerSub, query, "%" + query + "%", "%" + query + "%", cursor, cursor, limit + 1).all();
     const results = rows.results || [];
     const hasMore = results.length > limit;
-    const posts = results.slice(0, limit);
+    const posts = results.slice(0, limit).map(({ google_sub, liked_by_me, ...post }) => ({
+      ...post,
+      isMine: Boolean(viewerSub && google_sub === viewerSub),
+      likedByMe: Number(liked_by_me) > 0,
+    }));
     return json({ posts, nextCursor: hasMore ? String(posts[posts.length - 1].id) : null }, 200, origin, { cacheSeconds: 10 });
   }
 
   if (request.method === "GET" && postMatch && postMatch[2] === "comments") {
     const postId = Number(postMatch[1]);
+    let viewerSub = "";
+    if (request.headers.get("Authorization")) {
+      const viewer = await verifyGoogleIdentity(request, env);
+      viewerSub = viewer.identity?.sub || "";
+    }
     const rows = await db.prepare(
-      "SELECT id, nickname, content, created_at FROM community_comments " +
+      "SELECT id, google_sub, nickname, content, created_at FROM community_comments " +
       "WHERE post_id = ? AND is_hidden = 0 AND is_deleted = 0 ORDER BY id ASC LIMIT 100"
     ).bind(postId).all();
-    return json({ comments: rows.results || [] }, 200, origin);
+    const comments = (rows.results || []).map(({ google_sub, ...comment }) => ({
+      ...comment,
+      isMine: Boolean(viewerSub && google_sub === viewerSub),
+    }));
+    return json({ comments }, 200, origin);
   }
 
   if (!["POST", "DELETE"].includes(request.method)) return json({ error: "METHOD_NOT_ALLOWED" }, 405, origin);
