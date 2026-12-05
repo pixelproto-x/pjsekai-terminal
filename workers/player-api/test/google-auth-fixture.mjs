@@ -23,8 +23,8 @@ function encode(value) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-export async function createGoogleToken(subject = "community-user-123", audience = CLIENT_ID, authorizedParty = audience) {
-  const header = encode({ alg: "RS256", typ: "JWT", kid: publicKey.kid });
+export async function createGoogleToken(subject = "community-user-123", audience = CLIENT_ID, authorizedParty = audience, keyId = publicKey.kid) {
+  const header = encode({ alg: "RS256", typ: "JWT", kid: keyId });
   const now = Math.floor(Date.now() / 1000);
   const payload = encode({
     iss: "https://accounts.google.com",
