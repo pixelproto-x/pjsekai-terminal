@@ -414,6 +414,8 @@ jobs:
           await profilePage.locator('#playerUid').fill('123456');
           await profilePage.locator('#playerRegion').selectOption('tw');
           await profilePage.locator('#playerLookupForm').evaluate(form => form.requestSubmit());
+          await profilePage.waitForSelector('#playerLookupResults [data-result-action="save"]', { timeout: 15000 });
+          await profilePage.locator('#playerLookupResults [data-result-action="save"]').click();
           await profilePage.waitForSelector('.saved-player-card', { timeout: 15000 });
           const firstSaved = profilePage.locator('.saved-player-card').first();
           await firstSaved.locator('[data-field="alias"]').fill('我的玩家甲');
@@ -424,6 +426,8 @@ jobs:
           await profilePage.locator('#playerUid').fill('654321');
           await profilePage.locator('#playerRegion').selectOption('jp');
           await profilePage.locator('#playerLookupForm').evaluate(form => form.requestSubmit());
+          await profilePage.waitForSelector('#playerLookupResults [data-result-action="save"]', { timeout: 15000 });
+          await profilePage.locator('#playerLookupResults [data-result-action="save"]').click();
           await profilePage.waitForFunction(() => document.querySelectorAll('.saved-player-card').length === 2, { timeout: 15000 });
           await profilePage.locator('.saved-player-card .player-compare-check').nth(0).check();
           await profilePage.locator('.saved-player-card .player-compare-check').nth(1).check();
