@@ -19,15 +19,23 @@ await record("five-region-live-game-database", async () => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.goto(base + "/#game-tools", { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.querySelector("#gtStatus")?.textContent.includes("載入完成"), null, { timeout: 120000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#gtStatus")?.textContent || "";
+    return status.includes("載入完成") || status.includes("資料載入失敗");
+  }, null, { timeout: 120000 });
+  assert.match(await page.locator("#gtStatus").innerText(), /載入完成/);
   const checked = [];
   for (const region of ["jp", "tw", "en", "kr", "cn"]) {
     await page.locator("#gtRegion").selectOption(region);
-    await page.waitForFunction(value => document.querySelector("#gtRegion")?.value === value && document.querySelector("#gtStatus")?.textContent.includes("載入完成"), region, { timeout: 120000 });
+    await page.waitForFunction(value => {
+      const status = document.querySelector("#gtStatus")?.textContent || "";
+      return document.querySelector("#gtRegion")?.value === value && (status.includes("載入完成") || status.includes("資料載入失敗"));
+    }, region, { timeout: 120000 });
+    const status = await page.locator("#gtStatus").innerText();
+    assert.match(status, /載入完成/, region + " failed to load: " + status);
     const countText = await page.locator("#gtPanel .gt-count").first().innerText();
     const count = Number(countText.replace(/[^0-9]/g, ""));
     assert.ok(count > 0, region + " returned no game database entries");
-    const status = await page.locator("#gtStatus").innerText();
     const stats = status.match(/載入完成 · ([0-9,]+) 張卡片 · ([0-9,]+) 位角色 · ([0-9,]+) 個活動 · ([0-9,]+) 首歌曲/);
     assert.ok(stats, region + " did not report all loaded data bundles");
     assert.ok(stats.slice(1).every(value => Number(value.replace(/,/g, "")) > 0), region + " has an empty core dataset");
