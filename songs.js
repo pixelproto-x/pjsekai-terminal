@@ -231,6 +231,7 @@ function applySongCatalogue(songs, charts) {
   );
   indexCharts(state.difficulties);
   songsLoaded = true;
+  applySharedPlaylist($("#songRegion").value);
   renderedSongLimit = SONGS_PER_RENDER;
   renderSongs();
 }
