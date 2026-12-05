@@ -158,7 +158,8 @@ $("#playHistoryClear")?.addEventListener("click", () => {
   renderPlayHistory();
 });
 $("#progressExport")?.addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const backup = { ...state, songPlayHistory: read("pjskSongPlayHistoryV1", []) };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -171,7 +172,24 @@ $("#progressImport")?.addEventListener("change", async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    const imported = validateProgressBackup(JSON.parse(await file.text()));
+    const raw = JSON.parse(await file.text());
+    const imported = validateProgressBackup(raw);
+    if (Array.isArray(raw.songPlayHistory)) {
+      const allowedRegions = ["jp", "tw", "en", "kr", "cn"];
+      const allowedDifficulties = ["easy", "normal", "hard", "expert", "master", "append"];
+      const allowedResults = ["clear", "fc", "ap"];
+      const entries = raw.songPlayHistory.filter((entry) =>
+        entry && typeof entry === "object" &&
+        typeof entry.id === "string" &&
+        typeof entry.songTitle === "string" &&
+        Number.isInteger(Number(entry.songId)) &&
+        allowedRegions.includes(entry.region) &&
+        allowedDifficulties.includes(entry.difficulty) &&
+        allowedResults.includes(entry.result) &&
+        Number.isFinite(Date.parse(entry.playedAt))
+      ).slice(-1000);
+      localStorage.setItem("pjskSongPlayHistoryV1", JSON.stringify(entries));
+    }
     state = imported;
     if (persist()) {
       render();
