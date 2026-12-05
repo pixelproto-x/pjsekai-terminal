@@ -381,3 +381,92 @@ body[data-sekai-theme="nightcord"] :where(
  select,textarea,.search-input,.filter-btn,.share-link-input,
  .strategy-field input,.strategy-field select,.material-row input
 ){background-color:#1b1c30!important;color:#e9e6f2!important;border-color:#45415e!important}
+
+
+body[data-sekai-theme] :where(.community-compose,.community-feed-panel){
+ background:var(--unit-panel-strong)!important;
+ border-color:var(--unit-line)!important;
+ color:var(--unit-ink)!important;
+ box-shadow:var(--unit-shadow)!important;
+}
+body[data-sekai-theme] :where(.community-section-heading h2,#communityPostForm label,.community-post-author strong,.community-post-content,.community-comment strong,.community-comment p){
+ color:var(--unit-ink)!important;
+}
+body[data-sekai-theme] :where(.community-login-hint,.community-compose-footer small,#communityComposeStatus,.community-post time,.community-comment time,.community-empty,.community-login-note){
+ color:var(--unit-muted)!important;
+}
+body[data-sekai-theme] :where(#communityPostForm input,#communityPostForm select,#communityPostForm textarea,.community-search input,.community-comment-form textarea){
+ background:var(--unit-panel)!important;
+ border-color:var(--unit-line)!important;
+ color:var(--unit-ink)!important;
+}
+body[data-sekai-theme] :where(#communityPostForm input,#communityPostForm textarea,.community-search input,.community-comment-form textarea)::placeholder{
+ color:var(--unit-muted)!important;
+ opacity:1;
+}
+body[data-sekai-theme] .community-post{
+ background:var(--unit-panel)!important;
+ border-color:var(--unit-line)!important;
+ color:var(--unit-ink)!important;
+}
+body[data-sekai-theme] :where(.community-post-actions,.community-comments){
+ border-color:var(--unit-line)!important;
+}
+body[data-sekai-theme] :where(.community-action,.community-text-button,.community-comment){
+ background:var(--unit-panel-strong)!important;
+ border-color:var(--unit-line)!important;
+ color:var(--unit-ink)!important;
+}
+body[data-sekai-theme] .community-post-author span{
+ background:color-mix(in srgb,var(--unit-accent) 16%,transparent)!important;
+ color:var(--unit-accent)!important;
+}
+body[data-sekai-theme] :where(.community-compose-footer button,.community-search button,.community-comment-form button,.community-load-more){
+ background:var(--unit-accent)!important;
+ border:1px solid var(--unit-accent)!important;
+ color:#fff!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] :where(.community-compose,.community-feed-panel,.community-post,.community-comment,.community-action,.community-text-button,.community-load-more){
+ background:rgba(30,35,49,.96)!important;
+ border-color:rgba(255,91,111,.3)!important;
+ color:#f1f2f7!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] :where(.community-section-heading h2,#communityPostForm label,.community-post-author strong,.community-post-content,.community-comment strong,.community-comment p,.community-action,.community-text-button){
+ color:#f1f2f7!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] :where(.community-login-hint,.community-compose-footer small,#communityComposeStatus,.community-post time,.community-comment time,.community-empty,.community-login-note){
+ color:#b9c1d1!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] :where(#communityPostForm input,#communityPostForm select,#communityPostForm textarea,.community-search input,.community-comment-form textarea){
+ background:#191f2c!important;
+ border-color:#4b5264!important;
+ color:#f1f2f7!important;
+}
+body[data-sekai-theme="vivid-bad-squad"] :where(#communityPostForm input,#communityPostForm textarea,.community-search input,.community-comment-form textarea)::placeholder{
+ color:#a6adbd!important;
+ opacity:1;
+}
+body[data-sekai-theme="vivid-bad-squad"] .community-post-author span{
+ background:rgba(255,89,111,.16)!important;
+ color:#ff9aa8!important;
+}
+body[data-sekai-theme="nightcord"] :where(.community-compose,.community-feed-panel,.community-post,.community-comment,.community-action,.community-text-button,.community-load-more){
+ background:rgba(30,31,49,.97)!important;
+ border-color:rgba(162,143,211,.28)!important;
+ color:#e9e6f2!important;
+}
+body[data-sekai-theme="nightcord"] :where(.community-section-heading h2,#communityPostForm label,.community-post-author strong,.community-post-content,.community-comment strong,.community-comment p,.community-action,.community-text-button){
+ color:#e9e6f2!important;
+}
+body[data-sekai-theme="nightcord"] :where(.community-login-hint,.community-compose-footer small,#communityComposeStatus,.community-post time,.community-comment time,.community-empty,.community-login-note){
+ color:#aaa5bd!important;
+}
+body[data-sekai-theme="nightcord"] :where(#communityPostForm input,#communityPostForm select,#communityPostForm textarea,.community-search input,.community-comment-form textarea){
+ background:#1b1c30!important;
+ border-color:#45415e!important;
+ color:#e9e6f2!important;
+}
+body[data-sekai-theme="nightcord"] :where(#communityPostForm input,#communityPostForm textarea,.community-search input,.community-comment-form textarea)::placeholder{
+ color:#aaa5bd!important;
+ opacity:1;
+}
