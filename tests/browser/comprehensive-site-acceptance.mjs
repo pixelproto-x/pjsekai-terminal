@@ -63,7 +63,7 @@ await record("card-image-loading-fallback-and-collection", async () => {
   await card.locator("button[data-owned]").click();
   await page.locator('#gameToolsRoot [data-tab="collection"]').click();
   const collection = await page.locator("#gtCollectionCount").innerText();
-  assert.match(collection, /已持有\\s*1\\s*\\//);
+  assert.match(collection, /已持有\s*1\s*\//);
   await page.close();
   return { liveImagesLoaded: loaded, fallback, collection };
 });
