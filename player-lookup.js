@@ -159,6 +159,7 @@ function renderProfile(result) {
   recordImport.append(recordImportButton, recordImportStatus);
   card.append(recordImport);
   results.append(card);
+  window.dispatchEvent(new CustomEvent("pjsk:player-loaded", { detail: result }));
   window.dispatchEvent(new CustomEvent("pjsekai:player-loaded", { detail: result }));
 }
 const PLAYER_LOOKUP_CACHE_PREFIX = "pjskPlayerLookupCacheV3:";
