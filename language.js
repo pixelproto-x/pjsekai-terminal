@@ -196,6 +196,8 @@
       }
     });
     window.addEventListener("resize", () => { if (!menu.hidden) placeMenu(); }, { passive: true });
+    window.addEventListener("scroll", () => { if (!menu.hidden) placeMenu(); }, { passive: true, capture: true });
+    window.visualViewport?.addEventListener("scroll", () => { if (!menu.hidden) placeMenu(); }, { passive: true });
     select.addEventListener("change", refresh);
 
     wrapper._refreshStyledSelect = refresh;
