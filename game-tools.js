@@ -103,6 +103,8 @@ function stabilizeGameToolsTouch(){
 function init(){
  if(!$("#gameToolsRoot"))return;
  stabilizeGameToolsTouch();
+ sharedImport=readSharedImport();
+ if(sharedImport)s.region=sharedImport.payload.region;
  render();
  if(document.documentElement.dataset.initialPage==="game-tools"||document.querySelector(".page.active")?.dataset.page==="game-tools")load()
 }
