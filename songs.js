@@ -209,12 +209,16 @@ function renderPlaylists() {
     '<article class="song-playlist"><strong>' + escapeHTML(playlist.name) + '</strong><small>' + playlist.songIds.length + ' 首歌曲</small><div class="song-playlist-actions"><button type="button" data-playlist-action="view" data-playlist-index="' + index + '">查看歌單</button><button type="button" data-playlist-action="share" data-playlist-index="' + index + '">分享歌單</button><button type="button" data-playlist-action="remove" data-playlist-index="' + index + '">刪除歌單</button></div></article>'
   ).join("") || '<div class="songs-empty">尚未建立歌單</div>';
 }
+function syncSongFilterButtons() {
+  syncSongFilterButtons();
+  $("#songRandom").classList.toggle("active", state.randomId !== null);
+}
 function setFilter(filter) {
   renderedSongLimit = SONGS_PER_RENDER;
   state.filter = filter;
   state.randomId = null;
   state.playlistFilterIds = null;
-  ["songShowAll", "songShowFavorites", "songShowUnplayed"].forEach((id) => $("#" + id).classList.toggle("active", id === ({ all: "songShowAll", favorites: "songShowFavorites", unplayed: "songShowUnplayed" })[filter]));
+  syncSongFilterButtons();
   saveSongView();
   renderSongs();
 }
@@ -301,6 +305,7 @@ window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
 $("#songRegion").addEventListener("change", () => {
   writeStorage("pjskSongRegion", $("#songRegion").value);
   state.randomId = null;
+  syncSongFilterButtons();
   songsLoaded = false;
   loadSongs($("#songRegion").value);
 });
@@ -312,11 +317,12 @@ $("#songSearch").addEventListener("input", () => {
   searchTimer = setTimeout(() => {
     renderedSongLimit = SONGS_PER_RENDER;
     state.randomId = null;
+    syncSongFilterButtons();
     saveSongView();
     renderSongs();
   }, 100);
 });
-["songDifficulty", "songLevel", "songSort"].forEach((id) => $("#" + id).addEventListener("change", () => { renderedSongLimit = SONGS_PER_RENDER; state.randomId = null; saveSongView(); renderSongs(); }));
+["songDifficulty", "songLevel", "songSort"].forEach((id) => $("#" + id).addEventListener("change", () => { renderedSongLimit = SONGS_PER_RENDER; state.randomId = null; syncSongFilterButtons(); saveSongView(); renderSongs(); }));
 $("#songShowAll").addEventListener("click", () => setFilter("all"));
 $("#songShowFavorites").addEventListener("click", () => setFilter("favorites"));
 $("#songShowUnplayed").addEventListener("click", () => setFilter("unplayed"));
@@ -324,6 +330,7 @@ $("#songRandom").addEventListener("click", () => {
   const songs = visibleSongs();
   if (!songs.length) return window.PJSEKAI?.toast("目前條件沒有可抽選的歌曲");
   state.randomId = songs[Math.floor(Math.random() * songs.length)].id;
+  syncSongFilterButtons();
   saveSongView();
   renderSongs();
   $("#songList").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -446,8 +453,7 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   state.filter = ["all", "favorites", "unplayed", "playlist"].includes(cloudView.filter) ? cloudView.filter : "all";
   state.randomId = Number.isFinite(Number(cloudView.randomId)) && cloudView.randomId !== null ? Number(cloudView.randomId) : null;
   state.playlistFilterIds = Array.isArray(cloudView.playlistFilterIds) ? new Set(cloudView.playlistFilterIds) : null;
-  ["songShowAll", "songShowFavorites", "songShowUnplayed"].forEach((id) =>
-    $("#" + id).classList.toggle("active", id === ({ all: "songShowAll", favorites: "songShowFavorites", unplayed: "songShowUnplayed" })[state.filter]));
+  syncSongFilterButtons();
   if (cloudRegion !== $("#songRegion").value) {
     $("#songRegion").value = cloudRegion;
     window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
