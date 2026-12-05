@@ -1,0 +1,25 @@
+.dojo-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:18px}
+.dojo-panel{padding:22px;border:1px solid var(--line);border-radius:24px;background:var(--panel);box-shadow:var(--shadow-sm);backdrop-filter:blur(18px);min-width:0}
+.dojo-panel h2{margin:0 0 14px;font-size:18px}
+.dojo-panel p{color:var(--muted);font-size:12px;line-height:1.7}
+.dojo-upload{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dojo-upload input{max-width:100%;font-size:12px}
+.dojo-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.dojo-stat{padding:12px;border-radius:16px;background:rgba(255,255,255,.65);border:1px solid var(--line);min-width:0}
+.dojo-stat span{display:block;color:var(--muted);font-size:10px}
+.dojo-stat strong{display:block;margin-top:5px;font-size:19px;overflow-wrap:anywhere}
+#dojoCanvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:18px;background:#121626}
+.dojo-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.dojo-controls label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700}
+.dojo-controls select,.dojo-controls input[type=number]{max-width:120px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel-solid);color:var(--ink)}
+.dojo-controls button,.dojo-action{padding:10px 14px;border:0;border-radius:12px;background:var(--ink);color:#fff;font-size:12px;font-weight:800}
+.dojo-action:disabled{opacity:.45}
+.dojo-section-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.dojo-section{display:flex;flex-direction:column;gap:5px;padding:11px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.55);color:var(--ink);text-align:left}
+.dojo-section strong{font-size:12px}.dojo-section span{font-size:10px;color:var(--muted)}
+.dojo-metronome{display:grid;gap:12px}
+.dojo-metronome input{width:100%;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel-solid);color:var(--ink)}
+#dojoTap{min-height:86px;border-radius:20px;border:0;background:var(--unit-accent,#9179f5);color:#fff;font-size:20px;font-weight:900}
+.dojo-result{padding:12px;border-radius:14px;background:rgba(255,255,255,.58);border:1px solid var(--line);font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+@media(max-width:850px){.dojo-layout{grid-template-columns:1fr}.dojo-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.dojo-panel{padding:15px}.dojo-section-list{grid-template-columns:1fr}.dojo-controls{align-items:flex-start}.dojo-controls label{width:100%;justify-content:space-between}.dojo-controls select,.dojo-controls input[type=number]{max-width:58%}}
