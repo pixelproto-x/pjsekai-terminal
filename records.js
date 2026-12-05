@@ -20,7 +20,7 @@ function externalData() {
   return {
     songRecords: read("pjskSongRecords", {}),
     savedPlayers: read("pjskSavedPlayersV2", []),
-    cardFavorites: read("pjskGameToolsV2", {}).favorites || []
+    cardFavorites: Object.values(read("pjskGameToolsV2", {}).regions || {}).flatMap((region) => Array.isArray(region.favorites) ? region.favorites : [])
   };
 }
 function renderOverview() {
@@ -159,7 +159,9 @@ $("#progressShare")?.addEventListener("click", async () => {
 const sharedProgress = new URLSearchParams(location.search).get("progress");
 if (sharedProgress) {
   try {
-    const payload = JSON.parse(decodeURIComponent(escape(atob(sharedProgress))));
+    const binary = atob(sharedProgress);
+    const encoded = Array.from(binary, (character) => "%" + character.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+    const payload = JSON.parse(decodeURIComponent(encoded));
     if (payload && Array.isArray(payload.goals)) {
       $("#progressDataStatus").textContent = "這是分享檢視，內容不會覆蓋你的個人資料：" + payload.goals.slice(0, 100).map((goal) => String(goal.title || "未命名") + " " + Number(goal.progress || 0) + "/" + Number(goal.target || 0)).join(" · ");
     }
