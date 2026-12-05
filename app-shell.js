@@ -410,7 +410,13 @@ try {
   applyOpacity(22);
   applyAnniversaryCover("6");
 }
-go(savedUiState.activePage || location.hash.slice(1) || "home", false, { preserveScroll: true });
+const sharedParams = new URLSearchParams(location.search);
+const sharedPage = sharedParams.has("player") || sharedParams.has("compare") ? "profile"
+  : sharedParams.has("team") || sharedParams.has("cards") ? "game-tools"
+  : sharedParams.has("playlist") ? "songs"
+  : sharedParams.has("progress") ? "records"
+  : "";
+go(sharedPage || savedUiState.activePage || location.hash.slice(1) || "home", false, { preserveScroll: true });
 if (Number(savedUiState.scrollY) > 0) {
   window.scrollTo({ top: Number(savedUiState.scrollY), behavior: "instant" });
 }
