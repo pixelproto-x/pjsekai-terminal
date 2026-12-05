@@ -9,6 +9,7 @@ const app = await read("../../app-shell.js");
 const lookup = await read("../../player-lookup.js");
 const workspace = await read("../../player-workspace.js");
 const songs = await read("../../songs.js");
+const songsMobile = await read("../../songs-mobile.js");
 const gameTools = await read("../../game-tools.js");
 const records = await read("../../records.js");
 const language = await read("../../language.js");
@@ -53,6 +54,8 @@ test("song manager supports five servers, filtering, records, favorites and play
   }
   assert.match(songs, /data-playlist-action="share"/);
   assert.match(songs, /applySharedPlaylist\(\$\("#songRegion"\)\.value\)/);
+  assert.ok(songsMobile.includes("window.matchMedia('(max-width: 640px)')"));
+  assert.ok(songsMobile.includes("if (!mobileQuery.matches)"));
 });
 
 test("game database uses only reachable card image hosts", () => {
