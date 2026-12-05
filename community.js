@@ -247,3 +247,4 @@ window.addEventListener("pjsekai:pagechange", (event) => {
 });
 window.addEventListener("focus", setAuthState);
 window.addEventListener("storage", setAuthState);
+if (document.querySelector('.page.active[data-page="community"]')) loadFeed(true);
