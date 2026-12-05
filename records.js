@@ -1,4 +1,6 @@
-import { PROGRESS_STORAGE_KEY, createProgressState, normalizeGoal, updateGoalProgress, summarizeProgress, getProgressAchievements, validateProgressBackup } from "./src/data/progress-center.mjs";
+import { PROGRESS_STORAGE_KEY, createProgressState, normalizeGoal, updateGoalProgress, summarizeProgress, validateProgressBackup } from "./src/data/progress-center.mjs";
+import { loadHonorCatalog, extractPlayerHonorRows, buildHonorCollection } from "./src/data/game-achievements.mjs";
+import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const categoryNames = { song: "歌曲", card: "卡片與角色", event: "活動", player: "玩家資料", other: "其他" };
@@ -49,11 +51,30 @@ function renderGoals() {
   }).join("");
 }
 function renderAchievements() {
-  const achievements = getProgressAchievements(state, externalData());
-  const unlocked = achievements.filter((item) => item.unlocked).length;
-  $("#progressAchievementCount").textContent = unlocked + " / " + achievements.length + " 已解鎖";
-  $("#progressAchievements").innerHTML = achievements.map((item) =>
-    '<article class="progress-achievement' + (item.unlocked ? ' is-unlocked' : '') + '"><strong>' + escape(item.title) + '</strong><span>' + escape(item.description) + '</span><small>' + (item.unlocked ? "已解鎖" : "尚未解鎖") + '</small></article>'
+  const root = $("#progressAchievements");
+  if (!root) return;
+  if (currentHonorCollection) {
+    renderGameHonorCollection(currentHonorCollection);
+    return;
+  }
+  root.innerHTML = '<div class="progress-empty">遊戲稱號尚未同步 請輸入玩家 UID 後同步</div>';
+  $("#progressAchievementCount").textContent = "尚未同步";
+}
+function renderGameHonorCollection(collection) {
+  const root = $("#progressAchievements");
+  const ownedOnly = $("#progressAchievementOwnedOnly")?.checked === true;
+  const items = ownedOnly ? collection.items.filter(item => item.level > 0) : collection.items;
+  $("#progressAchievementCount").textContent = collection.owned + " / " + collection.total + " 種已取得";
+  if (!items.length) {
+    root.innerHTML = '<div class="progress-empty">目前沒有符合條件的稱號</div>';
+    return;
+  }
+  root.innerHTML = items.map(item =>
+    '<article class="progress-achievement' + (item.level > 0 ? ' is-unlocked' : '') + '">' +
+      '<strong>' + escape(item.name) + '</strong>' +
+      '<span>' + escape(item.group) + ' · ' + escape(item.type === "bonds" ? "羈絆稱號" : "遊戲稱號") + '</span>' +
+      '<small>' + (item.level === null ? "玩家資料未提供" : item.level > 0 ? "已取得 · Lv." + item.level + " / " + item.maxLevel : "尚未取得") + '</small>' +
+    '</article>'
   ).join("");
 }
 function renderActivity() {
@@ -88,6 +109,59 @@ function renderPlayHistory() {
       '<button type="button" data-play-history-delete>刪除</button></article>'
   ).join("");
 }
+
+const achievementUid = $("#progressAchievementUid");
+const achievementRegion = $("#progressAchievementRegion");
+const achievementStatus = $("#progressAchievementStatus");
+const achievementSyncButton = $("#progressAchievementSync");
+let currentHonorCollection = null;
+
+function restoreAchievementLookup() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("pjskLastPlayerLookup") || "null");
+    if (!saved || !/^[0-9]{1,20}$/.test(String(saved.uid || ""))) return;
+    if (achievementUid && !achievementUid.value) achievementUid.value = String(saved.uid);
+    if (achievementRegion && ["jp", "tw", "en", "kr", "cn"].includes(saved.region)) achievementRegion.value = saved.region;
+  } catch {}
+}
+
+async function syncGameAchievements() {
+  const uid = String(achievementUid?.value || "").trim();
+  const region = String(achievementRegion?.value || "tw");
+  if (!/^[0-9]{1,20}$/.test(uid)) {
+    achievementStatus.textContent = "請輸入有效的玩家 UID。";
+    return;
+  }
+  achievementSyncButton.disabled = true;
+  achievementStatus.textContent = "正在取得玩家稱號與遊戲稱號資料……";
+  try {
+    const provider = createCloudflarePlayerProvider();
+    const [profile, catalog] = await Promise.all([
+      provider.getProfile(uid, region, { timeoutMs: 45000 }),
+      loadHonorCatalog(region)
+    ]);
+    const playerRows = extractPlayerHonorRows(profile.data);
+    if (!playerRows.hasHonorData) {
+      throw new Error("目前玩家資料來源沒有回傳 userHonors／userBondsHonors，無法確認已取得的稱號。");
+    }
+    currentHonorCollection = buildHonorCollection(catalog, playerRows);
+    renderGameHonorCollection(currentHonorCollection);
+    achievementStatus.textContent = "已同步 " + region.toUpperCase() + " 玩家 " + uid + " 的稱號資料。遊戲目錄 " + currentHonorCollection.total + " 種，已確認 " + currentHonorCollection.confirmed + " 種狀態，已取得 " + currentHonorCollection.owned + " 種。資料來源：" + (profile.source || "公開玩家資料 API") + " 與 Sekai Master DB。";
+    try {
+      localStorage.setItem("pjskLastPlayerLookup", JSON.stringify({ uid, region }));
+    } catch {}
+  } catch (error) {
+    achievementStatus.textContent = "同步失敗：" + error.message;
+  } finally {
+    achievementSyncButton.disabled = false;
+  }
+}
+
+achievementSyncButton?.addEventListener("click", syncGameAchievements);
+$("#progressAchievementOwnedOnly")?.addEventListener("change", () => {
+  if (currentHonorCollection) renderGameHonorCollection(currentHonorCollection);
+});
+restoreAchievementLookup();
 
 function render() {
   renderOverview();
