@@ -162,6 +162,39 @@ jobs:
           }
 
           await page.locator('#gameToolsRoot [data-tab="cards"]').click();
+          const firstCard = page.locator('#gtPanel .gt-card').first();
+          const firstCardId = await firstCard.locator('[data-add]').getAttribute('data-add');
+          await firstCard.locator('[data-fav]').click();
+          await page.locator('#gameToolsRoot [data-tab="favorites"]').click();
+          const favoriteVisible = await page.locator(`#gtPanel [data-fav="${firstCardId}"]`).count();
+          interactions.push({ label: 'favorite-card', result: favoriteVisible ? 'passed' : 'failed', cardId: firstCardId });
+          await page.locator('#gameToolsRoot [data-tab="cards"]').click();
+          await page.locator(`#gtPanel [data-add="${firstCardId}"]`).click();
+          await page.locator('#gameToolsRoot [data-tab="team"]').click();
+          const selectedTeamValue = await page.locator('#gtPanel [data-slot-input="0"]').inputValue();
+          const teamSelectionPassed = selectedTeamValue.includes(firstCardId);
+          await page.locator('#gtTeamName').fill('CI 測試隊伍');
+          await page.locator('[data-save-team]').click();
+          const savedTeamCount = await page.locator('.gt-saved-teams article').count();
+          await page.locator('[data-clear]').click();
+          await page.locator('[data-load-team="0"]').click();
+          const restoredTeamValue = await page.locator('#gtPanel [data-slot-input="0"]').inputValue();
+          interactions.push({ label: 'team-save-load', result: teamSelectionPassed && savedTeamCount === 1 && restoredTeamValue.includes(firstCardId) ? 'passed' : 'failed', selectedTeamValue, savedTeamCount, restoredTeamValue });
+          await page.locator('#gameToolsRoot [data-tab="events"]').click();
+          const eventButton = page.locator('#gtPanel [data-event]').first();
+          if (await eventButton.count()) {
+            await eventButton.click();
+            const calculatorOpened = await page.locator('#gameToolsRoot [data-tab="calculator"]').evaluate(element => element.classList.contains('active'));
+            interactions.push({ label: 'event-to-calculator', result: calculatorOpened ? 'passed' : 'failed' });
+          } else {
+            interactions.push({ label: 'event-to-calculator', result: 'failed', error: 'No event entries were loaded' });
+          }
+          await page.locator('#gameToolsRoot [data-tab="score"]').click();
+          const scoreInput = page.locator('#gtTalentInput');
+          await scoreInput.fill('300000');
+          const scoreText = await page.locator('#gtScoreValue').innerText();
+          interactions.push({ label: 'score-estimate', result: Number(scoreText.replace(/[^0-9]/g, '')) > 0 ? 'passed' : 'failed', score: scoreText });
+          await page.locator('#gameToolsRoot [data-tab="cards"]').click();
           const search = page.locator('#gtQuery');
           await search.fill('這個名稱不可能存在的卡片');
           await page.waitForTimeout(100);
