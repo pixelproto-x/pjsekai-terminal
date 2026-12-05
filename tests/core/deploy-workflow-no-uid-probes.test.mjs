@@ -10,6 +10,6 @@ const workflowPaths = [
 test("deployment and remote browser workflows never query player UID endpoints", async () => {
   const workflows = await Promise.all(workflowPaths.map(path => readFile(path, "utf8")));
   const combined = workflows.join("\n");
-  assert.doesNotMatch(combined, /\/api\/(?:jp|tw|en|kr|cn)\/user\/\d+\/(?:profile|music-results)/);
+  assert.doesNotMatch(combined, /\/api\/(?:\$region|jp|tw|en|kr|cn)\/user\//);
   assert.match(workflows[0], /\/health/);
 });
