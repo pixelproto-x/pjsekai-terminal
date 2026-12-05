@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - complete-feature-stabilization
     paths:
       - .github/workflows/remote-browser-inspection.yml
   workflow_dispatch:
@@ -22,7 +23,9 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - name: Inspect published website
+      - name: Start local website
+        run: python3 -m http.server 4173 --directory . > /tmp/pjsekai-http.log 2>&1 &
+      - name: Inspect website build
         run: |
           mkdir -p browser-output
           node --input-type=module <<'NODE'
@@ -42,7 +45,7 @@ jobs:
             error: request.failure()?.errorText ?? 'unknown'
           }));
 
-          const url = 'https://pixelproto-x.github.io/pjsekai-terminal/#game-tools';
+          const url = 'http://127.0.0.1:4173/#game-tools';
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
           await page.waitForTimeout(12000);
           await page.screenshot({ path: 'browser-output/initial.png', fullPage: true });
@@ -76,10 +79,10 @@ jobs:
 
           const interactions = [];
           const filterCases = [
-            { label: '角色', selector: '#gtCharacter', value: '1' },
-            { label: '團體', selector: '#gtUnit', value: 'light_sound' },
-            { label: '屬性', selector: '#gtAttr', value: 'cool' },
-            { label: '稀有度', selector: '#gtRarity', value: 'rarity_4' }
+            { label: '角色', selector: '#gtCharacter', value: '1', option: '星乃一歌' },
+            { label: '團體', selector: '#gtUnit', value: 'light_sound', option: 'Leo/need' },
+            { label: '屬性', selector: '#gtAttr', value: 'cool', option: 'Cool' },
+            { label: '稀有度', selector: '#gtRarity', value: 'rarity_4', option: '★4' }
           ];
           for (const item of filterCases) {
             try {
@@ -87,38 +90,52 @@ jobs:
                 await page.locator(selector).selectOption('');
               }
               const control = page.locator(item.selector);
+              const wrapper = control.locator('xpath=..');
               const before = await page.locator('#gtPanel .gt-card').count();
-              await control.selectOption(item.value);
+              await wrapper.locator('.styled-select-trigger').click();
+              await wrapper.locator('.styled-select-option').filter({ hasText: item.option }).click();
               await page.waitForTimeout(250);
               const after = await page.locator('#gtPanel .gt-card').count();
-              const parent = control.locator('xpath=..');
               const alignment = await control.evaluate(element => {
                 const controlRect = element.getBoundingClientRect();
-                const parentRect = element.parentElement.getBoundingClientRect();
+                const wrapperRect = element.parentElement.getBoundingClientRect();
                 return {
                   controlLeft: controlRect.left,
                   controlRight: controlRect.right,
-                  parentLeft: parentRect.left,
-                  parentRight: parentRect.right,
-                  contained: controlRect.left >= parentRect.left - 1 && controlRect.right <= parentRect.right + 1
+                  wrapperLeft: wrapperRect.left,
+                  wrapperRight: wrapperRect.right,
+                  contained: controlRect.left >= wrapperRect.left - 1 && controlRect.right <= wrapperRect.right + 1
                 };
+              });
+              await wrapper.locator('.styled-select-trigger').click();
+              const menuBefore = await wrapper.locator('.styled-select-menu').evaluate(menu => {
+                const menuRect = menu.getBoundingClientRect();
+                const wrapperRect = menu.parentElement.getBoundingClientRect();
+                return { left: menuRect.left, top: menuRect.top, expectedLeft: wrapperRect.left, expectedTop: wrapperRect.bottom + 7 };
               });
               await page.screenshot({ path: `browser-output/${item.label}.png`, fullPage: true });
               await page.evaluate(() => window.scrollBy(0, 450));
               await page.waitForTimeout(250);
-              const afterScroll = await control.evaluate(element => ({
-                top: element.getBoundingClientRect().top,
-                parentTop: element.parentElement.getBoundingClientRect().top,
-                contained: element.getBoundingClientRect().top >= element.parentElement.getBoundingClientRect().top - 1
-              }));
+              const menuAfter = await wrapper.locator('.styled-select-menu').evaluate(menu => {
+                const menuRect = menu.getBoundingClientRect();
+                const wrapperRect = menu.parentElement.getBoundingClientRect();
+                return { left: menuRect.left, top: menuRect.top, expectedLeft: wrapperRect.left, expectedTop: wrapperRect.bottom + 7 };
+              });
               await page.screenshot({ path: `browser-output/${item.label}-after-scroll.png`, fullPage: true });
+              await page.keyboard.press('Escape').catch(() => {});
+              const anchored = Math.abs(menuBefore.left - menuBefore.expectedLeft) < 2 &&
+                Math.abs(menuBefore.top - menuBefore.expectedTop) < 3 &&
+                Math.abs(menuAfter.left - menuAfter.expectedLeft) < 2 &&
+                Math.abs(menuAfter.top - menuAfter.expectedTop) < 3;
               interactions.push({
                 label: item.label,
-                result: after > 0 && after < before && alignment.contained && afterScroll.contained ? 'passed' : 'failed',
+                result: after > 0 && after < before && alignment.contained && anchored ? 'passed' : 'failed',
                 before,
                 after,
                 alignment,
-                afterScroll
+                menuBefore,
+                menuAfter,
+                anchored
               });
             } catch (error) {
               interactions.push({ label: item.label, result: 'error', error: error.message });
