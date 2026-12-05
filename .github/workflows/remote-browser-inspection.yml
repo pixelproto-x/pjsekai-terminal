@@ -98,8 +98,24 @@ jobs:
               const control = page.locator(item.selector);
               const wrapper = control.locator('xpath=..');
               const before = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
-              await wrapper.locator('.styled-select-trigger').click();
-              await wrapper.locator('.styled-select-option').filter({ hasText: item.option }).click();
+              const trigger = wrapper.locator('.styled-select-trigger');
+              await trigger.click();
+              await page.waitForTimeout(100);
+              const menuState = await wrapper.evaluate(element => {
+                const button = element.querySelector('.styled-select-trigger');
+                const menu = element.querySelector('.styled-select-menu');
+                const rect = menu.getBoundingClientRect();
+                return {
+                  expanded: button.getAttribute('aria-expanded'),
+                  hidden: menu.hidden,
+                  display: getComputedStyle(menu).display,
+                  visibility: getComputedStyle(menu).visibility,
+                  width: rect.width,
+                  height: rect.height,
+                  isOpen: element.classList.contains('is-open')
+                };
+              });
+              await wrapper.locator('.styled-select-option').filter({ hasText: item.option }).click({ timeout: 4000 });
               await page.waitForTimeout(250);
               const after = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
               const alignment = await control.evaluate(element => {
@@ -139,6 +155,7 @@ jobs:
                 before,
                 after,
                 alignment,
+                menuState,
                 menuBefore,
                 menuAfter,
                 anchored
