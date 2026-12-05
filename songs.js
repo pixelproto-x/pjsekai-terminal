@@ -554,10 +554,10 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
 } };
 
 function ensureSongsLoaded() {
+  loadMvDatabase();
   if (!songsLoaded) loadSongs($("#songRegion").value);
 }
 window.addEventListener("pjsekai:pagechange", (event) => {
   if (event.detail?.page === "songs") ensureSongsLoaded();
 });
 if (document.querySelector('.page.active[data-page="songs"]')) ensureSongsLoaded();
-loadMvDatabase();
