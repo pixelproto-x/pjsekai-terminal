@@ -1,5 +1,5 @@
 const API_BASE = "https://pjsekai-player-api.a0983439343.workers.dev";
-const TOKEN_KEY = "pjskGoogleAccessToken";
+const TOKEN_KEY = "pjskGoogleIdToken";
 const NICKNAME_KEY = "pjskCommunityNickname";
 const $ = (selector) => document.querySelector(selector);
 const feedRoot = $("#communityFeed");
@@ -265,5 +265,9 @@ window.addEventListener("pjsekai:pagechange", (event) => {
 window.addEventListener("focus", setAuthState);
 window.addEventListener("storage", setAuthState);
 window.addEventListener("pjsk:account-session", setAuthState);
-window.addEventListener("pjsk:cloud-data-applied", setAuthState);
+window.addEventListener("pjsk:cloud-data-applied", () => {
+  setAuthState();
+  const nickname = $("#communityNickname");
+  if (nickname) nickname.value = localStorage.getItem(NICKNAME_KEY) || "";
+});
 if (document.querySelector('.page.active[data-page="community"]')) loadFeed(true);

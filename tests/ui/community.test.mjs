@@ -19,7 +19,7 @@ for (const endpoint of ["/api/community/feed", "/api/community/posts", "/comment
 }
 assert.match(js, /textContent/);
 assert.doesNotMatch(js, /innerHTML\s*=/);
-assert.match(js, /pjskGoogleAccessToken/);
+assert.match(js, /pjskGoogleIdToken/);
 assert.match(worker, /COMMUNITY_POST_LIMIT/);
 assert.match(worker, /COMMUNITY_COMMENT_LIMIT/);
 assert.match(worker, /POST_RATE_LIMITED/);

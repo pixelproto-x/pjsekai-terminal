@@ -354,3 +354,16 @@ function updateStaminaCountdown() {
 }
 updateStaminaCountdown();
 setInterval(updateStaminaCountdown, 1000);
+window.addEventListener("pjsk:cloud-data-applied", () => {
+  const settings = read(STORAGE_KEY, {});
+  if (settings.speed) $("#dojoSpeed").value = settings.speed;
+  if (settings.mirror != null) $("#dojoMirror").checked = Boolean(settings.mirror);
+  const savedOffset = read(OFFSET_KEY, null);
+  $("#dojoOffsetSaved").textContent = savedOffset
+    ? "上次測量：" + savedOffset.medianMs.toFixed(1) + " ms"
+    : "尚未完成節拍校準";
+  const savedRecovery = read(RECOVERY_KEY, null);
+  if (recoveryInput && savedRecovery) recoveryInput.value = savedRecovery;
+  drawChart(playbackPosition);
+  updateStaminaCountdown();
+});

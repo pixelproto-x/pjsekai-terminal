@@ -106,75 +106,139 @@ function upstreamError(statuses, region) {
 
 
 const MAX_ACCOUNT_DATA_BYTES = 128 * 1024;
-const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
+const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const GOOGLE_TOKEN_CACHE_TTL_MS = 30_000;
 const GOOGLE_TOKEN_CACHE_LIMIT = 128;
 const verifiedGoogleTokens = new Map();
+let googleJwksCache = null;
+let googleJwksExpiresAt = 0;
+let googleJwksRequest = null;
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function decodeJwtPart(value) {
+  return JSON.parse(new TextDecoder().decode(decodeBase64Url(value)));
+}
+
+async function loadGoogleJwks(force = false) {
+  if (!force && googleJwksCache && googleJwksExpiresAt > Date.now()) return googleJwksCache;
+  if (googleJwksRequest) return googleJwksRequest;
+  googleJwksRequest = (async () => {
+    let response = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      try {
+        response = await fetch(GOOGLE_JWKS_URL, {
+          headers: { accept: "application/json" },
+          signal: controller.signal,
+        });
+      } catch {
+        response = null;
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (response?.ok) break;
+      if (response && response.status < 500 && response.status !== 429) break;
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    if (!response?.ok) throw new Error("GOOGLE_KEYS_UNAVAILABLE");
+    const payload = await response.json();
+    const keys = Array.isArray(payload.keys)
+      ? payload.keys.filter((key) => key.kty === "RSA" && key.use === "sig" && key.alg === "RS256" && key.kid)
+      : [];
+    if (!keys.length) throw new Error("GOOGLE_KEYS_INVALID");
+    const cacheControl = response.headers.get("cache-control") || "";
+    const maxAge = Number(cacheControl.match(/max-age=(\d+)/i)?.[1]) || 3600;
+    googleJwksCache = keys;
+    googleJwksExpiresAt = Date.now() + Math.max(60, Math.min(maxAge, 86400)) * 1000;
+    return keys;
+  })();
+  try {
+    return await googleJwksRequest;
+  } finally {
+    googleJwksRequest = null;
+  }
+}
 
 async function verifyGoogleIdentity(request, env) {
   const authorization = request.headers.get("Authorization") || "";
   const match = authorization.match(/^Bearer ([A-Za-z0-9._~-]+)$/);
   if (!match || !env.GOOGLE_CLIENT_ID) return { identity: null, status: 401 };
 
-  const accessToken = match[1];
-  const cached = verifiedGoogleTokens.get(accessToken);
-  if (cached && cached.expiresAt > Date.now()) {
-    return { identity: cached.identity, status: 200 };
-  }
-  if (cached) verifiedGoogleTokens.delete(accessToken);
-
-  let response = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    try {
-      response = await fetch(GOOGLE_TOKENINFO_URL + "?access_token=" + encodeURIComponent(accessToken), {
-        headers: { accept: "application/json" },
-        signal: controller.signal,
-      });
-    } catch {
-      response = null;
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (response?.ok) break;
-    const transient = !response || response.status === 429 || response.status >= 500;
-    if (!transient) return { identity: null, status: 401 };
-    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-
-  if (!response?.ok) {
-    return { identity: null, status: 503, error: "GOOGLE_AUTH_PROVIDER_UNAVAILABLE" };
-  }
+  const idToken = match[1];
+  const cached = verifiedGoogleTokens.get(idToken);
+  if (cached && cached.expiresAt > Date.now()) return { identity: cached.identity, status: 200 };
+  if (cached) verifiedGoogleTokens.delete(idToken);
 
   try {
-    const token = await response.json();
-    const scopes = String(token.scope || "").split(/\s+/).filter(Boolean);
-    // Google documents that an access token's aud can differ from azp when
-    // OAuth clients in one Cloud project request tokens for one another.
-    // azp is the requesting client, so it is the claim bound to this site.
-    if (token.azp !== env.GOOGLE_CLIENT_ID ||
-        !token.sub || !Number.isFinite(Number(token.exp)) ||
-        Number(token.exp) * 1000 <= Date.now() ||
-        !["true", true].includes(token.email_verified) ||
-        !scopes.includes("openid") ||
-        !scopes.some((scope) => scope.endsWith("/auth/userinfo.email"))) {
+    const parts = idToken.split(".");
+    if (parts.length !== 3) return { identity: null, status: 401 };
+    const header = decodeJwtPart(parts[0]);
+    const claims = decodeJwtPart(parts[1]);
+    if (header.alg !== "RS256" || header.typ !== "JWT" || !header.kid) {
       return { identity: null, status: 401 };
     }
 
-    const identity = { sub: String(token.sub), email: String(token.email || "") };
+    let keys = await loadGoogleJwks();
+    let jwk = keys.find((key) => key.kid === header.kid);
+    if (!jwk) {
+      keys = await loadGoogleJwks(true);
+      jwk = keys.find((key) => key.kid === header.kid);
+    }
+    if (!jwk) return { identity: null, status: 401 };
+
+    const publicKey = await crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    const signedContent = new TextEncoder().encode(parts[0] + "." + parts[1]);
+    const signatureValid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      publicKey,
+      decodeBase64Url(parts[2]),
+      signedContent,
+    );
+    if (!signatureValid) return { identity: null, status: 401 };
+
+    const now = Math.floor(Date.now() / 1000);
+    const audienceValid = claims.aud === env.GOOGLE_CLIENT_ID ||
+      (Array.isArray(claims.aud) && claims.aud.includes(env.GOOGLE_CLIENT_ID));
+    const issuerValid = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
+    const authorizedPartyValid = !claims.azp || claims.azp === env.GOOGLE_CLIENT_ID;
+    if (!issuerValid || !audienceValid || !authorizedPartyValid ||
+        !claims.sub || !Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= now ||
+        !Number.isFinite(Number(claims.iat)) || Number(claims.iat) > now + 300 ||
+        ![true, "true"].includes(claims.email_verified)) {
+      return { identity: null, status: 401 };
+    }
+
+    const identity = { sub: String(claims.sub), email: String(claims.email || "") };
     if (verifiedGoogleTokens.size >= GOOGLE_TOKEN_CACHE_LIMIT) {
       const oldestKey = verifiedGoogleTokens.keys().next().value;
       if (oldestKey) verifiedGoogleTokens.delete(oldestKey);
     }
-    verifiedGoogleTokens.set(accessToken, {
+    verifiedGoogleTokens.set(idToken, {
       identity,
-      expiresAt: Math.min(Number(token.exp) * 1000, Date.now() + GOOGLE_TOKEN_CACHE_TTL_MS),
+      expiresAt: Math.min(Number(claims.exp) * 1000, Date.now() + GOOGLE_TOKEN_CACHE_TTL_MS),
     });
     return { identity, status: 200 };
-  } catch {
-    return { identity: null, status: 503, error: "GOOGLE_AUTH_RESPONSE_INVALID" };
+  } catch (error) {
+    const unavailable = ["GOOGLE_KEYS_UNAVAILABLE", "GOOGLE_KEYS_INVALID"].includes(error?.message);
+    return {
+      identity: null,
+      status: unavailable ? 503 : 401,
+      ...(unavailable ? { error: "GOOGLE_AUTH_PROVIDER_UNAVAILABLE" } : {}),
+    };
   }
 }
 

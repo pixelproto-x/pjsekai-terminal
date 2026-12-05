@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { createGoogleToken } from "../../workers/player-api/test/google-auth-fixture.mjs";
+
+const mockGoogleIdToken = await createGoogleToken("mock-account");
 
 const base = "http://127.0.0.1:4173";
 const browser = await chromium.launch({ headless: true });
@@ -291,10 +294,10 @@ await record("mobile-layout-all-pages", async () => {
 
 await record("community-authenticated-ui-interactions", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
-  await page.addInitScript(() => {
-    sessionStorage.setItem("pjskGoogleAccessToken", "mock-token");
-    sessionStorage.setItem("pjskGoogleAccessTokenExpiresAt", String(Date.now() + 3600000));
-  });
+  await page.addInitScript(token => {
+    sessionStorage.setItem("pjskGoogleIdToken", token);
+    sessionStorage.setItem("pjskGoogleIdTokenExpiresAt", String(Date.now() + 3600000));
+  }, mockGoogleIdToken);
   let posts = [{
     id: 7,
     nickname: "測試玩家",
@@ -316,7 +319,7 @@ await record("community-authenticated-ui-interactions", async () => {
   await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
     status: 200,
     contentType: "application/javascript",
-    body: "window.google={accounts:{oauth2:{initTokenClient:()=>({requestAccessToken(){}})}}};"
+    body: "window.google={accounts:{id:{initialize(){},prompt(){},disableAutoSelect(){}}}};"
   }));
   await page.route("**/api/account/data", async route => {
     const method = route.request().method();
