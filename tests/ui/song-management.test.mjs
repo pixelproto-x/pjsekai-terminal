@@ -83,4 +83,6 @@ const accountSync = await readFile(new URL("../../account-sync.js", import.meta.
 assert.match(html, /id="playHistoryList"/, "records page displays individual play history");
 assert.match(records, /function renderPlayHistory\(/, "records page renders individual plays");
 assert.match(records, /data-play-history-delete/, "individual play history entries can be deleted");
+assert.match(records, /songPlayHistory: read\("pjskSongPlayHistoryV1", \[\]\)/, "single-play history is included in exported backups");
+assert.match(records, /allowedResults = \["clear", "fc", "ap"\]/, "imported play history is validated before restoring");
 assert.match(accountSync, /"pjskSongPlayHistoryV1"/, "individual play history is included in optional cloud sync");
