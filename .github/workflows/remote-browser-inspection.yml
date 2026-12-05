@@ -270,6 +270,7 @@ jobs:
 
           const teamPayload = Buffer.from(JSON.stringify({ region: 'tw', name: 'CI 分享隊伍', slots: ['4', '', '', '', ''], masterRanks: { '4': 2 } })).toString('base64');
           const teamSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          await teamSharePage.addInitScript(() => localStorage.setItem('pjskUiStateV1', JSON.stringify({ activePage: 'home', controls: {} })));
           await teamSharePage.goto('http://127.0.0.1:4173/?team=' + encodeURIComponent(teamPayload) + '#game-tools', { waitUntil: 'domcontentloaded' });
           await teamSharePage.waitForSelector('#gtPanel [data-slot-input="0"]', { timeout: 90000 });
           const sharedTeamValue = await teamSharePage.locator('#gtPanel [data-slot-input="0"]').inputValue();
