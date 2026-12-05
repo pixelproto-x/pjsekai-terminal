@@ -99,7 +99,7 @@ assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns hig
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
 assert.match(languageModule, /function enhanceStyledSelect\(/, "settings selectors use shared custom dropdown behavior");
 assert.doesNotMatch(languageModule, /enhanceSelectTree\(document\)|styledSelectObserver/, "custom settings popup is not applied globally to page selects");
-assert.match(languageModule, /menu\.showPopover\(\)/, "appearance settings popup uses the browser top layer");
+assert.match(languageModule, /wrapper\.append\(menu\)/, "appearance settings popup stays anchored inside its selector wrapper");
 
 assert.match(languageModule, /enhanceStyledSelect\(document\.getElementById\("anniversaryCoverSelect"\)\)/, "anniversary selector uses the custom dropdown");
 assert.match(languageModule, /enhanceStyledSelect\(select\)/, "language selector uses the custom dropdown");
