@@ -31,11 +31,16 @@ function number(value, fallback = 0) {
 function normalizeNotes(data) {
   const source = Array.isArray(data) ? data : data?.notes || data?.note_list || data?.noteList || data?.chart?.notes;
   if (!Array.isArray(source)) throw new Error("找不到譜面 notes 陣列");
+  const rawTimes = source.map(note => number(note.time ?? note.t)).filter(time => time >= 0);
+  const timeScale = Math.max(...rawTimes) > 1000 ? 1000 : 1;
+  const rawLanes = source.map(note => number(note.lane ?? note.position ?? note.x, 1));
+  const zeroBasedLanes = rawLanes.length > 0 && Math.min(...rawLanes) >= 0 && Math.max(...rawLanes) <= 11;
   const normalized = source.map((note, index) => {
-    const time = number(note.time ?? note.t);
-    const lane = number(note.lane ?? note.position ?? note.x, 1);
+    const time = number(note.time ?? note.t) / timeScale;
+    const rawLane = number(note.lane ?? note.position ?? note.x, 1);
+    const lane = rawLane + (zeroBasedLanes ? 1 : 0);
     const width = Math.max(1, Math.min(LANES, number(note.width, 1)));
-    return { time: time > 100000 ? time / 1000 : time, lane: Math.max(1, Math.min(LANES, lane)), width, type: String(note.type ?? "tap"), index };
+    return { time, lane: Math.max(1, Math.min(LANES, lane)), width, type: String(note.type ?? "tap"), index };
   }).filter(note => note.time >= 0).sort((a, b) => a.time - b.time);
   if (!normalized.length) throw new Error("譜面沒有可分析的音符");
   return normalized;
@@ -238,7 +243,7 @@ $("#dojoTap")?.addEventListener("click", () => {
   tapTimes.push(audioContext.currentTime);
   $("#dojoTapCount").textContent = tapTimes.length + " / 16";
   if (tapTimes.length >= 16) {
-    const expected = beatSchedule.slice(2, 18);
+    const expected = beatSchedule.slice(0, 16);
     const errors = tapTimes.map((time, index) => (time - expected[index]) * 1000);
     const sorted = [...errors].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
