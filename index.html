@@ -1369,7 +1369,14 @@ html.low-performance .bottom-bar .tab-indicator{
       <div id="progressGoalList" class="progress-goal-list"></div>
     </section>
     <section class="progress-panel">
-      <div class="progress-section-heading"><div><span class="kicker">ACHIEVEMENTS</span><h2>成就</h2></div><span id="progressAchievementCount"></span></div>
+      <div class="progress-section-heading"><div><span class="kicker">GAME HONORS</span><h2>遊戲稱號與成就</h2></div><span id="progressAchievementCount"></span></div>
+      <div class="progress-achievement-tools">
+        <label>玩家 UID<input id="progressAchievementUid" inputmode="numeric" maxlength="20" placeholder="輸入玩家 UID"></label>
+        <label>伺服器<select id="progressAchievementRegion"><option value="tw">台服</option><option value="jp">日服</option><option value="en">國際服</option><option value="kr">韓服</option><option value="cn">簡中服</option></select></label>
+        <button id="progressAchievementSync" type="button">同步遊戲稱號</button>
+        <label class="progress-achievement-filter"><input id="progressAchievementOwnedOnly" type="checkbox">只顯示已取得</label>
+      </div>
+      <p id="progressAchievementStatus" class="progress-achievement-status" role="status" aria-live="polite">輸入玩家 UID 後即可同步遊戲內的稱號資料。玩家需開啟公開資料。</p>
       <div id="progressAchievements" class="progress-achievement-grid"></div>
     </section>
     <section class="progress-panel">
