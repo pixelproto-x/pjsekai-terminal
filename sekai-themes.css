@@ -586,3 +586,43 @@ body[data-sekai-theme="nightcord"] .page[data-page="records"] :is(.progress-over
 body[data-sekai-theme="nightcord"] .page[data-page="profile"] :is(.player-workspace-heading h2,.saved-player-title strong,.player-history-heading h3,.player-history-row strong,.player-compare-result h3){
   color:#e9e6f2!important;
 }
+
+
+/* Match Project SEKAI chart difficulty colors across every theme. */
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-easy{
+  background:#35b86b!important;
+  color:#fff!important;
+  border-color:#279653!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-normal{
+  background:#35a9e8!important;
+  color:#fff!important;
+  border-color:#2188c0!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-hard{
+  background:#f2c52d!important;
+  color:#302500!important;
+  border-color:#d5a817!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-expert{
+  background:#e84b55!important;
+  color:#fff!important;
+  border-color:#c93440!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-master{
+  background:#8b55c7!important;
+  color:#fff!important;
+  border-color:#7040a8!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-append{
+  background:linear-gradient(110deg,#e88ab9 0%,#b58be8 100%)!important;
+  color:#30213b!important;
+  border-color:#c27acb!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty:is(.difficulty-easy,.difficulty-normal,.difficulty-expert,.difficulty-master) strong{
+  color:#fff!important;
+}
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-hard strong,
+body[data-sekai-theme] .page[data-page="songs"] .song-difficulty.difficulty-append strong{
+  color:inherit!important;
+}
