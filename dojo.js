@@ -69,12 +69,14 @@ function analyze(list) {
     const start = Math.floor(note.time / 10) * 10;
     sectionCounts.set(start, (sectionCounts.get(start) || 0) + 1);
   }
+  const laneCounts = Array(LANES).fill(0);
+  for (const note of list) laneCounts[note.lane - 1]++;
   const sections = [];
   for (let start = 0; start < duration; start += 10) {
     const count = sectionCounts.get(start) || 0;
     sections.push({ start, end: Math.min(duration, start + 10), count, nps: count / Math.min(10, duration - start) });
   }
-  return { duration, peak, average: list.length / duration, sections };
+  return { duration, peak, average: list.length / duration, sections, laneCounts };
 }
 function setStatus(message) {
   if (status) status.textContent = message;
@@ -85,6 +87,7 @@ function renderAnalysis() {
   $("#dojoDuration").textContent = result.duration.toFixed(1) + " 秒";
   $("#dojoAverageNps").textContent = result.average.toFixed(2);
   $("#dojoPeakNps").textContent = result.peak.toFixed(0);
+  $("#dojoLaneHeatmap").innerHTML = result.laneCounts.map((count, index) => '<div class="dojo-lane-cell"><span>Lane ' + (index + 1) + '</span><strong>' + count + '</strong><i style="width:' + (count / Math.max(1, ...result.laneCounts) * 100) + '%"></i></div>').join("");
   $("#dojoSections").innerHTML = result.sections.map(section =>
     '<button type="button" class="dojo-section" data-start="' + section.start + '" data-end="' + section.end + '"><strong>' + section.start.toFixed(0) + '–' + section.end.toFixed(0) + ' 秒</strong><span>' + section.count + ' notes · ' + section.nps.toFixed(2) + ' NPS</span></button>'
   ).join("");
@@ -318,3 +321,33 @@ for (const id of ["epMode", "epRate", "epScore", "epPower", "epBonus", "epBoost"
   $("#" + id)?.addEventListener("change", calculateEventPoints);
 }
 calculateEventPoints();
+
+const RECOVERY_KEY = "pjskNextStaminaRecoveryV1";
+function toLocalInputValue(date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+const recoveryInput = $("#epNextRecovery");
+if (recoveryInput) {
+  const savedRecovery = read(RECOVERY_KEY, null);
+  const defaultRecovery = new Date(Date.now() + 30 * 60000);
+  recoveryInput.value = savedRecovery && Number.isFinite(new Date(savedRecovery).getTime()) ? toLocalInputValue(new Date(savedRecovery)) : toLocalInputValue(defaultRecovery);
+  recoveryInput.addEventListener("change", () => {
+    write(RECOVERY_KEY, recoveryInput.value);
+    updateStaminaCountdown();
+  });
+}
+function updateStaminaCountdown() {
+  const output = $("#epStaminaCountdown");
+  if (!output || !recoveryInput?.value) return;
+  const target = new Date(recoveryInput.value).getTime();
+  if (!Number.isFinite(target)) { output.textContent = "請設定有效的回復時間"; return; }
+  const remaining = target - Date.now();
+  if (remaining <= 0) { output.textContent = "已到達設定的自然回復時間 請依遊戲內實際體力確認"; return; }
+  const seconds = Math.floor(remaining / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds % 3600 / 60);
+  const rest = seconds % 60;
+  output.textContent = "距離設定的下次自然回復還有 " + String(hours).padStart(2, "0") + ":" + String(minutes).padStart(2, "0") + ":" + String(rest).padStart(2, "0");
+}
+updateStaminaCountdown();
+setInterval(updateStaminaCountdown, 1000);
