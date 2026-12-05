@@ -87,13 +87,15 @@ jobs:
           }
 
           const interactions = [];
-          const baselineCount = initial.cardCount;
+          const baselineLabel = await page.locator('#gameToolsRoot .gt-count').innerText();
+          const baselineCount = Number(baselineLabel.replace(/[^0-9]/g, ''));
           for (const id of ['gtCharacter', 'gtUnit', 'gtAttr', 'gtRarity']) {
             const select = page.locator('#' + id);
             const value = await select.locator('option').nth(1).getAttribute('value');
             await select.selectOption(value);
             await page.waitForTimeout(250);
-            const afterCount = await page.locator('#gameToolsRoot .gt-card').count();
+            const afterLabel = await page.locator('#gameToolsRoot .gt-count').innerText();
+            const afterCount = Number(afterLabel.replace(/[^0-9]/g, ''));
             interactions.push({ id, selectedValue: value, beforeCount: baselineCount, afterCount });
             assert.ok(afterCount > 0 && afterCount < baselineCount, id + ' must filter the card list');
             await select.selectOption('');
