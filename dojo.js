@@ -183,7 +183,10 @@ $("#dojoStop")?.addEventListener("click", () => {
   playbackPosition = number($("#dojoStart").value, 0);
   drawChart(playbackPosition);
 });
-$("#dojoMirror")?.addEventListener("change", () => drawChart(playbackPosition));
+$("#dojoMirror")?.addEventListener("change", () => {
+  write(STORAGE_KEY, { speed: $("#dojoSpeed").value, mirror: $("#dojoMirror").checked });
+  drawChart(playbackPosition);
+});
 $("#dojoSpeed")?.addEventListener("change", () => write(STORAGE_KEY, { speed: $("#dojoSpeed").value, mirror: $("#dojoMirror").checked }));
 $("#dojoSections")?.addEventListener("click", event => {
   const button = event.target.closest("[data-start]");

@@ -88,3 +88,27 @@ test("concurrent requests for the same region and dataset share one request", as
   assert.equal(requests, 1);
   assert.deepEqual(first.data, second.data);
 });
+
+
+test("event bundle excludes optional limit datasets that are not consumed by the event UI", async () => {
+  const requested = [];
+  const client = createGameDatabaseClient({
+    cache: null,
+    fetchImpl: async url => {
+      requested.push(url);
+      return { ok: true, json: async () => [{ id: requested.length }] };
+    }
+  });
+  const result = await client.loadBundle("en", "events");
+  assert.deepEqual(requested.map(url => url.split("/").at(-1)).sort(), [
+    "cards.json",
+    "eventCards.json",
+    "eventDeckBonuses.json",
+    "eventRarityBonusRates.json",
+    "events.json",
+    "gameCharacterUnits.json",
+    "gameCharacters.json"
+  ]);
+  assert.equal(result.datasets.eventTotalPowerLimits, undefined);
+  assert.equal(result.datasets.eventSkillScoreUpLimits, undefined);
+});
