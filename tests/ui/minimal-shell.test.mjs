@@ -294,9 +294,9 @@ assert.match(gameToolsJs, /選擇伺服器/, "game database region label uses th
 assert.doesNotMatch(gameToolsJs, /<label>(?:搜尋|搜尋角色|搜尋稱號|搜尋活動|角色|團體|屬性|稀有度)<(?:input|select)/, "filter labels are not wrapping interactive controls");
 assert.ok(gameToolsJs.includes('<label for="gtCharacter">角色</label><select id="gtCharacter">'), "filter labels explicitly target their controls");
 assert.ok(gameToolsJs.includes('<label for="gtQuery">搜尋</label><input id="gtQuery"'), "search label is separated from the search input");
-assert.match(gameToolsJs, /function enhanceGameToolSelects\(root\)/, "every game database select is upgraded to the shared custom picker");
-assert.match(gameToolsJs, /new MutationObserver\(\(\)=>enhanceGameToolSelects\(root\)\)/, "newly rendered filters and tool controls are automatically upgraded");
-assert.match(gameToolsJs, /enhanceGameToolSelects\(root\)/, "initial game database controls are upgraded after rendering");
+assert.doesNotMatch(gameToolsJs, /enhanceStyledSelect|enhanceGameToolSelects|styled-select-trigger/, "game database filters keep native select controls to avoid hidden custom popup failures");
+assert.match(gameToolsCss, /#gameToolsRoot select\{[\s\S]*?appearance:auto!important/, "game database filters use visible native dropdown controls");
+assert.match(gameToolsCss, /#gameToolsRoot select:focus-visible/, "native game database dropdowns have a visible keyboard focus state");
 assert.match(gameToolsJs, /if\(e\.target\.id==="gtQuery"\)\{const input=e\.target;s\.q=input\.value;updateSearchResults\(\);\}/, "search input updates results without replacing or refocusing the input");
 assert.match(gameToolsJs, /calculateCardEventBonus\(c,id,s\.eventDeckBonuses,s\.gameCharacterUnits\)/, "event bonus uses the official event deck bonus rules and character-unit mapping");
 assert.match(gameToolsJs, /calculateCardRarityBonus\(c,s\.masterRanks\[String\(c\.id\)\]\?\?0,s\.eventRarityBonusRates\)/, "event bonus includes the selected card mastery rank");
@@ -331,7 +331,7 @@ assert.match(languageModule, /wrapper\.append\(menu\)/, "custom dropdown menus a
 assert.match(css, /\.styled-select-menu\{[^}]*position:absolute/, "custom dropdowns use wrapper-relative absolute positioning");
 assert.doesNotMatch(languageModule, /getBoundingClientRect\(\)|setProperty\("position","fixed"/, "custom dropdowns do not calculate detached viewport coordinates");
 assert.match(languageModule, /wrapper\.append\(menu\)/, "all dropdown menus remain in their own anchor containers");
-assert.match(languageModule, /const rect = trigger\.getBoundingClientRect\(\)/, "every custom select is positioned from its visible trigger");
+assert.match(languageModule, /wrapper\.append\(menu\)/, "custom select menus stay anchored inside their trigger wrappers");
 assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
 assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
 assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:calc\(100vw - 96px\)/, "game database page expands to the available viewport width");

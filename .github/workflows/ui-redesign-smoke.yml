@@ -2,7 +2,7 @@ name: UI redesign smoke tests
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "complete-feature-stabilization"]
   pull_request:
     branches: ["main"]
 
