@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <script>
 (() => {
-  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "records", "community"]);
+  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "records", "community", "dojo"]);
   let page = "";
   let saved = null;
   const sharedRoute = ["player", "compare", "team", "cards", "playlist", "progress"].some(key => new URLSearchParams(location.search).has(key));
@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="player-workspace.css?v=20261115-rebuilt-native-dropdowns-v2">
 <link rel="stylesheet" href="game-tools.css?v=20261205-custom-all-dropdowns-v1">
 <link rel="stylesheet" href="records.css?v=20261205-progress-center-v1">\n<link rel="stylesheet" href="community.css?v=20261205-community-v1">
+<link rel="stylesheet" href="dojo.css?v=20261205-practice-room-v1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800;900&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800;900&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -1254,6 +1255,52 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
       <div id="gameToolsRoot"></div>
     </section>
   </section>
+  <section class="page" data-page="dojo">
+    <div class="page-head">
+      <div><div class="sekai-chip">譜面練習工具</div><h1 class="page-title">練習室</h1><p class="page-subtitle">匯入譜面分析密度、調整速度與鏡像，練習指定段落並校準個人點擊偏差</p></div>
+      <button class="back-btn" data-go="home" type="button">回到首頁</button>
+    </div>
+    <div class="dojo-layout">
+      <section class="dojo-panel">
+        <h2>譜面分析與練習</h2>
+        <p>選擇你合法取得的 Project SEKAI 譜面 JSON。分析在本機完成，不會上傳檔案。這是視覺練習工具，不會播放原曲或模擬遊戲判定。</p>
+        <div class="dojo-upload"><input id="dojoFile" type="file" accept="application/json,.json"><span id="dojoStatus" role="status">請先匯入譜面 JSON</span></div>
+        <div class="dojo-stats">
+          <div class="dojo-stat"><span>音符數量</span><strong id="dojoNoteCount">—</strong></div>
+          <div class="dojo-stat"><span>譜面長度</span><strong id="dojoDuration">—</strong></div>
+          <div class="dojo-stat"><span>平均 NPS</span><strong id="dojoAverageNps">—</strong></div>
+          <div class="dojo-stat"><span>最高雙秒密度</span><strong id="dojoPeakNps">—</strong></div>
+        </div>
+        <canvas id="dojoCanvas" width="960" height="540" aria-label="譜面音符視覺練習區"></canvas>
+        <div class="dojo-controls">
+          <label>速度<select id="dojoSpeed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2.0x</option></select></label>
+          <label><input id="dojoMirror" type="checkbox"> 鏡像</label>
+          <button id="dojoPlay" type="button">開始練習</button>
+          <button id="dojoStop" type="button">重設位置</button>
+        </div>
+        <div class="dojo-controls">
+          <label>開始秒數<input id="dojoStart" type="number" min="0" step="0.1" value="0"></label>
+          <label>結束秒數<input id="dojoEnd" type="number" min="0.1" step="0.1" value="10"></label>
+          <button id="dojoApplyRange" type="button">套用練習區段</button>
+        </div>
+        <h2 style="margin-top:22px">譜面區段密度</h2>
+        <div id="dojoSections" class="dojo-section-list"></div>
+      </section>
+      <section class="dojo-panel">
+        <h2>AP Offset 節拍校準</h2>
+        <p>跟隨瀏覽器節拍聲連續點擊 16 次，計算點擊相對節拍的偏早或偏晚程度。這是你的操作偏差參考，不會自動修改遊戲設定。</p>
+        <div class="dojo-metronome">
+          <label>節拍速度 BPM<input id="dojoBpm" type="number" min="40" max="240" value="120"></label>
+          <button id="dojoMetronomeStart" class="dojo-action" type="button">開始節拍校準</button>
+          <button id="dojoTap" type="button" disabled>跟著節拍點擊</button>
+          <strong id="dojoTapCount">0 / 16</strong>
+          <div id="dojoOffsetResult" class="dojo-result" aria-live="polite">完成校準後會顯示中位數與平均偏差</div>
+          <button id="dojoUseOffset" type="button">查看上次校準結果</button>
+          <div id="dojoOffsetSaved" class="dojo-result" aria-live="polite">尚無校準紀錄</div>
+        </div>
+      </section>
+    </div>
+  </section>
   <section class="page" data-page="records">
     <div class="page-head">
       <div><div class="sekai-chip">個人進度中心</div><h1 class="page-title">挑戰與紀錄</h1><p class="page-subtitle">追蹤自己的遊戲目標 查看成就統計 並備份或分享進度</p></div>
@@ -1408,6 +1455,7 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
   <button class="tab active" data-go="home" type="button">首頁</button>
   <button class="tab" data-go="songs" type="button">歌曲</button>
   <button class="tab" data-go="game-tools" type="button">遊戲工具</button>
+  <button class="tab" data-go="dojo" type="button">練習室</button>
   <button class="tab" data-go="profile" type="button">玩家</button>
   <button class="tab" data-go="records" type="button">紀錄</button>\n  <button class="tab" data-go="community" type="button">社群</button>
   <button class="tab" data-go="settings" type="button">設定</button>
@@ -1423,5 +1471,6 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
 <script type="module" src="game-tools.js?v=20261205-image-fallback-repaired-v9"></script>
 <script type="module" src="account-sync.js?v=20261115-google-token-expiry-v1"></script>
 <script type="module" src="records.js?v=20261205-progress-center-v1"></script>\n<script type="module" src="community.js?v=20261205-community-v1"></script>
+<script type="module" src="dojo.js?v=20261205-practice-room-v1"></script>
 </body>
 </html>
