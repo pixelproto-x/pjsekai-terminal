@@ -43,7 +43,6 @@ test("auto-detects a unique region when every other region returns not found", a
   const workerFetch = async (url) => {
     const parsed = new URL(url);
     const region = parsed.hostname === "api.hisekai.org" ? "tw" : parsed.pathname.split("/")[2];
-      || (parsed.hostname === "api.hisekai.org" ? "tw" : null);
     if (region === "jp") {
       return Response.json({ userGamedata: { userName: "Test Player" } });
     }
@@ -63,7 +62,6 @@ test("does not guess when the same UID exists in multiple regions", async () => 
   const workerFetch = async (url) => {
     const parsed = new URL(url);
     const region = parsed.hostname === "api.hisekai.org" ? "tw" : parsed.pathname.split("/")[2];
-      || (parsed.hostname === "api.hisekai.org" ? "tw" : null);
     if (region === "jp" || region === "tw") {
       return Response.json({ userGamedata: { userName: "Test Player" } });
     }
@@ -109,7 +107,6 @@ test("auto detection refuses to guess when any other region has a transient upst
   const workerFetch = async (url) => {
     const parsed = new URL(url);
     const region = parsed.hostname === "api.hisekai.org" ? "tw" : parsed.pathname.split("/")[2];
-      || (parsed.hostname === "api.hisekai.org" ? "tw" : null);
     if (region === "jp") {
       return Response.json({ userGamedata: { userName: "Mock Player" } });
     }
