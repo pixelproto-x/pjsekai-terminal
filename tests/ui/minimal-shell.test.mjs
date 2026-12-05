@@ -30,16 +30,16 @@ assert.match(shell, /function syncTabIndicator\(\)/, "bottom selection bubble is
 assert.match(shell, /lowResourceSignals/, "low-resource devices are detected for adaptive rendering");
 assert.match(shell, /pjsekai:pagechange/, "page navigation notifies lazy-loaded features");
 assert.match(html, /html\.low-performance[\s\S]*?backdrop-filter:\s*none !important/, "low-resource mode disables expensive glass blur effects");
-assert.match(shell, /tabIndicator\.style\.setProperty\("--tab-left"/, "bottom selection bubble receives its horizontal position");
+assert.match(shell, /tabIndicator\.style\.left = left \+ "px"/, "bottom selection bubble receives its horizontal position directly");
 assert.match(html, /pointer-events:none;touch-action:pan-y;cursor:default/, "selection bubble never blocks navigation labels or vertical scrolling");
 assert.match(shell, /bottomBar\.addEventListener\("pointerdown"/, "navigation container receives pointer down over the selection bubble");
 assert.match(shell, /bottomBar\.setPointerCapture\(event\.pointerId\)/, "drag keeps receiving pointer movement outside the bubble");
 assert.match(shell, /bottomBar\.addEventListener\("pointermove"/, "selection bubble follows captured pointer movement");
 assert.match(shell, /finishIndicatorDrag\(event, true\)/, "releasing dragged bubble selects the nearest tab");
 
-assert.match(html, /transition:transform var\(--tab-duration\).*width var\(--tab-duration\)/, "bottom selection bubble smoothly slides using transform and animates its width");
+assert.match(html, /transition:left var\(--tab-duration\).*width var\(--tab-duration\)/, "bottom selection bubble smoothly slides using its left position and animates its width");
 assert.match(html, /background:rgba\(255,255,255,\.78\);border:1px solid rgba\(255,255,255,\.92\)/, "bottom selection bubble is visibly rendered behind the navigation labels");
-assert.match(html, /\.tab-indicator\{transition:transform \.38s cubic-bezier/, "bottom selection bubble keeps its requested slide animation when reduced motion is enabled");
+assert.match(html, /\.tab-indicator\{transition:left \.38s cubic-bezier/, "bottom selection bubble keeps its requested slide animation when reduced motion is enabled");
 assert.match(shell, /addEventListener\("resize", syncTabIndicator/, "bottom selection bubble realigns after viewport resizing");
 const routes = [...html.matchAll(/<section class="page[^"]*" data-page="([^"]+)"/g)].map((match) => match[1]);
 assert.deepEqual(routes.sort(), ["community", "dojo", "game-tools", "home", "profile", "records", "settings", "songs"], "all eight intended page sections remain");
