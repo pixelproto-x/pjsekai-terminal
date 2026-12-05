@@ -13,6 +13,7 @@ on:
       - account-sync.js
       - player-workspace.js
       - songs.js
+      - songs-mobile.js
       - records.js
       - records.css
       - index.html
@@ -371,6 +372,7 @@ jobs:
           ]) }));
           await songsPage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
           await songsPage.waitForSelector('#songList .song-card[data-song-id="1"]', { timeout: 30000 });
+          const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
           const songCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songSearch').fill('CI Song Alpha');
           await songsPage.waitForTimeout(200);
@@ -396,8 +398,22 @@ jobs:
           const playlistViewCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('.song-playlist [data-playlist-action="remove"]').click();
           const playlistRemoved = await songsPage.locator('.song-playlist').count() === 0;
-          interactions.push({ label: 'song-manager-interactions', result: songCount === 3 && searchCount === 1 && difficultyCount === 2 && favoriteCount === 1 && recordSaved === 'fc' && playlistText.includes('1 首歌曲') && playlistViewCount === 1 && playlistRemoved ? 'passed' : 'failed', songCount, searchCount, difficultyCount, favoriteCount, recordSaved, playlistText, playlistViewCount, playlistRemoved });
+          interactions.push({ label: 'song-manager-interactions', result: playlistFormVisible && songCount === 3 && searchCount === 1 && difficultyCount === 2 && favoriteCount === 1 && recordSaved === 'fc' && playlistText.includes('1 首歌曲') && playlistViewCount === 1 && playlistRemoved ? 'passed' : 'failed', playlistFormVisible, songCount, searchCount, difficultyCount, favoriteCount, recordSaved, playlistText, playlistViewCount, playlistRemoved });
           await songsPage.close();
+
+          const mobileSongsPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+          await mobileSongsPage.route('https://sekai-world.github.io/**/musics.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, title: 'Mobile CI Song', publishedAt: Date.now() - 1000 }]) }));
+          await mobileSongsPage.route('https://sekai-world.github.io/**/musicDifficulties.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ musicId: 1, musicDifficulty: 'expert', playLevel: 30 }]) }));
+          await mobileSongsPage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
+          await mobileSongsPage.waitForSelector('#songList .song-card[data-song-id="1"]', { timeout: 30000 });
+          const mobilePlaylistTab = mobileSongsPage.locator('.songs-mobile-tabs [data-song-panel="playlists"]');
+          const mobilePlaylistTabVisible = await mobilePlaylistTab.isVisible();
+          await mobilePlaylistTab.click();
+          const mobilePlaylistFormVisible = await mobileSongsPage.locator('#songPlaylistName').isVisible();
+          await mobileSongsPage.locator('.songs-mobile-tabs [data-song-panel="library"]').click();
+          const mobileSongListVisible = await mobileSongsPage.locator('#songList .song-card').first().isVisible();
+          interactions.push({ label: 'mobile-song-panels', result: mobilePlaylistTabVisible && mobilePlaylistFormVisible && mobileSongListVisible ? 'passed' : 'failed', mobilePlaylistTabVisible, mobilePlaylistFormVisible, mobileSongListVisible });
+          await mobileSongsPage.close();
 
           const profilePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           await profilePage.route('https://pjsekai-player-api.a0983439343.workers.dev/**', route => {
