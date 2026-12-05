@@ -421,3 +421,6 @@ select:not(.server-picker-native){
   position:relative;
   z-index:30;
 }
+
+.song-mv-link{display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.6);color:var(--ink);font-size:10px;font-weight:800;white-space:nowrap}
+.song-mv-link:focus-visible{outline:3px solid rgba(145,121,245,.42);outline-offset:2px}
