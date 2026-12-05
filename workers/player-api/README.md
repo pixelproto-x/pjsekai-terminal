@@ -1,66 +1,47 @@
-# Cloudflare player API — Haruki v6
+# 免費玩家資料 API
 
-This Worker is the public adapter for the self-hosted Haruki Sekai API. It keeps
-the existing website URL and public route shape while translating profile
-requests to the current Haruki v6 route.
+此 Worker 是網站玩家資料查詢與帳號同步的 API 閘道，使用 Cloudflare Workers Free 一般執行環境。
 
 ## Runtime
 
-- Haruki image: `ghcr.io/team-haruki/haruki-sekai-api:6.33.0`.
-- Runtime: Cloudflare Containers + Durable Objects.
-- No home computer or always-on local server is required.
-- Containers require the Cloudflare Workers Paid plan and are billed by active
-  container usage and provisioned resources.
-- The container uses the `basic` instance and sleeps after 10 minutes without
-  activity. Its account files are recreated from Worker secrets on startup.
+- Cloudflare Workers Free。
+- 不使用 Cloudflare Containers。
+- 不使用 Durable Objects。
+- 玩家資料由第三方公開 API 提供，不在 Worker 內執行自架遊戲 API。
+- 帳號資料使用 Cloudflare D1 Free 額度。
 
 ## Public routes
 
 - `GET /health`
-- `GET /api/{region}/user/{uid}/profile` for `jp`, `tw`, `en`, `kr`, `cn`.
+- `GET /api/{region}/user/{uid}/profile`
+- `GET /api/auto/user/{uid}/profile`
+- `GET /api/account/data`（需要 Google OAuth Bearer Token；支援 GET 與 PUT）
 
-The Worker maps the public website route to Haruki v6's
-`/api/{region}/{uid}/profile` route. It allows requests only from
-`https://pixelproto-x.github.io` and wraps the profile payload in the format
-the existing website expects.
+支援區服：`jp`、`tw`、`en`、`kr`、`cn`。
 
-## Required Cloudflare Worker secrets
+## Player data sources
 
-Create these two secrets on the existing `pjsekai-player-api` Worker:
+- Taiwan：HiSekai 公開玩家資料 API 優先，Haruki 公開 Suite API 備援。
+- Japan、English、Korea、Chinese：Haruki 公開 Suite API。
+- 可選的 Haruki 或 Exmeaning Token 僅能放在 Worker Secrets；未設定時不影響公開來源路徑。
 
-1. `HARUKI_CONFIG_YAML`: the complete Haruki v6.33.0 configuration, based on
-   `haruki-sekai-configs.template.yaml`. Every region must have its correct
-   API URL, Host header, AES key/IV, and account directory. The JP cookie URL
-   must also be configured if required by the JP account setup.
-2. `HARUKI_ACCOUNTS_JSON`: a JSON object with one array per region. Example
-   structure only — replace the sample values with valid account credentials
-   owned and supplied by the operator:
+第三方 API 不受本專案控制，可能變更、限流或暫時中斷。Worker 不得偽造玩家資料。
 
-```json
-{
-  "jp": [{"userId": "…", "deviceId": "…", "credential": "…"}],
-  "en": [{"userId": "…", "deviceId": "…", "credential": "…"}],
-  "tw": [{"userID": 123456, "deviceId": "…", "accessToken": "…"}],
-  "kr": [{"userID": 123456, "deviceId": "…", "accessToken": "…"}],
-  "cn": [{"userID": 123456, "deviceId": "…", "accessToken": "…"}]
-}
-```
+## Free-tier requirements
 
-Do not paste credentials into chat, commit them to GitHub, or put them in
-ordinary Worker variables. Use encrypted Worker Secrets only. Do not use game
-account passwords in place of the credential/access-token fields.
+不得將此 Worker 升級到 Workers Paid，不得新增 Containers 或 Durable Objects，不得要求付費主機或付費資料庫。D1 必須維持 Workers Free 額度。
+
+Workers Free 與 D1 Free 都有使用額度。超額時功能可能暫時停止，額度重置後恢復；不得自動產生費用。帳號同步失敗時，前端應保留本機資料並清楚顯示同步失敗。
 
 ## Deployment
 
-The deployment workflow is intentionally manual until the account owner has
-enabled Workers Paid and configured both Worker secrets. Run
-`.github/workflows/deploy-player-api.yml` only after both prerequisites are
-ready. The workflow deploys the container and verifies that Haruki reports
-version `6.33.0` with all five regions healthy.
+GitHub Actions workflow：`.github/workflows/deploy-player-api.yml`
 
-## Important limitations
+需要在 GitHub Repository Secrets 設定：
 
-Haruki v6 is a self-hosted game API proxy, not a public hosted API. It cannot
-serve a region until that region's game endpoint settings, encryption values,
-and a valid account session are configured. A successful container deployment
-alone does not prove that player lookup works.
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+這兩項只用於部署授權，不代表需要付費方案。不得把密鑰提交至 GitHub、寫入前端或貼到對話中。
+
+部署會先執行 Worker 語法檢查與測試，再套用 D1 migration、部署 Worker，最後檢查健康狀態與上游端點。健康檢查成功不代表五服都能查到有效玩家資料，必須分別驗證真實公開資料。
