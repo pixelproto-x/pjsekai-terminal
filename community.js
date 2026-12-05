@@ -55,6 +55,22 @@ function buildComment(comment) {
   const head = makeNode("div", "community-comment-head");
   head.append(makeNode("strong", "", comment.nickname), makeNode("time", "", formatDate(comment.created_at)));
   row.append(head, makeNode("p", "", comment.content));
+  const actions = makeNode("div", "community-comment-actions");
+  if (token()) {
+    const report = makeNode("button", "community-text-button", "檢舉留言");
+    report.type = "button";
+    report.addEventListener("click", async () => {
+      const reason = prompt("請簡短說明檢舉原因");
+      if (!reason?.trim()) return;
+      try {
+        await api("/api/community/reports", { method: "POST", body: JSON.stringify({ targetType: "comment", targetId: comment.id, reason }) });
+        alert("已收到檢舉，感謝協助維護社群環境。");
+      } catch (error) {
+        alert("檢舉失敗：" + error.message);
+      }
+    });
+    actions.append(report);
+  }
   if (comment.isMine) {
     const remove = makeNode("button", "community-text-button", "刪除留言");
     remove.type = "button";
@@ -67,8 +83,9 @@ function buildComment(comment) {
         alert("刪除失敗：" + error.message);
       }
     });
-    row.append(remove);
+    actions.append(remove);
   }
+  if (actions.childElementCount) row.append(actions);
   return row;
 }
 
@@ -247,4 +264,6 @@ window.addEventListener("pjsekai:pagechange", (event) => {
 });
 window.addEventListener("focus", setAuthState);
 window.addEventListener("storage", setAuthState);
+window.addEventListener("pjsk:account-session", setAuthState);
+window.addEventListener("pjsk:cloud-data-applied", setAuthState);
 if (document.querySelector('.page.active[data-page="community"]')) loadFeed(true);
