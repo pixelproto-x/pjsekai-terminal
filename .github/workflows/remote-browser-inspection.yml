@@ -296,9 +296,8 @@ jobs:
           await songSourcePage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
           await songSourcePage.waitForSelector('#songList [data-song-id]', { timeout: 90000 });
           const sharedSongId = await songSourcePage.locator('#songList [data-song-id]').first().getAttribute('data-song-id');
-          await songSourcePage.close();
           const playlistPayload = Buffer.from(JSON.stringify({ region: 'tw', name: 'CI 測試歌單', songIds: [Number(sharedSongId)] })).toString('base64');
-          const playlistSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          const playlistSharePage = songSourcePage;
           playlistSharePage.on('dialog', dialog => dialog.accept());
           await playlistSharePage.goto('http://127.0.0.1:4173/?playlist=' + encodeURIComponent(playlistPayload) + '#songs', { waitUntil: 'domcontentloaded' });
           await playlistSharePage.waitForSelector('.song-playlist', { timeout: 90000 });
