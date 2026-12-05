@@ -17,22 +17,44 @@ async function record(name, fn) {
 await record("five-region-live-game-database", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
   const pageErrors = [];
+  const requestFailures = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => requestFailures.push({ url: request.url(), error: request.failure()?.errorText || "" }));
   await page.goto(base + "/#game-tools", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#gameToolsRoot", { timeout: 30000 });
   await page.waitForFunction(() => {
     const status = document.querySelector("#gtStatus")?.textContent || "";
     return status.includes("載入完成") || status.includes("資料載入失敗");
-  }, null, { timeout: 120000 });
+  }, null, { timeout: 60000 }).catch(async error => {
+    const diagnostics = await page.evaluate(() => ({
+      activePage: document.querySelector(".page.active")?.dataset.page || "",
+      status: document.querySelector("#gtStatus")?.textContent || "missing",
+      panel: document.querySelector("#gtPanel")?.innerText?.slice(0, 300) || "missing",
+      cards: document.querySelectorAll("#gtPanel .gt-card").length,
+      region: document.querySelector("#gtRegion")?.value || "missing"
+    }));
+    throw new Error(error.message + " " + JSON.stringify({ diagnostics, pageErrors, requestFailures }));
+  });
   assert.match(await page.locator("#gtStatus").innerText(), /載入完成/);
   const checked = [];
   for (const region of ["jp", "tw", "en", "kr", "cn"]) {
+    process.stderr.write("Loading regional database: " + region + "\n");
     await page.locator("#gtRegion").selectOption(region);
     await page.waitForFunction(value => {
       const status = document.querySelector("#gtStatus")?.textContent || "";
       return document.querySelector("#gtRegion")?.value === value && (status.includes("載入完成") || status.includes("資料載入失敗"));
-    }, region, { timeout: 120000 });
+    }, region, { timeout: 60000 }).catch(async error => {
+      const diagnostics = await page.evaluate(() => ({
+        status: document.querySelector("#gtStatus")?.textContent || "missing",
+        region: document.querySelector("#gtRegion")?.value || "missing",
+        cards: document.querySelectorAll("#gtPanel .gt-card").length,
+        panel: document.querySelector("#gtPanel")?.innerText?.slice(0, 300) || "missing"
+      }));
+      throw new Error(region + ": " + error.message + " " + JSON.stringify({ diagnostics, pageErrors, requestFailures }));
+    });
     const status = await page.locator("#gtStatus").innerText();
     assert.match(status, /載入完成/, region + " failed to load: " + status);
+    process.stderr.write("Loaded regional database: " + region + "\n");
     const countText = await page.locator("#gtPanel .gt-count").first().innerText();
     const count = Number(countText.replace(/[^0-9]/g, ""));
     assert.ok(count > 0, region + " returned no game database entries");
