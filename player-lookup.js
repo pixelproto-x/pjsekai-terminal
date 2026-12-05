@@ -60,6 +60,89 @@ function sourceUrlFor(result) {
       return "https://pjsekai-player-api.a0983439343.workers.dev/api/" + region + "/user/" + uid + "/profile";
   }
 }
+
+const CHARACTER_NAMES = [
+  "星乃一歌", "天馬咲希", "望月穗波", "日野森志步",
+  "花里實乃理", "桐谷遙", "桃井愛莉", "日野森雫",
+  "小豆澤心羽", "白石杏", "東雲彰人", "青柳冬彌",
+  "天馬司", "鳳笑夢", "草薙寧寧", "神代類",
+  "宵崎奏", "朝比奈真冬", "東雲繪名", "曉山瑞希",
+  "初音未來", "鏡音鈴", "鏡音連", "巡音流歌", "MEIKO", "KAITO"
+];
+const PLAYER_SNAPSHOT_KEY = "pjskPlayerSnapshotsV1";
+function renderCharacterRankMatrix(characters) {
+  const ranks = new Map();
+  for (const character of characters) {
+    const characterId = Number(character?.characterId ?? character?.gameCharacterId ?? character?.id);
+    const rank = character?.characterRank ?? character?.character_rank ?? character?.rank;
+    if (Number.isInteger(characterId) && characterId >= 1 && characterId <= 26 && rank != null && Number.isFinite(Number(rank))) {
+      ranks.set(characterId, Math.max(Number(rank), ranks.get(characterId) || 0));
+    }
+  }
+  const section = createNode("section", "player-character-ranks");
+  section.append(createNode("h3", "", "26 位角色 CR"));
+  section.append(createNode("p", "player-empty-note", "只顯示公開資料來源實際提供的角色 Rank 缺少的角色會標示未提供"));
+  const grid = createNode("div", "character-rank-grid");
+  CHARACTER_NAMES.forEach((name, index) => {
+    const rank = ranks.get(index + 1);
+    const item = createNode("div", "character-rank-item" + (rank == null ? " is-unavailable" : ""));
+    item.append(createNode("strong", "", name));
+    item.append(createNode("span", "", rank == null ? "未提供" : "CR " + rank));
+    grid.append(item);
+  });
+  section.append(grid);
+  return section;
+}
+function savePlayerSnapshot(result, identity, level, power, characters) {
+  const account = String(result.region) + ":" + String(result.uid);
+  const capturedAt = new Date().toISOString();
+  const day = capturedAt.slice(0, 10);
+  let snapshots = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLAYER_SNAPSHOT_KEY) || "[]");
+    if (Array.isArray(saved)) snapshots = saved;
+  } catch {}
+  const snapshot = {
+    account,
+    uid: String(result.uid),
+    region: String(result.region),
+    name: identity.name,
+    level: level == null ? null : Number(level),
+    power: power == null ? null : Number(power),
+    characterCount: characters.length,
+    capturedAt
+  };
+  const sameDay = snapshots.findIndex(item => item.account === account && String(item.capturedAt || "").slice(0, 10) === day);
+  if (sameDay >= 0) snapshots[sameDay] = snapshot;
+  else snapshots.unshift(snapshot);
+  snapshots.sort((a, b) => String(b.capturedAt).localeCompare(String(a.capturedAt)));
+  snapshots = snapshots.slice(0, 1000);
+  try { localStorage.setItem(PLAYER_SNAPSHOT_KEY, JSON.stringify(snapshots)); } catch {}
+  const history = snapshots.filter(item => item.account === account).slice(0, 12);
+  const section = createNode("section", "player-snapshot-history");
+  section.append(createNode("h3", "", "玩家成長快照"));
+  section.append(createNode("p", "player-empty-note", "每個帳號每天保留一筆本機快照 從首次查詢開始累積 不會補造過去資料"));
+  const list = createNode("div", "player-team-list");
+  if (history.length < 2) {
+    list.append(createNode("div", "player-team-row", "目前只有首次快照 後續日期再次查詢後就能比較變化"));
+  } else {
+    history.forEach((item, index) => {
+      const previous = history[index + 1];
+      const levelDelta = previous && item.level != null && previous.level != null ? item.level - previous.level : null;
+      const powerDelta = previous && item.power != null && previous.power != null ? item.power - previous.power : null;
+      const details = [
+        item.level == null ? "等級未提供" : "Lv." + item.level + (levelDelta == null ? "" : " (" + (levelDelta >= 0 ? "+" : "") + levelDelta + ")"),
+        item.power == null ? "綜合力未提供" : Number(item.power).toLocaleString() + (powerDelta == null ? "" : " (" + (powerDelta >= 0 ? "+" : "") + Number(powerDelta).toLocaleString() + ")")
+      ].join("　");
+      const row = createNode("div", "player-team-row");
+      row.append(createNode("span", "", new Date(item.capturedAt).toLocaleDateString()), createNode("span", "", details));
+      list.append(row);
+    });
+  }
+  section.append(list);
+  return section;
+}
+
 function renderProfile(result) {
   const objects = allObjects(result.data);
   const identity = extractPlayerIdentity(result.data, result.uid);
@@ -106,6 +189,8 @@ function renderProfile(result) {
     stats.append(item);
   }
   card.append(stats);
+  if (characters.length) card.append(renderCharacterRankMatrix(characters));
+  card.append(savePlayerSnapshot(result, identity, level, power, characters));
   if (bio) card.append(createNode("p", "player-status", bio));
   if (team.length) {
     card.append(createNode("h3", "", "公開隊伍資料"));
