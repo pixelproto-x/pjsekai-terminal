@@ -10,6 +10,8 @@ test("extracts owned normal and bonds honors from nested profile data", () => {
     }
   });
   assert.equal(result.hasHonorData, true);
+  assert.equal(result.hasNormalHonorData, true);
+  assert.equal(result.hasBondsHonorData, true);
   assert.deepEqual(result.honors, [{ honorId: 7, level: 3 }]);
   assert.deepEqual(result.bondsHonors, [{ bondsHonorId: 1010201, level: 2 }]);
 });
@@ -26,7 +28,9 @@ test("maps owned honor ids to localized master data and keeps unowned honors loc
   };
   const rows = {
     honors: [{ honorId: 7, level: 3 }],
-    bondsHonors: [{ bondsHonorId: 1010201, level: 2 }]
+    bondsHonors: [{ bondsHonorId: 1010201, level: 2 }],
+    hasNormalHonorData: true,
+    hasBondsHonorData: false
   };
   const result = buildHonorCollection(catalog, rows);
   assert.equal(result.total, 3);
@@ -34,4 +38,6 @@ test("maps owned honor ids to localized master data and keeps unowned honors loc
   assert.equal(result.items.find(item => item.id === 7 && item.type === "honor").level, 3);
   assert.equal(result.items.find(item => item.id === 8 && item.type === "honor").level, 0);
   assert.equal(result.items.find(item => item.type === "bonds").name, "羈絆稱號");
+  assert.equal(result.items.find(item => item.type === "bonds").level, null);
+  assert.equal(result.confirmed, 2);
 });
