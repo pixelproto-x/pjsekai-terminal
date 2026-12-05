@@ -1171,8 +1171,15 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
 
 
 <style id="bottom-nav-motion-override">
+.bottom-bar .tab-indicator{
+  transition:left .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1) !important;
+}
+html.low-performance .bottom-bar .tab-indicator{
+  transition:left .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1) !important;
+}
 @media(prefers-reduced-motion:reduce){
-  .bottom-bar .tab-indicator{
+  .bottom-bar .tab-indicator,
+  html.low-performance .bottom-bar .tab-indicator{
     transition:left .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1) !important;
   }
 }
