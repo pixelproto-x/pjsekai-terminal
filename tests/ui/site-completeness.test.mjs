@@ -122,3 +122,11 @@ test("game tools includes full owned-card collection and trained card art previe
   assert.match(gameTools, /data-owned=/);
   assert.match(gameTools, /card_after_training\.webp/);
 });
+
+const dataAudit = await read("../../docs/DATA_SOURCE_AUDIT.md");
+
+test("HTML and project audit documents do not contain escaped newline artifacts", () => {
+  assert.doesNotMatch(html, /\\n/, "HTML uses real line breaks between elements");
+  assert.doesNotMatch(roadmap, /\\n/, "roadmap uses real Markdown line breaks");
+  assert.doesNotMatch(dataAudit, /\\n/, "data audit uses real Markdown line breaks");
+});
