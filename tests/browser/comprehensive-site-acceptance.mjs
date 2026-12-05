@@ -116,10 +116,12 @@ await record("card-image-loading-fallback-and-collection", async () => {
 await record("practice-room-full-interaction", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
   await page.addInitScript(() => {
+    window.__beepCount = 0;
     class FakeAudioContext {
-      constructor() { this.currentTime = 10; this.destination = {}; }
+      constructor() { this.startedAt = Date.now(); this.destination = {}; }
+      get currentTime() { return (Date.now() - this.startedAt) / 1000; }
       async resume() {}
-      createOscillator() { return { frequency: {}, connect() {}, start() {}, stop() {} }; }
+      createOscillator() { return { frequency: {}, connect() {}, start() { window.__beepCount++; }, stop() {} }; }
       createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
     }
     window.AudioContext = FakeAudioContext;
@@ -178,9 +180,17 @@ await record("practice-room-full-interaction", async () => {
   await page.locator("#dojoStop").click();
   await page.locator("#dojoMetronomeStart").click();
   await page.waitForFunction(() => document.querySelector("#dojoTap")?.disabled === false);
-  for (let index = 0; index < 16; index++) await page.locator("#dojoTap").click();
+  await page.waitForFunction(() => window.__beepCount >= 1, null, { timeout: 3000 });
+  for (let index = 0; index < 15; index++) {
+    await page.locator("#dojoTap").click();
+    if (index < 14) await page.waitForTimeout(500);
+  }
+  await page.waitForFunction(() => window.__beepCount >= 16, null, { timeout: 3000 });
+  await page.locator("#dojoTap").click();
   await page.waitForFunction(() => document.querySelector("#dojoTapCount")?.textContent.trim() === "16 / 16");
   const offset = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskApOffsetV1")));
+  const beeps = await page.evaluate(() => window.__beepCount);
+  assert.ok(beeps >= 16);
   assert.ok(Number.isFinite(offset.medianMs));
   assert.match(await page.locator("#dojoOffsetResult").innerText(), /中位數/);
   await page.locator("#epTarget").fill("50000");
@@ -204,7 +214,7 @@ await record("practice-room-full-interaction", async () => {
   const countdown = await page.locator("#epStaminaCountdown").innerText();
   assert.match(countdown, /已到達設定的自然回復時間/);
   await page.close();
-  return { analysis, settings, restoredSettings, invalidRange, offset, epModes, ep, countdown };
+  return { analysis, settings, restoredSettings, invalidRange, offset, beeps, epModes, ep, countdown };
 });
 
 await record("language-auto-detection-and-manual-switch", async () => {
