@@ -90,7 +90,6 @@
     menu.className = "styled-select-menu";
     menu.id = "styled-select-menu-" + (++styledSelectSequence);
     menu.setAttribute("role", "listbox");
-    menu.setAttribute("popover", "manual");
     menu.hidden = true;
     trigger.setAttribute("aria-controls", menu.id);
 
@@ -137,9 +136,6 @@
     };
 
     const close = (restoreFocus = false) => {
-      if (menu.matches(":popover-open")) {
-        try { menu.hidePopover(); } catch {}
-      }
       menu.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
       wrapper.classList.remove("is-open");
@@ -178,9 +174,6 @@
       if (!opening) return;
       refresh();
       menu.hidden = false;
-      try {
-        if (typeof menu.showPopover === "function") menu.showPopover();
-      } catch {}
       trigger.setAttribute("aria-expanded", "true");
       wrapper.classList.add("is-open");
       placeMenu();
@@ -198,6 +191,8 @@
     window.addEventListener("resize", () => { if (!menu.hidden) placeMenu(); }, { passive: true });
     window.addEventListener("scroll", () => { if (!menu.hidden) placeMenu(); }, { passive: true, capture: true });
     window.visualViewport?.addEventListener("scroll", () => { if (!menu.hidden) placeMenu(); }, { passive: true });
+    const triggerResizeObserver = new ResizeObserver(() => { if (!menu.hidden) placeMenu(); });
+    triggerResizeObserver.observe(trigger);
     select.addEventListener("change", refresh);
 
     wrapper._refreshStyledSelect = refresh;
