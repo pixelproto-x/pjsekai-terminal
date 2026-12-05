@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <script>
 (() => {
-  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools"]);
+  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "records"]);
   let page = "";
   let saved = null;
   try {
@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="songs.css?v=20261115-native-select-repair-v3">
 <link rel="stylesheet" href="player-workspace.css?v=20261115-rebuilt-native-dropdowns-v2">
 <link rel="stylesheet" href="game-tools.css?v=20261205-custom-all-dropdowns-v1">
+<link rel="stylesheet" href="records.css?v=20261205-progress-center-v1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800;900&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800;900&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -132,7 +133,7 @@ html[data-initial-page="game-tools"] .page[data-page="home"]{display:none}
 html[data-initial-page="profile"] .page[data-page="profile"],
 html[data-initial-page="settings"] .page[data-page="settings"],
 html[data-initial-page="songs"] .page[data-page="songs"],
-html[data-initial-page="game-tools"] .page[data-page="game-tools"]{display:block}
+html[data-initial-page="game-tools"] .page[data-page="game-tools"],html[data-initial-page="records"] .page[data-page="records"]{display:block}
 
 @keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
@@ -314,7 +315,7 @@ html[dir="rtl"] .field-label,html[dir="rtl"] .field-help{text-align:right}
 
 .bottom-bar{
   position:fixed;z-index:80;left:50%;bottom:calc(14px + var(--safe-bottom));transform:translateX(-50%);
-  width:min(720px,calc(100% - 24px));height:64px;padding:6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;
+  width:min(720px,calc(100% - 24px));height:64px;padding:6px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;
   background:rgba(250,250,252,.34);border:1px solid rgba(255,255,255,.62);border-radius:24px;
   box-shadow:0 10px 30px rgba(25,27,40,.13),inset 0 1px 0 rgba(255,255,255,.65);
   backdrop-filter:blur(12px) saturate(145%);-webkit-backdrop-filter:blur(12px) saturate(145%);
@@ -1252,6 +1253,48 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
       <div id="gameToolsRoot"></div>
     </section>
   </section>
+  <section class="page" data-page="records">
+    <div class="page-head">
+      <div><div class="sekai-chip">個人進度中心</div><h1 class="page-title">挑戰與紀錄</h1><p class="page-subtitle">追蹤自己的遊戲目標 查看成就統計 並備份或分享進度</p></div>
+      <button class="back-btn" data-go="home" type="button">回到首頁</button>
+    </div>
+    <section class="progress-overview" aria-label="個人進度統計">
+      <article><span>挑戰總數</span><strong id="progressGoalTotal">0</strong></article>
+      <article><span>已完成</span><strong id="progressCompletedTotal">0</strong></article>
+      <article><span>歌曲遊玩紀錄</span><strong id="progressSongRecordTotal">0</strong></article>
+      <article><span>收藏玩家</span><strong id="progressPlayerTotal">0</strong></article>
+    </section>
+    <section class="progress-panel">
+      <div class="progress-section-heading"><div><span class="kicker">MY CHALLENGES</span><h2>我的挑戰</h2></div></div>
+      <form id="progressGoalForm" class="progress-goal-form">
+        <label>挑戰名稱<input id="progressGoalTitle" maxlength="48" required placeholder="例如：完成 30 首 MASTER"></label>
+        <label>分類<select id="progressGoalCategory"><option value="song">歌曲</option><option value="card">卡片與角色</option><option value="event">活動</option><option value="player">玩家資料</option><option value="other">其他</option></select></label>
+        <label>目標數值<input id="progressGoalTarget" type="number" min="1" max="1000000" step="1" value="1" required></label>
+        <label>單位<input id="progressGoalUnit" maxlength="12" placeholder="次／首／張"></label>
+        <button type="submit">新增挑戰</button>
+      </form>
+      <div id="progressGoalList" class="progress-goal-list"></div>
+    </section>
+    <section class="progress-panel">
+      <div class="progress-section-heading"><div><span class="kicker">ACHIEVEMENTS</span><h2>成就</h2></div><span id="progressAchievementCount"></span></div>
+      <div id="progressAchievements" class="progress-achievement-grid"></div>
+    </section>
+    <section class="progress-panel">
+      <div class="progress-section-heading"><div><span class="kicker">ACTIVITY</span><h2>最近紀錄</h2></div><button id="progressClearHistory" type="button">清除紀錄</button></div>
+      <div id="progressActivityList" class="progress-activity-list"></div>
+    </section>
+    <section class="progress-panel progress-data-panel">
+      <div class="progress-section-heading"><div><span class="kicker">YOUR DATA</span><h2>資料管理與分享</h2></div></div>
+      <p>進度資料保存在目前瀏覽器 不需要帳號或付費服務 匯出備份可在更換裝置時手動匯入</p>
+      <div class="progress-data-actions">
+        <button id="progressExport" type="button">匯出備份</button>
+        <label class="progress-import-button" for="progressImport">匯入備份</label>
+        <input id="progressImport" type="file" accept="application/json,.json">
+        <button id="progressShare" type="button">分享挑戰進度</button>
+      </div>
+      <p id="progressDataStatus" role="status" aria-live="polite"></p>
+    </section>
+  </section>
   <section class="page" data-page="profile">
     <div class="page-head">
       <div><div class="sekai-chip">玩家查詢</div><h1 class="page-title">玩家資料</h1><p class="page-subtitle">輸入 UID 自動偵測伺服器並查詢公開玩家資料 不需要登入 顯示資料來源實際提供的欄位</p></div>
@@ -1341,6 +1384,7 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
   <button class="tab" data-go="songs" type="button">歌曲</button>
   <button class="tab" data-go="game-tools" type="button">遊戲工具</button>
   <button class="tab" data-go="profile" type="button">玩家</button>
+  <button class="tab" data-go="records" type="button">紀錄</button>
   <button class="tab" data-go="settings" type="button">設定</button>
 </nav>
 <button class="scroll-top-fab" id="scrollTopBtn" type="button" aria-label="回到頂端"><span aria-hidden="true">↑</span><span>回到頂端</span></button>
@@ -1353,5 +1397,6 @@ body[data-sekai-theme="vivid-bad-squad"] .player-source-link,body[data-sekai-the
 <script type="module" src="songs-mobile.js?v=20261115-song-list-only-scroll"></script>
 <script type="module" src="game-tools.js?v=20261205-tabs-markup-repaired-v8"></script>
 <script type="module" src="account-sync.js?v=20261115-google-token-expiry-v1"></script>
+<script type="module" src="records.js?v=20261205-progress-center-v1"></script>
 </body>
 </html>
