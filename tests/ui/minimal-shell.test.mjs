@@ -331,7 +331,7 @@ assert.match(languageModule, /wrapper\.append\(menu\)/, "custom dropdown menus a
 assert.match(css, /\.styled-select-menu\{[^}]*position:absolute/, "custom dropdowns use wrapper-relative absolute positioning");
 assert.doesNotMatch(languageModule, /getBoundingClientRect\(\)|setProperty\("position","fixed"/, "custom dropdowns do not calculate detached viewport coordinates");
 assert.match(languageModule, /wrapper\.append\(menu\)/, "all dropdown menus remain in their own anchor containers");
-assert.match(languageModule, /wrapper\\.append\\(menu\\)/, "custom select menus stay anchored inside their trigger wrappers");
+assert.match(languageModule, /wrapper\.append\(menu\)/, "custom select menus stay anchored inside their trigger wrappers");
 assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
 assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
 assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:calc\(100vw - 96px\)/, "game database page expands to the available viewport width");
