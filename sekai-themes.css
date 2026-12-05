@@ -560,7 +560,7 @@ body[data-sekai-theme="vivid-bad-squad"] .page[data-page="profile"] :is(input,se
   color:#f1f2f7!important;
   border-color:#505b72!important;
 }
-body[data-sekai-theme="vivid-bad-squad"] .page[data-page="songs"] :is(.song-filter-chip,.song-favorite,.song-playlist-add,.song-playlist-actions button),
+body[data-sekai-theme="vivid-bad-squad"] .page[data-page="songs"] :is(.song-filter-chip:not(.active),.song-favorite,.song-playlist-add,.song-playlist-actions button),
 body[data-sekai-theme="vivid-bad-squad"] .page[data-page="records"] :is(.progress-goal-actions button,.progress-data-actions button,.progress-import-button,#progressClearHistory,#playHistoryClear),
 body[data-sekai-theme="vivid-bad-squad"] .page[data-page="profile"] :is(.player-action-button,.player-workspace-tools button,.player-history-heading button){
   background:#30394d!important;
