@@ -210,9 +210,10 @@ function renderPlaylists() {
   ).join("") || '<div class="songs-empty">尚未建立歌單</div>';
 }
 function syncSongFilterButtons() {
-  $("#songShowAll").classList.toggle("active", state.filter === "all");
-  $("#songShowFavorites").classList.toggle("active", state.filter === "favorites");
-  $("#songShowUnplayed").classList.toggle("active", state.filter === "unplayed");
+  const normalFilterActive = state.randomId === null;
+  $("#songShowAll").classList.toggle("active", normalFilterActive && state.filter === "all");
+  $("#songShowFavorites").classList.toggle("active", normalFilterActive && state.filter === "favorites");
+  $("#songShowUnplayed").classList.toggle("active", normalFilterActive && state.filter === "unplayed");
   $("#songRandom").classList.toggle("active", state.randomId !== null);
 }
 function setFilter(filter) {
