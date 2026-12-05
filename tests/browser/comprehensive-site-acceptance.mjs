@@ -56,7 +56,11 @@ await record("five-region-live-game-database", async () => {
 await record("card-image-loading-fallback-and-collection", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(base + "/#game-tools", { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.querySelector("#gtStatus")?.textContent.includes("載入完成"), null, { timeout: 120000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#gtStatus")?.textContent || "";
+    return status.includes("載入完成") || status.includes("資料載入失敗");
+  }, null, { timeout: 120000 });
+  assert.match(await page.locator("#gtStatus").innerText(), /載入完成/);
   const images = page.locator("#gtPanel .gt-card-image");
   await images.first().scrollIntoViewIfNeeded();
   await page.waitForFunction(() => {
