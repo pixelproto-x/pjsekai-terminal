@@ -2,9 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
 import { ALLOWED_ORIGIN } from "../src/routes.mjs";
-
-const CLIENT_ID = "community-test-client.apps.googleusercontent.com";
-let tokenSequence = 0;
+import { CLIENT_ID, GOOGLE_TOKEN, mockGoogle } from "./google-auth-fixture.mjs";
 
 function makeDatabase({ postCount = 0, commentCount = 0, reportCount = 0, distinctReportCount = 0, missingTarget = false, changes = 1, postRows = [], commentRows = [] } = {}) {
   const state = { inserts: [], queries: [] };
@@ -41,8 +39,7 @@ function makeDatabase({ postCount = 0, commentCount = 0, reportCount = 0, distin
   };
 }
 
-function authRequest(path, method = "GET", body) {
-  const token = "community-token-" + String(++tokenSequence);
+function authRequest(path, method = "GET", body, token = GOOGLE_TOKEN) {
   return new Request("https://worker.example" + path, {
     method,
     headers: {
@@ -52,19 +49,6 @@ function authRequest(path, method = "GET", body) {
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-}
-
-function mockGoogle() {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    azp: CLIENT_ID,
-    sub: "community-user-123",
-    email: "not-stored@example.com",
-    email_verified: "true",
-    scope: "openid https://www.googleapis.com/auth/userinfo.email",
-    exp: String(Math.floor(Date.now() / 1000) + 3600),
-  }), { status: 200 });
-  return () => { globalThis.fetch = originalFetch; };
 }
 
 test("community feed is publicly readable and returns an empty state payload", async () => {
