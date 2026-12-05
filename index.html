@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <script>
 (() => {
-  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "records", "community", "dojo"]);
+  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "community", "dojo"]);
   let page = "";
   let saved = null;
   const sharedRoute = ["player", "compare", "team", "cards", "playlist", "progress"].some(key => new URLSearchParams(location.search).has(key));
