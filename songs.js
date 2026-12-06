@@ -106,7 +106,7 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 const chartScorePromises = new Map();
-const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-native-sus-chart-v7";
+const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-local-rust-wasm-chart-v8";
 
 async function fetchChartScore(musicId, difficulty, region) {
   const key = region + ":" + Number(musicId) + ":" + difficulty;
@@ -157,7 +157,7 @@ function ensureChartViewerModal() {
         '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
         '<div class="song-chart-content" id="songChartContent" hidden></div>' +
       '</div>' +
-      '<footer class="song-chart-footer"><span>譜面資料：sekai.best 官方素材鏡像</span><span>SVG 繪製：sekai-sus2img</span></footer>' +
+      '<footer class="song-chart-footer"><span>譜面資料：sekai.best 官方素材鏡像</span><span>SVG 繪製：本機 pjsekai-scores-rs WASM</span></footer>' +
     '</section>';
   document.body.append(chartViewerModal);
   chartViewerModal.addEventListener("click", (event) => {
