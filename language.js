@@ -105,34 +105,11 @@
     select.tabIndex = -1;
     select.setAttribute("aria-hidden", "true");
 
-    const updateMenuPosition = () => {
-      if (menu.hidden || !wrapper.classList.contains("is-open")) return;
-      const rect = trigger.getBoundingClientRect();
-      const gap = 7;
-      const viewportPadding = 8;
-      const availableBelow = window.innerHeight - rect.bottom - gap - viewportPadding;
-      const availableAbove = rect.top - gap - viewportPadding;
-      const openAbove = availableBelow < 150 && availableAbove > availableBelow;
-      const maxHeight = Math.max(120, Math.min(320, openAbove ? availableAbove : availableBelow, window.innerHeight * .55));
-      const width = Math.min(Math.max(rect.width, 180), window.innerWidth - viewportPadding * 2);
-      const left = Math.min(Math.max(viewportPadding, rect.left), window.innerWidth - width - viewportPadding);
-      menu.style.position = "fixed";
-      menu.style.zIndex = "2147483647";
-      menu.style.left = left + "px";
-      menu.style.right = "auto";
-      menu.style.width = width + "px";
-      menu.style.maxWidth = "calc(100vw - 16px)";
-      menu.style.maxHeight = maxHeight + "px";
-      menu.style.top = openAbove ? "auto" : Math.min(window.innerHeight - viewportPadding, rect.bottom + gap) + "px";
-      menu.style.bottom = openAbove ? Math.max(viewportPadding, window.innerHeight - rect.top + gap) + "px" : "auto";
-    };
-
     const close = (restoreFocus = false) => {
       menu.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
       wrapper.classList.remove("is-open");
       if (menu.parentNode !== wrapper) wrapper.append(menu);
-      ["position", "z-index", "left", "right", "top", "bottom", "width", "max-width", "max-height"].forEach((property) => menu.style.removeProperty(property));
       if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
 
@@ -169,12 +146,8 @@
       menu.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       wrapper.classList.add("is-open");
-      document.body.append(menu);
-      updateMenuPosition();
+      wrapper.append(menu);
     });
-
-    window.addEventListener("resize", updateMenuPosition);
-    window.addEventListener("scroll", updateMenuPosition, true);
 
     document.addEventListener("click", (event) => {
       if (!wrapper.contains(event.target) && !menu.contains(event.target)) close();
