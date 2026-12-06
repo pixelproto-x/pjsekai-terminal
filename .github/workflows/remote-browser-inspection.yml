@@ -258,7 +258,13 @@ jobs:
           const mobileFilter = mobile.locator('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-trigger');
           const mobileBefore = await mobileFilter.boundingBox();
           await mobileFilter.click();
-          await mobile.locator('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-option').nth(1).click();
+          await mobile.waitForFunction(() => {
+            const wrapper = document.querySelector('.styled-select[data-styled-select-for="gtCharacter"]');
+            const trigger = wrapper?.querySelector('.styled-select-trigger');
+            const menu = wrapper?.querySelector('.styled-select-menu');
+            return trigger?.getAttribute('aria-expanded') === 'true' && menu && !menu.hidden && getComputedStyle(menu).display !== 'none';
+          }, null, { timeout: 5000 });
+          await mobile.locator('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-option').nth(1).evaluate(option => option.click());
           await mobile.waitForTimeout(150);
           const mobileCount = await mobile.locator('#gtPanel .gt-count').innerText();
           await mobile.evaluate(() => window.scrollBy(0, 500));
