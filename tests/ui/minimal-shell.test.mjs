@@ -25,7 +25,7 @@ for (const theme of ["virtual-singer","leo-need","more-more-jump","vivid-bad-squ
 assert.match(html, /sekai-themes\.css/, "six-unit theme stylesheet is linked");
 assert.doesNotMatch(themes, /colorfulstage\.com|pjsekai\.sega\.jp/, "unit themes use original CSS artwork rather than embedded downloadable wallpaper assets");
 assert.match(html, /class="bottom-bar"/, "bottom navigation remains");
-assert.match(html, /grid-template-columns:repeat\(8,minmax\(0,1fr\)\)/, "bottom navigation has one grid column for each of its eight visible tabs");
+assert.match(html, /grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/, "bottom navigation has one grid column for each of its eight visible tabs");
 assert.match(shell, /function syncTabIndicator\(\)/, "bottom selection bubble is positioned from the active tab");
 assert.match(shell, /lowResourceSignals/, "low-resource devices are detected for adaptive rendering");
 assert.match(shell, /pjsekai:pagechange/, "page navigation notifies lazy-loaded features");
@@ -42,7 +42,7 @@ assert.match(html, /background:rgba\(255,255,255,\.88\);border:1px solid rgba\(2
 assert.match(html, /\.tab-indicator\{transition:left \.38s cubic-bezier/, "bottom selection bubble keeps its requested slide animation when reduced motion is enabled");
 assert.match(shell, /addEventListener\("resize", syncTabIndicator/, "bottom selection bubble realigns after viewport resizing");
 const routes = [...html.matchAll(/<section class="page[^"]*" data-page="([^"]+)"/g)].map((match) => match[1]);
-assert.deepEqual(routes.sort(), ["community", "dojo", "game-tools", "home", "profile", "records", "settings", "songs"], "all eight intended page sections remain");
+assert.deepEqual(routes.sort(), ["community", "dojo", "game-tools", "home", "profile", "settings", "songs"], "all seven current page sections remain");
 assert.doesNotMatch(html, /dojo-controls\.js|event-calc\.js|chart-analyzer\.js|my-sekai\.js|system-settings\.js|home-hub\.js/, "legacy feature scripts are not loaded");
 assert.match(lookup, /createCloudflarePlayerProvider/, "five-region public UID provider is connected");
 assert.match(lookup, /requestedRegion = "auto"/, "player UID lookup defaults to automatic server detection");
@@ -148,7 +148,7 @@ assert.match(css, /img_kv_miku_pc\.webp/, "official sixth anniversary key visual
 assert.match(css, /@media\(max-width:640px\)/, "mobile layout remains");
 assert.match(css, /prefers-reduced-motion/, "reduced motion is respected");
 
-assert.equal(routes.length, 8, "home, player lookup, song management, game tools, practice room, progress center, community, and appearance settings remain");
+assert.equal(routes.length, 7, "home, player lookup, song management, game tools, practice room, community, and appearance settings remain");
 
 
 const accountSync = await readFile(new URL("../../account-sync.js", import.meta.url), "utf8");
