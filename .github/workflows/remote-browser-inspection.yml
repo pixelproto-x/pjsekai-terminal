@@ -400,7 +400,9 @@ jobs:
             sourceHost: reportedChartResponse.headers.get('x-chart-source-host')
           });
 
-          await songsPage.locator('#songRegion').selectOption('jp');
+          const songRegionPicker = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
+          await songRegionPicker.locator('.server-picker-trigger').click();
+          await songRegionPicker.locator('.server-picker-option[data-value="jp"]').click();
           const chartAssetResponses = [];
           songsPage.on('response', response => {
             if (response.url().includes('raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/')) {
