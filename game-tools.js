@@ -57,7 +57,6 @@ function tabs(){return [["cards","卡片資料庫"],["collection","持有圖鑑"
 
 function render(){
  const root=$("#gameToolsRoot");
-  if(e.target.closest("[data-record-more]")){s.recordLimit+=100;const content=$("#gtRecordsContent");if(content)content.innerHTML=recordContent();return}
  if(!root)return;
  root.innerHTML=`<div class="gt-head"><div><span class="kicker">SEKAI GAME DATABASE</span><h2>遊戲資料庫</h2><p>各伺服器官方遊戲資料與個人隊伍工具</p></div><label class="gt-region-label">選擇伺服器<span class="gt-region-control"><span class="gt-region-flag">${regionFlag(s.region)}</span><select id="gtRegion" aria-label="選擇資料伺服器">${Object.entries(regions).map(([k,v])=>`<option value="${k}" ${k===s.region?"selected":""}>${v}</option>`).join("")}</select></span></label></div><div class="gt-tabs notranslate" translate="no">${tabs().map(([k,v])=>`<button type="button" data-tab="${k}" class="${s.tab===k?"active":""}">${v}</button>`).join("")}</div><p id="gtStatus" class="gt-status" role="status" aria-live="polite">${s.loading?"正在載入資料…":"資料已載入"}</p><div id="gtPanel"></div><div class="gt-source">資料來源：<a href="https://github.com/sekai-world/sekai-master-db-diff" target="_blank" rel="noopener">日服</a> · <a href="https://github.com/sekai-world/sekai-master-db-tc-diff" target="_blank" rel="noopener">台服</a> · <a href="https://github.com/sekai-world/sekai-master-db-en-diff" target="_blank" rel="noopener">國際服</a> · <a href="https://github.com/sekai-world/sekai-master-db-kr-diff" target="_blank" rel="noopener">韓服</a> · <a href="https://github.com/sekai-world/sekai-master-db-cn-diff" target="_blank" rel="noopener">簡中服</a><br>資料庫內容依各服上游更新；估算結果不等於遊戲內最終結果。</div>`;
  $("#gtRegion").addEventListener("change",async e=>{const next=e.target.value;if(!REGION_REPOSITORIES[next]||next===s.region)return;save();s.region=next;applyRegionState(next);currentHonorCollection=null;s.tab="cards";s.q="";s.character="";s.unit="";s.attr="";s.rarity="";s.event="";s.songId="";s.difficulty="expert";save();render();await load()});
@@ -142,6 +141,7 @@ function panel(){
 
 function click(e){
  const root=$("#gameToolsRoot");
+ if(e.target.closest("[data-record-more]")){s.recordLimit+=100;const content=$("#gtRecordsContent");if(content)content.innerHTML=recordContent();return}
  const honorSync=e.target.closest("[data-honor-sync]");if(honorSync){syncGameHonors();return}
  const scoreDifficulty=e.target.closest("[data-score-difficulty]");if(scoreDifficulty){s.difficulty=scoreDifficulty.dataset.scoreDifficulty;panel();return}
  const preview=e.target.closest("[data-training-preview]");if(preview){const id=preview.dataset.trainingPreview,selected=card(id),image=preview.closest(".gt-card")?.querySelector(".gt-card-image");if(!selected||!image)return;const trained=preview.dataset.trained!=="true";image.dataset.trained=String(trained);image.dataset.fallbackIndex="0";image.dataset.fallbackTried="";image.hidden=false;image.src=trained?cardTrainingImageUrl(selected):cardImageUrl(selected);preview.dataset.trained=String(trained);preview.textContent=trained?"查看未特訓":"查看特訓後";return}
