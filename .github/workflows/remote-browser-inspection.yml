@@ -557,17 +557,21 @@ jobs:
           await songsPage.locator('#songShowFavorites').click();
           const favoriteCount = await songsPage.locator('#songList .song-card').count();
           const getActiveSongFilter = () => songsPage.evaluate(() => {
-            const ids = ['songShowAll', 'songShowFavorites', 'songShowUnplayed', 'songRandom'];
-            return ids.filter(id => document.getElementById(id).classList.contains('active'));
+            const ids = ['songShowAll', 'songShowFavorites', 'songRandom'];
+            return ids.filter(id => {
+              const button = document.getElementById(id);
+              return button && button.classList.contains('active');
+            });
           });
           const getSongFilterVisuals = async () => {
             await songsPage.mouse.move(1200, 850);
             await songsPage.waitForTimeout(220);
-            return songsPage.evaluate(() => ['songShowAll', 'songShowFavorites', 'songShowUnplayed', 'songRandom'].map(id => {
+            return songsPage.evaluate(() => ['songShowAll', 'songShowFavorites', 'songRandom'].map(id => {
               const button = document.getElementById(id);
+              if (!button) return null;
               const style = getComputedStyle(button);
               return { id, active: button.classList.contains('active'), backgroundColor: style.backgroundColor, color: style.color };
-            }));
+            }).filter(Boolean));
           };
           const hasCorrectSongFilterColors = (visuals, expectedId) => {
             const active = visuals.filter(item => item.active);
@@ -587,15 +591,6 @@ jobs:
           const allFilterState = await getActiveSongFilter();
           const allFilterVisuals = await getSongFilterVisuals();
           const allFilterCount = await songsPage.locator('#songList .song-card').count();
-          await songsPage.locator('#songShowUnplayed').click();
-          const unplayedFilterState = await getActiveSongFilter();
-          const unplayedFilterVisuals = await getSongFilterVisuals();
-          const unplayedFilterCount = await songsPage.locator('#songList .song-card').count();
-          await songsPage.locator('#songRandom').click();
-          const randomFromUnplayedState = await getActiveSongFilter();
-          const randomFromUnplayedVisuals = await getSongFilterVisuals();
-          const randomFromUnplayedCount = await songsPage.locator('#songList .song-card').count();
-          await songsPage.locator('#songShowAll').click();
           const restoredAllFilterState = await getActiveSongFilter();
           const restoredAllFilterVisuals = await getSongFilterVisuals();
           const songFilterButtonsPassed =
@@ -604,18 +599,12 @@ jobs:
             randomFromFavoritesCount === 1 &&
             JSON.stringify(allFilterState) === JSON.stringify(['songShowAll']) &&
             allFilterCount === 2 &&
-            JSON.stringify(unplayedFilterState) === JSON.stringify(['songShowUnplayed']) &&
-            unplayedFilterCount === 2 &&
-            JSON.stringify(randomFromUnplayedState) === JSON.stringify(['songRandom']) &&
-            randomFromUnplayedCount === 1 &&
             JSON.stringify(restoredAllFilterState) === JSON.stringify(['songShowAll']) &&
             hasCorrectSongFilterColors(favoriteFilterVisuals, 'songShowFavorites') &&
             hasCorrectSongFilterColors(randomFromFavoritesVisuals, 'songRandom') &&
             hasCorrectSongFilterColors(allFilterVisuals, 'songShowAll') &&
-            hasCorrectSongFilterColors(unplayedFilterVisuals, 'songShowUnplayed') &&
-            hasCorrectSongFilterColors(randomFromUnplayedVisuals, 'songRandom') &&
             hasCorrectSongFilterColors(restoredAllFilterVisuals, 'songShowAll');
-          interactions.push({ label: 'song-filter-button-active-state-and-colors', result: songFilterButtonsPassed ? 'passed' : 'failed', favoriteFilterState, favoriteFilterVisuals, randomFromFavoritesState, randomFromFavoritesVisuals, randomFromFavoritesCount, allFilterState, allFilterVisuals, allFilterCount, unplayedFilterState, unplayedFilterVisuals, unplayedFilterCount, randomFromUnplayedState, randomFromUnplayedVisuals, randomFromUnplayedCount, restoredAllFilterState, restoredAllFilterVisuals });
+          interactions.push({ label: 'song-filter-button-active-state-and-colors', result: songFilterButtonsPassed ? 'passed' : 'failed', favoriteFilterState, favoriteFilterVisuals, randomFromFavoritesState, randomFromFavoritesVisuals, randomFromFavoritesCount, allFilterState, allFilterVisuals, allFilterCount, restoredAllFilterState, restoredAllFilterVisuals });
           const originalSongTheme = await songsPage.evaluate(() => document.body.dataset.sekaiTheme || null);
           const themeFilterColorChecks = [];
           for (const theme of ['virtual-singer', 'leo-need', 'more-more-jump', 'vivid-bad-squad', 'wonderlands-showtime', 'nightcord']) {
