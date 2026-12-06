@@ -1,3 +1,4 @@
+import { createPlayHistoryStore } from "./src/data/play-history.mjs";
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
   jp: "sekai-master-db-diff",
@@ -17,6 +18,7 @@ const STORAGE = {
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
 const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, favorites: new Set(), records: {}, playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
+const playHistoryStore = createPlayHistoryStore();
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
 function encodePlaylist(value){return btoa(unescape(encodeURIComponent(JSON.stringify(value))))}
@@ -454,10 +456,7 @@ $("#songList").addEventListener("click", (event) => {
     const result = $("select[data-role=record-status]", card)?.value || "";
     if (!song || !difficulty || !result) return window.PJSEKAI?.toast("請先選擇難度與遊玩結果");
     const chart = getCharts(songId).find((item) => item.musicDifficulty === difficulty);
-    const history = readStorage(STORAGE.playHistory, []);
-    const entries = Array.isArray(history) ? history : [];
-    entries.push({
-      id: crypto.randomUUID(),
+    const saved = playHistoryStore.add({
       region: $("#songRegion").value,
       songId,
       songTitle: song.title,
@@ -466,9 +465,11 @@ $("#songList").addEventListener("click", (event) => {
       result,
       playedAt: new Date().toISOString()
     });
-    if (writeStorage(STORAGE.playHistory, entries.slice(-1000))) {
+    if (saved.ok) {
       window.dispatchEvent(new Event("pjsk:play-history-updated"));
       window.PJSEKAI?.toast("已新增一筆單次遊玩紀錄");
+    } else {
+      window.PJSEKAI?.toast("遊玩紀錄儲存失敗");
     }
   }
 });
