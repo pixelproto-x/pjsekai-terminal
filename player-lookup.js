@@ -245,26 +245,41 @@ function renderProfile(result) {
   const syncMusicRecords = async () => {
     recordImportButton.disabled = true;
     recordImportStatus.textContent = "正在讀取 Haruki 公開歌曲成績……";
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 25000);
     try {
       let existing = {};
       try { existing = JSON.parse(localStorage.getItem("pjskSongRecords") || "{}") || {}; } catch {}
-      let imported = importPublicMusicResults(result.data, existing, Date.now(), result.region);
-      if (!imported.imported) {
-        const endpoint = "https://suite-api.haruki.seiunx.com/public/" +
-          encodeURIComponent(result.region) + "/suite/" + encodeURIComponent(result.uid) +
-          "?key=userMusicResults%2CuserMusics%2Cupload_time";
-        const response = await fetch(endpoint, {
+      const endpoint = "https://suite-api.haruki.seiunx.com/public/" +
+        encodeURIComponent(result.region) + "/suite/" + encodeURIComponent(result.uid) +
+        "?key=userMusicResults,userMusics,upload_time";
+      let response;
+      try {
+        response = await fetch(endpoint, {
           headers: { Accept: "application/json" },
           cache: "no-store",
           credentials: "omit",
-          redirect: "error"
+          signal: controller.signal
         });
-        if (response.status === 403) throw new Error("這個帳號尚未在 Haruki 開啟 Suite 公開 API");
-        if (response.status === 404) throw new Error("Haruki 找不到這個玩家的公開 Suite 資料，請確認已上傳資料並開啟公開 API");
-        if (response.status === 429) throw new Error("Haruki 查詢次數過多，請稍後再試");
-        if (!response.ok) throw new Error("Haruki 公開 API 回應錯誤：" + response.status);
-        const payload = await response.json();
-        imported = importPublicMusicResults(payload, existing, Date.now(), result.region);
+      } catch (error) {
+        if (error?.name === "AbortError") throw new Error("Haruki 公開 API 連線逾時，請稍後再試");
+        throw new Error("無法連線到 Haruki 公開 API，可能是網路、CORS 或上游連線問題：" + (error?.message || "未知錯誤"));
+      }
+      if (response.status === 401) throw new Error("Haruki 拒絕這次公開 API 請求（401）");
+      if (response.status === 403) throw new Error("這個帳號尚未在 Haruki 開啟 Suite 公開 API");
+      if (response.status === 404) throw new Error("Haruki 找不到這個玩家的公開 Suite 資料，請確認已上傳資料並開啟公開 API");
+      if (response.status === 429) throw new Error("Haruki 查詢次數過多，請稍後再試");
+      if (!response.ok) throw new Error("Haruki 公開 API 回應錯誤：" + response.status);
+      let payload;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error("Haruki 回傳的內容不是有效 JSON");
+      }
+      let imported = importPublicMusicResults(payload, existing, Date.now(), result.region);
+      if (!imported.imported) {
+        const profileFallback = importPublicMusicResults(result.data, existing, Date.now(), result.region);
+        if (profileFallback.imported) imported = profileFallback;
       }
       if (!imported.imported) {
         throw new Error(imported.available
@@ -279,6 +294,7 @@ function renderProfile(result) {
     } catch (error) {
       recordImportStatus.textContent = "同步失敗：" + error.message;
     } finally {
+      window.clearTimeout(timeoutId);
       recordImportButton.disabled = false;
     }
   };
