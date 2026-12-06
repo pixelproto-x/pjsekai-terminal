@@ -2,6 +2,12 @@ const STORAGE_KEY = "pjskSongPlayHistoryV1";
 const RESULTS = new Set(["clear", "fc", "ap"]);
 const DIFFICULTIES = new Set(["easy", "normal", "hard", "expert", "master", "append"]);
 
+function normalizeLevel(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const level = Number(value);
+  return Number.isFinite(level) ? level : null;
+}
+
 function parseEntries(value) {
   if (!Array.isArray(value)) return [];
   return value.filter(item => item && typeof item === "object" && !Array.isArray(item)).map(item => ({
@@ -11,7 +17,7 @@ function parseEntries(value) {
     songId: Number(item.songId),
     songTitle: String(item.songTitle || ""),
     difficulty: String(item.difficulty || "").toLowerCase(),
-    level: Number.isFinite(Number(item.level)) ? Number(item.level) : null,
+    level: normalizeLevel(item.level),
     result: String(item.result || "").toLowerCase(),
     playedAt: String(item.playedAt || "")
   })).filter(item => item.id && Number.isInteger(item.songId) && item.songId > 0 && DIFFICULTIES.has(item.difficulty) && RESULTS.has(item.result) && Number.isFinite(Date.parse(item.playedAt)));
@@ -42,7 +48,7 @@ export function createPlayHistoryStore(storage = globalThis.localStorage, makeId
       songId: Number(entry.songId),
       songTitle: String(entry.songTitle || ""),
       difficulty: String(entry.difficulty || "").toLowerCase(),
-      level: Number.isFinite(Number(entry.level)) ? Number(entry.level) : null,
+      level: normalizeLevel(entry.level),
       result: String(entry.result || "").toLowerCase(),
       playedAt: String(entry.playedAt || new Date().toISOString())
     };
@@ -67,7 +73,7 @@ export function createPlayHistoryStore(storage = globalThis.localStorage, makeId
       songId: Number(changes.songId ?? current.songId),
       songTitle: String(changes.songTitle ?? current.songTitle),
       difficulty: String(changes.difficulty ?? current.difficulty).toLowerCase(),
-      level: Number.isFinite(Number(changes.level ?? current.level)) ? Number(changes.level ?? current.level) : null,
+      level: normalizeLevel(changes.level ?? current.level),
       result: String(changes.result ?? current.result).toLowerCase(),
       playedAt: String(changes.playedAt ?? current.playedAt)
     };
