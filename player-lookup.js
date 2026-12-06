@@ -244,29 +244,37 @@ function renderProfile(result) {
   const recordImportStatus = createNode("p", "player-record-import-status", "玩家資料載入後會自動同步公開歌曲最佳成績。");
   const syncMusicRecords = async () => {
     recordImportButton.disabled = true;
-    recordImportStatus.textContent = "正在同步公開歌曲成績……";
+    recordImportStatus.textContent = "正在讀取 Haruki 公開歌曲成績……";
     try {
       let existing = {};
       try { existing = JSON.parse(localStorage.getItem("pjskSongRecords") || "{}") || {}; } catch {}
       let imported = importPublicMusicResults(result.data, existing, Date.now(), result.region);
-      if (!imported.available || !imported.imported) {
-        const endpoint = "https://pjsekai-player-api.a0983439343.workers.dev/api/" +
-          encodeURIComponent(result.region) + "/user/" + encodeURIComponent(result.uid) + "/music-results";
-        const response = await fetch(endpoint);
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "MUSIC_RESULTS_UNAVAILABLE");
-        if (!Array.isArray(payload.data) || !payload.data.length) {
-          throw new Error("公開玩家資料沒有提供可匯入的歌曲成績");
-        }
-        imported = importPublicMusicResults(payload.data, existing, Date.now(), result.region);
+      if (!imported.imported) {
+        const endpoint = "https://suite-api.haruki.seiunx.com/public/" +
+          encodeURIComponent(result.region) + "/suite/" + encodeURIComponent(result.uid) +
+          "?key=userMusicResults%2CuserMusics%2Cupload_time";
+        const response = await fetch(endpoint, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error"
+        });
+        if (response.status === 403) throw new Error("這個帳號尚未在 Haruki 開啟 Suite 公開 API");
+        if (response.status === 404) throw new Error("Haruki 找不到這個玩家的公開 Suite 資料，請確認已上傳資料並開啟公開 API");
+        if (response.status === 429) throw new Error("Haruki 查詢次數過多，請稍後再試");
+        if (!response.ok) throw new Error("Haruki 公開 API 回應錯誤：" + response.status);
+        const payload = await response.json();
+        imported = importPublicMusicResults(payload, existing, Date.now(), result.region);
       }
-      if (!imported.available || !imported.imported) {
-        throw new Error("公開資料中沒有可辨識的歌曲最佳成績");
+      if (!imported.imported) {
+        throw new Error(imported.available
+          ? "Haruki 有回傳資料，但其中沒有可辨識的 Clear、Full Combo 或 All Perfect 成績"
+          : "目前取得的資料沒有歌曲成績；請先將遊戲資料上傳至 Haruki，並開啟 Suite 公開 API");
       }
       localStorage.setItem("pjskSongRecords", JSON.stringify(imported.records));
       window.PJSEKAI?.refreshCloudSongData?.();
-      window.dispatchEvent(new CustomEvent("pjsk:song-records-imported", { detail: { imported: imported.imported, skipped: imported.skipped } }));
-      recordImportStatus.textContent = "已同步 " + imported.imported + " 筆歌曲難度成績，略過 " + imported.skipped + " 筆無效或未遊玩資料。";
+      window.dispatchEvent(new CustomEvent("pjsk:song-records-imported", { detail: { imported: imported.imported, skipped: imported.skipped, region: result.region } }));
+      recordImportStatus.textContent = "已同步 " + imported.imported + " 筆歌曲難度成績，略過 " + imported.skipped + " 筆無效資料。";
       window.PJSEKAI?.toast?.("歌曲最佳成績同步完成");
     } catch (error) {
       recordImportStatus.textContent = "同步失敗：" + error.message;
