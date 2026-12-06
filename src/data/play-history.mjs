@@ -73,7 +73,7 @@ export function createPlayHistoryStore(storage = globalThis.localStorage, makeId
       songId: Number(changes.songId ?? current.songId),
       songTitle: String(changes.songTitle ?? current.songTitle),
       difficulty: String(changes.difficulty ?? current.difficulty).toLowerCase(),
-      level: normalizeLevel(changes.level ?? current.level),
+      level: normalizeLevel(Object.prototype.hasOwnProperty.call(changes, "level") ? changes.level : current.level),
       result: String(changes.result ?? current.result).toLowerCase(),
       playedAt: String(changes.playedAt ?? current.playedAt)
     };
