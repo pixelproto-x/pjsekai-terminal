@@ -118,3 +118,32 @@ test("chart proxy tries the backup mirror before falling back to JP", async () =
   assert.equal(requested.length, 2);
   assert.match(await response.text(), /#BPM 128/);
 });
+
+
+test("chart SVG fallback proxies Moesekai and rewrites note sprites to reachable assets", async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">
+    <image href="/notes_new/custom01/notes_0.png" />
+    <image href="https://charts-new.unipjsk.com/moe/notes_new/custom01/notes_1.png" />
+    <symbol id="notes-0-middle"><image href="/notes_new/custom01/notes_2.png" /></symbol>
+    <rect width="-12" height="-8" />
+  </svg>`;
+  let requestedUrl = "";
+  const response = await worker.fetch(new Request("https://worker.test/api/chart-svg/696/easy", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async (url) => {
+      requestedUrl = String(url);
+      return new Response(svg, { status: 200, headers: { "content-type": "image/svg+xml" } });
+    },
+  });
+  const body = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(requestedUrl, "https://pjsk.moe/chart-svg/696/easy.svg");
+  assert.ok(response.headers.get("content-type").includes("image/svg+xml"));
+  assert.equal(response.headers.get("x-chart-source-host"), "pjsk.moe");
+  assert.ok(body.includes("https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/notes_0.png"));
+  assert.ok(body.includes("https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/notes_1.png"));
+  assert.ok(!body.includes("charts-new.unipjsk.com"));
+  assert.ok(body.includes('preserveAspectRatio="none"'));
+  assert.ok(body.includes('width="0"') && body.includes('height="0"'));
+});
