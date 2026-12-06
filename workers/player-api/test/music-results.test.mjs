@@ -40,3 +40,26 @@ test("public music results route rejects unsupported regions and malformed UIDs"
   }), { FETCH: async () => new Response("{}", { status: 200 }) });
   assert.equal(response.status, 404);
 });
+
+test("public music results route serves the selected region for all five servers", async () => {
+  for (const region of ["jp", "tw", "en", "kr", "cn"]) {
+    let requested = "";
+    const response = await worker.fetch(new Request(
+      `https://worker.example/api/${region}/user/123456/music-results`,
+      { headers: { Origin: ALLOWED_ORIGIN } },
+    ), {
+      FETCH: async (url) => {
+        requested = String(url);
+        return Response.json({
+          userMusicResults: [{ musicId: 10, musicDifficulty: "expert", playCount: 2, allPerfectFlg: true }],
+        });
+      },
+    });
+    assert.equal(response.status, 200, region);
+    assert.equal(requested, `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userMusicResults`);
+    const payload = await response.json();
+    assert.equal(payload.region, region);
+    assert.equal(payload.data[0].musicId, 10);
+    assert.equal(payload.data[0].allPerfectFlg, true);
+  }
+});
