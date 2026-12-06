@@ -94,6 +94,6 @@ assert.match(js, /\$\("#songRandom"\)\.addEventListener\("click"/, "random selec
 assert.match(js, /state\.randomId = null;[\s\S]*?const songs = visibleSongs\(\)/, "repeated random selections start from the full currently filtered song list");
 assert.match(js, /syncSongFilterButtons\(\);[\s\S]*?saveSongView\(\);[\s\S]*?renderSongs\(\);/, "random selection synchronizes button state before rendering");
 
-assert.match(chartRendererJs, /raw\\.githubusercontent\\.com\\/StarMoe-org\\/Moesekai/, "chart note sprites use the verified Moesekai public mirror instead of the retired unipjsk CDN");
-assert.match(js, /raw\\.githubusercontent\\.com/, "inline chart SVG sanitizer permits the exact note sprite host");
-assert.match(js, /Moesekai \\(pjsk\\.moe\\)/, "chart viewer credits the public note sprite source");
+assert.ok(chartRendererJs.includes("https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01"), "chart note sprites use the verified Moesekai public mirror instead of the retired unipjsk CDN");
+assert.ok(js.includes("raw.githubusercontent.com"), "inline chart SVG sanitizer permits the exact note sprite host");
+assert.ok(js.includes("Moesekai (pjsk.moe)"), "chart viewer credits the public note sprite source");
