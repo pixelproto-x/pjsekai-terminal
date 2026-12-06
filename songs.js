@@ -108,6 +108,25 @@ let chartRenderRequest = 0;
 const chartScorePromises = new Map();
 const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-local-rust-wasm-chart-v10";
 
+async function fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion) {
+  const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/" + String(Number(musicId)) + "/" + difficulty;
+  try {
+    const response = await fetch(url, { cache: "force-cache" });
+    if (!response.ok) return null;
+    const svgText = await response.text();
+    if (!svgText || !svgText.includes("<svg")) return null;
+    return {
+      svgText,
+      sourceType: "svg",
+      assetRegion: selectedAssetRegion,
+      assetHost: response.headers.get("x-chart-source-host") || "pjsk.moe",
+      url,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchChartScore(musicId, difficulty, region) {
   const key = region + ":" + Number(musicId) + ":" + difficulty;
   if (chartScorePromises.has(key)) return chartScorePromises.get(key);
@@ -117,17 +136,21 @@ async function fetchChartScore(musicId, difficulty, region) {
     const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/" + selectedAssetRegion + "/" + paddedMusicId + "/" + difficulty;
     const response = await fetch(url, { cache: "force-cache" });
     if (!response.ok) {
+      const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
+      if (fallback) return fallback;
       let detail = "";
       try {
         const payload = await response.json();
         detail = payload.error === "CHART_NOT_FOUND"
-          ? "目前公開鏡像都沒有這個難度的譜面檔"
+          ? "公開 SUS 鏡像與 SVG 備援都沒有這個難度的譜面"
           : payload.error || "";
       } catch {}
       throw new Error("找不到這首歌的公開譜面檔。" + (detail ? "（" + detail + "）" : "（HTTP " + response.status + "）"));
     }
     const susText = await response.text();
     if (!susText || (!susText.includes("#BPM") && !susText.includes("#00002"))) {
+      const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
+      if (fallback) return fallback;
       throw new Error("譜面來源回傳的內容不是有效的 SUS 檔");
     }
     return {
@@ -231,21 +254,26 @@ async function openChartViewer(song, chart) {
     const region = $("#songRegion").value;
     const score = await fetchChartScore(song.id, difficulty, region);
     if (requestId !== chartRenderRequest) return;
-    loading.textContent = "正在繪製完整譜面…";
-    const renderer = await import(CHART_RENDERER_MODULE);
-    const svgText = await renderer.renderProjectSekaiChart({
-      susText: score.susText,
-      title: song.title,
-      difficulty,
-      playLevel: chart.playLevel,
-      musicId: song.id,
-    });
+    loading.textContent = score.svgText ? "正在載入備援譜面…" : "正在繪製完整譜面…";
+    let svgText = score.svgText;
+    if (!svgText) {
+      const renderer = await import(CHART_RENDERER_MODULE);
+      svgText = await renderer.renderProjectSekaiChart({
+        susText: score.susText,
+        title: song.title,
+        difficulty,
+        playLevel: chart.playLevel,
+        musicId: song.id,
+      });
+    }
     if (requestId !== chartRenderRequest) return;
     mountChartSvg(svgText, content);
     content.hidden = false;
     loading.hidden = true;
     const sourceLabel = $(".song-chart-footer span:first-child", modal);
-    if (sourceLabel) sourceLabel.textContent = "譜面資料：" + (score.assetRegion === "jp" ? "日服" : REGION_NAMES[score.assetRegion] || score.assetRegion) + "官方素材鏡像";
+    if (sourceLabel) sourceLabel.textContent = score.sourceType === "svg"
+      ? "譜面資料：Moesekai SVG 備援"
+      : "譜面資料：" + (score.assetRegion === "jp" ? "日服" : REGION_NAMES[score.assetRegion] || score.assetRegion) + "官方素材鏡像";
   } catch (error) {
     if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
