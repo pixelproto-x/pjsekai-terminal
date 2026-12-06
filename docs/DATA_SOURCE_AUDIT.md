@@ -4,14 +4,11 @@
 
 - 網站前端部署於 GitHub Pages。
 - 玩家資料請求經由 `https://pjsekai-player-api.a0983439343.workers.dev`。
-- 歌曲成績同步使用 Worker 的 `/api/{region}/user/{uid}/music-results` 路由，讀取 Haruki Suite 公開欄位 `userMusicResults`。
 - Worker 使用 Cloudflare Workers Free 一般執行環境，不需要 Containers 或 Durable Objects。
 - 台服優先使用 HiSekai 公開玩家資料端點，並以 Haruki 公開 Suite API 作為備援。
 - 日服、國際服、韓服、簡中服使用 Haruki 公開 Suite API。
 - 自動判斷伺服器會檢查五服；若多服同時找到相同 UID 或任一區服無法判斷，會回報不確定，不會猜測。
 - 玩家資料查詢不要求訪客提供遊戲密碼。
-- 歌曲成績同步只讀取使用者已上傳到 Haruki 並允許 Suite 公開 API 存取的資料；使用者必須先在 Haruki 上傳遊戲資料並開啟公開 API。
-- `userMusicResults` 表示每首歌曲各難度的最佳成績，不代表每一次 Live 的逐次歷史紀錄。網站只合併 Clear、FC、AP 與最高分，不會偽造逐場紀錄。
 - 歌曲頁可手動新增單次遊玩紀錄，保存伺服器、歌曲、難度、譜面等級、結果與時間；遊戲工具中的「遊玩紀錄」可新增、查看、編輯、刪除及篩選紀錄。資料沿用 `pjskSongPlayHistoryV1`，登入 Google 後可透過既有帳號同步。這不是遊戲自動回傳資料，因公開上游沒有逐場 Live 歷史欄位。
 
 ## 帳號同步
