@@ -291,7 +291,7 @@ assert.ok(!sharedStyles.includes("select:not(.server-picker-native)::picker(sele
 assert.ok(sharedStyles.includes("#gameToolsRoot input:not([type=checkbox])"), "game tools inputs receive the shared clickable input hitbox");
 assert.ok(sharedStyles.includes(".player-workspace-tools input"), "player workspace inputs receive the shared clickable input hitbox");
 const gameToolsCss = await readFile(new URL("../../game-tools.css", import.meta.url), "utf8");
-assert.ok(sharedStyles.includes("select:not(.server-picker-native){") && sharedStyles.includes("appearance:auto!important;"), "player filters use the same reliable native picker behavior");
+assert.ok(sharedStyles.includes("select:not(.server-picker-native):not(.song-playlist-target){") && sharedStyles.includes("appearance:auto!important;"), "player filters use the same reliable native picker behavior");
 assert.ok(sharedStyles.includes(".player-workspace-tools input"), "player workspace search hit target is restored");
 assert.ok(sharedStyles.includes("#gameToolsRoot input:not([type=checkbox])"), "game tool search hit target is restored");
 
