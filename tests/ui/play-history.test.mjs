@@ -19,7 +19,7 @@ test("game tools exposes a complete single-play history manager", () => {
 
 test("song cards and game tools share the same persistent play history store", () => {
   assert.match(songs, /createPlayHistoryStore/);
-  assert.match(songs, /playHistoryStore.add(/);
+  assert.match(songs, /playHistoryStore\\.add\\(/);
   assert.match(gameTools, /createPlayHistoryStore/);
   assert.ok(accountSync.includes('"pjskSongPlayHistoryV1"'));
 });
