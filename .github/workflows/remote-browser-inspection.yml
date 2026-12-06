@@ -471,6 +471,7 @@ jobs:
             chartAssetResponses
           });
           if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
+          await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.includes('chart') || item.label.includes('moe')) }, null, 2));
 
           const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
           const songCount = await songsPage.locator('#songList .song-card').count();
@@ -478,7 +479,15 @@ jobs:
           await songsPage.waitForTimeout(200);
           const searchCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songSearch').fill('');
-          await songsPage.locator('#songDifficulty').selectOption('expert');
+          const songDifficultyPicker = songsPage.locator('.styled-select[data-styled-select-for="songDifficulty"]');
+          await songDifficultyPicker.locator('.styled-select-trigger').click();
+          await songsPage.waitForFunction(() => {
+            const wrapper = document.querySelector('.styled-select[data-styled-select-for="songDifficulty"]');
+            const trigger = wrapper?.querySelector('.styled-select-trigger');
+            const menu = wrapper?.querySelector('.styled-select-menu');
+            return trigger?.getAttribute('aria-expanded') === 'true' && menu && !menu.hidden;
+          }, null, { timeout: 5000 });
+          await songDifficultyPicker.locator('.styled-select-option').nth(4).evaluate(option => option.click());
           const difficultyCount = await songsPage.locator('#songList .song-card').count();
           const firstSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
           await firstSong.locator('[data-action="favorite"]').click();
