@@ -228,13 +228,13 @@ function renderSongs() {
       : allCharts;
     const chartMarkup = charts.map((chart) => {
       const key = recordKey(song.id, chart.musicDifficulty);
-      const status = state.records[key]?.status || "";
+      const status = getSongRecord(song.id, chart.musicDifficulty).status || "";
       const statusLabels = { clear: "Clear", fc: "Full Combo", ap: "All Perfect" };
       const statusMarkup = statusLabels[status] ? '<small class="song-best-status status-' + status + '">' + statusLabels[status] + '</small>' : "";
       return '<span class="song-difficulty difficulty-' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + ' <strong>' + chart.playLevel + '</strong>' + statusMarkup + '</span>';
     }).join("");
     const firstChart = charts[0]?.musicDifficulty || "expert";
-    const currentStatus = state.records[recordKey(song.id, firstChart)]?.status || "";
+    const currentStatus = getSongRecord(song.id, firstChart).status || "";
     const seconds = Number(song.secForMusicScoreMaker);
     const duration = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0") : "時間未提供";
     return '<article class="song-card" data-song-id="' + song.id + '">' +
