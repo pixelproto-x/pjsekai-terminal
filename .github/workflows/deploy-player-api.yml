@@ -62,3 +62,23 @@ jobs:
               throw new Error("The Worker does not advertise all five regions.");
             }
           '
+      - name: Verify public music-results proxy route
+        env:
+          WORKER_URL: https://pjsekai-player-api.a0983439343.workers.dev
+        run: |
+          status=$(curl --silent --show-error --max-time 20 -o music-results.json -w "%{http_code}" \
+            -H "Origin: https://pixelproto-x.github.io" \
+            "$WORKER_URL/api/tw/user/123456/music-results")
+          node -e '
+            const fs = require("node:fs");
+            const payload = JSON.parse(fs.readFileSync("music-results.json", "utf8"));
+            const status = Number(process.env.STATUS);
+            const allowedErrors = ["MUSIC_RESULTS_NOT_AVAILABLE", "PLAYER_NOT_FOUND", "PROFILE_NOT_PUBLIC", "RATE_LIMITED", "UPSTREAM_UNAVAILABLE"];
+            if (status === 200 && Array.isArray(payload.data)) process.exit(0);
+            if ([403, 404, 429, 502].includes(status) && payload.region === "tw" && allowedErrors.includes(payload.error)) process.exit(0);
+            throw new Error("Unexpected music-results proxy response: " + status + " " + JSON.stringify(payload));
+          ' STATUS="$status"
+          test "$(grep -i '^access-control-allow-origin:' <(curl --silent --show-error --max-time 20 -D - -o /dev/null \
+            -H "Origin: https://pixelproto-x.github.io" \
+            "$WORKER_URL/api/tw/user/123456/music-results") | tr -d '\r' | tail -n 1 | cut -d ' ' -f 2-)" = "https://pixelproto-x.github.io"
+          '
