@@ -97,7 +97,7 @@ test("routes explicit profile requests to the selected region without cross-regi
     if (region === "tw") {
       assert.equal(requested[0], "https://api.hisekai.org/tw/user/123456/profile");
     } else {
-      assert.equal(requested[0], `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`);
+      assert.equal(requested[0], `https://haruki.seiunx.com/public/${region}/suite/123456?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`);
     }
     assert.equal(requested.length, 1);
   }
