@@ -27,11 +27,24 @@ function json(body, status, origin, { cacheSeconds = 0, extraHeaders = {} } = {}
 
 function candidates(region, uid, env) {
   const encodedUid = encodeURIComponent(uid);
-  const list = [{
+  const list = [];
+
+  // HiSekai can retrieve Taiwan player profiles directly by UID, without
+  // requiring the player to upload a public Haruki profile. Keep it first
+  // for TW; the unified Worker response envelope stays identical.
+  if (region === "tw") {
+    list.push({
+      name: "HiSekai",
+      url: `https://api.hisekai.org/tw/user/${encodedUid}/profile`,
+      headers: {},
+    });
+  }
+
+  list.push({
     name: "Haruki Public",
     url: `https://suite-api.haruki.seiunx.com/public/${region}/suite/${encodedUid}?key=${PUBLIC_PROFILE_KEYS}`,
     headers: {},
-  }];
+  });
 
   // Optional legacy provider credentials remain server-side if already set.
   if (env.HARUKI_TOKEN) {
