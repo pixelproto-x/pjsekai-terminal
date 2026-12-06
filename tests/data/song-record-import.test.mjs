@@ -86,3 +86,46 @@ test("imports the Cloudflare Worker music-results response shape", () => {
   assert.equal(result.records["tw:72:append"].status, "ap");
   assert.equal(result.records["tw:72:append"].score, 7200);
 });
+
+
+test("canonical results take precedence and legacy data only fills missing charts", () => {
+  const result = importPublicMusicResults({
+    data: {
+      userMusicResults: [
+        { musicId: 81, musicDifficultyType: "master", playResult: "clear", highScore: 8100 },
+      ],
+      userMusics: [{
+        musicId: 81,
+        userMusicDifficultyStatuses: [
+          { musicDifficultyType: "master", fullPerfectFlg: true, highScore: 9999 },
+          { musicDifficultyType: "expert", fullComboFlg: true, highScore: 8200 },
+        ],
+      }],
+    },
+  }, {}, 9000, "tw");
+  assert.equal(result.imported, 2);
+  assert.equal(result.records["tw:81:master"].status, "clear");
+  assert.equal(result.records["tw:81:master"].score, 8100);
+  assert.equal(result.records["tw:81:expert"].status, "fc");
+});
+
+test("deduplicates repeated chart rows while keeping the best status and highest score", () => {
+  const result = importPublicMusicResults([
+    { musicId: 91, musicDifficultyType: "expert", playResult: "clear", highScore: 1000 },
+    { musicId: 91, musicDifficultyType: "expert", fullPerfectFlg: true, highScore: 900 },
+    { musicId: 91, musicDifficultyType: "expert", fullComboFlg: true, highScore: 1500 },
+  ], {}, 10000, "jp");
+  assert.equal(result.imported, 1);
+  assert.equal(result.records["jp:91:expert"].status, "ap");
+  assert.equal(result.records["jp:91:expert"].score, 1500);
+});
+
+test("accepts direct result arrays inside the Worker data wrapper", () => {
+  const result = importPublicMusicResults({
+    data: [
+      { musicId: 101, musicDifficultyType: 5, fullComboFlg: true, highScore: 10100 },
+    ],
+  }, {}, 11000, "tw");
+  assert.equal(result.imported, 1);
+  assert.equal(result.records["tw:101:master"].status, "fc");
+});
