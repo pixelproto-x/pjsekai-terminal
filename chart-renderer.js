@@ -25,7 +25,7 @@ export async function renderProjectSekaiChart({ susText, title, difficulty, play
   let score;
   let drawing;
   try {
-    score = Score.load(susText);
+    score = Score.fromSus(susText);
     if (title) score.setMetaField("title", String(title));
     if (difficulty) score.setMetaField("difficulty", String(difficulty).toUpperCase());
     if (playLevel != null) score.setMetaField("playlevel", String(playLevel));
