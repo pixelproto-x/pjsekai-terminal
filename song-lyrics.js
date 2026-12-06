@@ -114,7 +114,7 @@ function writeMachineTranslationCache(key, value) {
 async function translateLyricsLines(lines, locale, sourceLocale) {
   const sourceTexts = lines.map(line => String(sourceLocale === "zh-CN" ? line["zh-CN"] || "" : line.japanese || ""));
   if (sourceTexts.some(value => !value.trim())) throw new Error("部分歌詞缺少可翻譯的原文");
-  const target = locale === "zh-TW" ? "zh-TW" : locale === "en-US" ? "en" : "ko";
+  const target = locale === "zh-CN" ? "zh-CN" : locale === "zh-TW" ? "zh-TW" : locale === "en-US" ? "en" : "ko";
   const translateBatch = async texts => {
     const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(sourceLocale === "zh-CN" ? "zh-CN" : "ja") + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(texts.join("\n"));
     const response = await fetch(url, { cache: "no-store" });
