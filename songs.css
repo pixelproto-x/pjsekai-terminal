@@ -194,12 +194,14 @@
 
 /* Song controls: themed customizable dropdowns with a short open/close motion */
 .page[data-page="songs"] .songs-toolbar select,
-.page[data-page="songs"] .song-record select{
+.page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target{
   cursor:pointer;
 }
 @supports (appearance:base-select){
   .page[data-page="songs"] .songs-toolbar select,
-  .page[data-page="songs"] .song-record select{
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target{
     appearance:base-select;
     -webkit-appearance:base-select;
     display:flex;
@@ -209,7 +211,8 @@
     padding-inline:12px 10px;
   }
   .page[data-page="songs"] .songs-toolbar select::picker(select),
-  .page[data-page="songs"] .song-record select::picker(select){
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target::picker(select){
     appearance:base-select;
     position-area:block-end span-inline;
      position-try-fallbacks:none;
@@ -232,19 +235,22 @@
     transition:opacity .18s ease,transform .18s ease,display .18s allow-discrete,overlay .18s allow-discrete;
   }
   .page[data-page="songs"] .songs-toolbar select:open::picker(select),
-  .page[data-page="songs"] .song-record select:open::picker(select){
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target:open::picker(select){
     opacity:1;
     transform:translateY(0) scale(1);
   }
   @starting-style{
     .page[data-page="songs"] .songs-toolbar select:open::picker(select),
-    .page[data-page="songs"] .song-record select:open::picker(select){
+    .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target:open::picker(select){
       opacity:0;
       transform:translateY(-7px) scale(.985);
     }
   }
   .page[data-page="songs"] .songs-toolbar select::picker-icon,
-  .page[data-page="songs"] .song-record select::picker-icon{
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target::picker-icon{
     content:"⌃";
     color:var(--unit-accent,#8272cf);
     font-size:15px;
@@ -252,11 +258,13 @@
     transition:transform .2s ease,color .2s ease;
   }
   .page[data-page="songs"] .songs-toolbar select:open::picker-icon,
-  .page[data-page="songs"] .song-record select:open::picker-icon{
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target:open::picker-icon{
     transform:rotate(180deg);
   }
   .page[data-page="songs"] .songs-toolbar select option,
-  .page[data-page="songs"] .song-record select option{
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target option{
     min-height:37px;
     padding:9px 11px;
     border-radius:9px;
@@ -266,20 +274,24 @@
     transition:background .15s ease,color .15s ease;
   }
   .page[data-page="songs"] .songs-toolbar select option:checked,
-  .page[data-page="songs"] .song-record select option:checked{
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target option:checked{
     background:color-mix(in srgb,var(--unit-accent,#8272cf) 17%,transparent);
     color:var(--unit-ink,var(--ink));
   }
   .page[data-page="songs"] .songs-toolbar select option:hover,
-  .page[data-page="songs"] .song-record select option:hover{
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target option:hover{
     background:color-mix(in srgb,var(--unit-accent,#8272cf) 12%,transparent);
   }
 }
 @media(prefers-reduced-motion:reduce){
   .page[data-page="songs"] .songs-toolbar select::picker(select),
-  .page[data-page="songs"] .song-record select::picker(select),
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target::picker(select),
   .page[data-page="songs"] .songs-toolbar select::picker-icon,
-  .page[data-page="songs"] .song-record select::picker-icon{
+  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-playlist-target::picker-icon{
     transition:none;
   }
 }
@@ -394,7 +406,7 @@
 
 /* Use the platform's native picker for every visible select.
    This keeps iOS taps reliable and avoids mixing base-select with appearance:none overrides. */
-select:not(.server-picker-native){
+select:not(.server-picker-native):not(.song-playlist-target){
   appearance:auto!important;
   -webkit-appearance:auto!important;
   cursor:pointer;
@@ -441,3 +453,9 @@ select:not(.server-picker-native){
 .song-best-status.status-fc{color:#087e70;border:1px solid rgba(8,126,112,.25);background:rgba(220,250,242,.9)}
 .song-best-status.status-ap{color:#a45b00;border:1px solid rgba(212,145,35,.3);background:rgba(255,245,210,.95)}
 .song-difficulty{flex-wrap:wrap}
+
+/* Playlist picker must use the browser top layer, not be clipped by song-card/list scrolling. */
+@supports (appearance:base-select){
+  .page[data-page="songs"] .song-playlist-target{appearance:base-select;-webkit-appearance:base-select;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .page[data-page="songs"] .song-playlist-target::picker(select){position-area:block-end span-inline;position-try-fallbacks:flip-block;z-index:2147483647}
+}
