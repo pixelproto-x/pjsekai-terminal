@@ -21,9 +21,9 @@
 
 ## Player data sources
 
-- Taiwan：HiSekai 公開玩家資料 API 優先，Haruki 公開 Suite API 備援。
-- Japan、English、Korea、Chinese：Haruki 公開 Suite API。
-- 可選的 Haruki 或 Exmeaning Token 僅能放在 Worker Secrets；未設定時不影響公開來源路徑。
+- 五個區服（jp、tw、en、kr、cn）共用同一個 Haruki 公開 Suite API：`https://suite-api.haruki.seiunx.com/public/{region}/suite/{uid}?key=...`。
+- 區服差異只由路徑中的 region 決定；不再為台服切換 HiSekai，也不因區服改用不同資料卡 API。
+- 可選的 Haruki 或 Exmeaning Token 僅能放在 Worker Secrets，作為公開 Suite API 失敗時的備援。
 
 第三方 API 不受本專案控制，可能變更、限流或暫時中斷。Worker 不得偽造玩家資料。
 
