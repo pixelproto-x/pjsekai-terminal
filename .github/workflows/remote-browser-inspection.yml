@@ -210,8 +210,11 @@ jobs:
           await page.locator('[data-load-team="0"]').click();
           const restoredTeamValue = await page.locator('#gtPanel [data-slot-input="0"]').inputValue();
           interactions.push({ label: 'team-save-load', result: teamSelectionPassed && savedTeamCount === 1 && restoredTeamValue.includes(firstCardId) ? 'passed' : 'failed', selectedTeamValue, savedTeamCount, restoredTeamValue });
-          await page.locator('#gtPanel [data-master-rank="0"]').selectOption('5');
-          const masterRankValue = await page.locator('#gtPanel [data-master-rank="0"]').inputValue();
+          const masterRankSelect = page.locator('#gtPanel [data-master-rank="0"]');
+          const masterRankDropdown = masterRankSelect.locator('xpath=..');
+          await masterRankDropdown.locator('.styled-select-trigger').click();
+          await masterRankDropdown.locator('.styled-select-option').filter({ hasText: /^Rank 5$/ }).click();
+          const masterRankValue = await masterRankSelect.inputValue();
           interactions.push({ label: 'team-master-rank', result: masterRankValue === '5' ? 'passed' : 'failed', value: masterRankValue });
           await page.locator('#gameToolsRoot [data-tab="compare"]').click();
           await page.locator('#gtPanel [data-compare-input="0"]').fill(firstCardId);
