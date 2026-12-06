@@ -1402,6 +1402,16 @@ html.low-performance .bottom-bar .tab-indicator{
       <p class="player-status" id="playerLookupStatus" role="status" aria-live="polite">輸入 UID 開始查詢</p>
       <div class="player-results" id="playerLookupResults" aria-live="polite"></div>
     </section>
+    <section class="honor-search-panel" aria-labelledby="honorSearchTitle">
+      <div class="honor-search-heading"><div><span class="kicker">HONOR CATALOG</span><h2 id="honorSearchTitle">稱號搜尋</h2><p>搜尋遊戲內所有一般稱號與羈絆稱號，不限玩家是否持有</p></div></div>
+      <div class="honor-search-controls">
+        <input id="honorSearchInput" type="search" placeholder="輸入稱號名稱、類別或 ID" aria-label="搜尋稱號" disabled>
+        <select id="honorSearchRegion" aria-label="稱號資料伺服器"><option value="tw" selected>台服稱號</option><option value="jp">日服稱號</option><option value="en">國際服稱號</option><option value="kr">韓服稱號</option><option value="cn">簡中服稱號</option></select>
+        <button id="honorSearchButton" type="button">重新載入</button>
+      </div>
+      <p id="honorSearchStatus" role="status" aria-live="polite">正在準備稱號資料……</p>
+      <div id="honorSearchResults" aria-live="polite"></div>
+    </section>
     <section class="player-workspace-panel" aria-labelledby="playerWorkspaceTitle">
       <div class="player-workspace-heading"><div><span class="kicker">PLAYER DATABASE</span><h2 id="playerWorkspaceTitle">玩家資料庫</h2><p>管理不同伺服器的 UID 收藏玩家 整理標籤和查看查詢紀錄</p></div><span class="player-workspace-count" id="playerSavedCount">0 / 50</span></div>
       <div class="player-workspace-tools">
@@ -1487,6 +1497,7 @@ html.low-performance .bottom-bar .tab-indicator{
 <script src="language.js?v=20261205-all-select-dropdown-v1"></script>
 <script type="module" src="app-shell.js?v=20261205-bottom-nav-indicator-slide-v1"></script>
 <script type="module" src="player-lookup.js?v=20261206-remove-song-best-records-v1"></script>
+<script type="module" src="honor-search.js?v=20261206-honor-search-v1"></script>
 <script type="module" src="player-workspace.js?v=20261115-native-song-picker-v1"></script>
 <script type="module" src="songs.js?v=20261206-haruki-results-region-refresh-v3"></script>
 <script type="module" src="songs-mobile.js?v=20261115-song-list-only-scroll"></script>
