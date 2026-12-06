@@ -68,8 +68,10 @@ jobs:
           page.setDefaultTimeout(5000);
           page.setDefaultNavigationTimeout(30000);
           const errors = [];
+          const httpErrors = [];
           const failedRequests = [];
           page.on('pageerror', error => errors.push(error.message));
+          page.on('response', response => { if (response.status() >= 400) httpErrors.push({ url: response.url(), status: response.status() }); });
           page.on('console', message => {
             if (message.type() === 'error') errors.push(message.text());
           });
@@ -116,7 +118,7 @@ jobs:
             };
           });
 
-          await fs.writeFile('browser-output/initial-report.json', JSON.stringify({ url, initial, errors, failedRequests }, null, 2));
+          await fs.writeFile('browser-output/initial-report.json', JSON.stringify({ url, initial, errors, httpErrors, failedRequests }, null, 2));
           const interactions = [];
           const filterCases = [
             { label: '角色', selector: '#gtCharacter', value: '1' },
