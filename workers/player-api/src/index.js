@@ -558,7 +558,8 @@ export default {
   async fetch(request, env = {}, ctx = {}) {
     const url = new URL(request.url);
     const chartPath = request.method === "GET" ? parseChartPath(url.pathname) : null;
-    const origin = originFor(request) || (chartPath ? ALLOWED_ORIGIN : "");
+    const requestOrigin = request.headers.get("Origin");
+    const origin = requestOrigin ? originFor(request) : (chartPath ? ALLOWED_ORIGIN : "");
     if (!origin) {
       return json({ error: "ORIGIN_NOT_ALLOWED" }, 403, "null");
     }
