@@ -102,32 +102,49 @@ function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
 }
 
-const SDVX_MUSIC_LIST_URL = "https://sekai-world.github.io/sekai-master-db-diff/musics.json";
-let sdvxOrdinalPromise = null;
+const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" };
 let chartViewerModal = null;
-const SDVX_DIFFICULTY_CODES = {
-  easy: "ez", normal: "nm", hard: "hd", expert: "exp", master: "mst", append: "apd",
-};
-async function getSdvxOrdinal(musicId) {
-  if (!sdvxOrdinalPromise) {
-    sdvxOrdinalPromise = fetch(SDVX_MUSIC_LIST_URL, { cache: "force-cache" })
-      .then((response) => {
-        if (!response.ok) throw new Error("無法取得譜面歌曲索引");
-        return response.json();
-      })
-      .then((musics) => {
-        if (!Array.isArray(musics)) throw new Error("譜面歌曲索引格式錯誤");
-        musics.sort((a, b) => String(a.publishedAt || "").localeCompare(String(b.publishedAt || "")));
-        return new Map(musics.map((music, index) => [Number(music.id), index + 1]));
-      })
-      .catch((error) => {
-        sdvxOrdinalPromise = null;
-        throw error;
-      });
-  }
-  const index = await sdvxOrdinalPromise;
-  return index.get(Number(musicId)) || 0;
+let chartRenderRequest = 0;
+const chartScorePromises = new Map();
+const CHART_RENDERER_MODULE = "./chart-renderer.js";
+
+async function fetchChartScore(musicId, difficulty, region) {
+  const key = region + ":" + Number(musicId) + ":" + difficulty;
+  if (chartScorePromises.has(key)) return chartScorePromises.get(key);
+  const task = (async () => {
+    const selectedAssetRegion = SCORE_ASSET_REGIONS[region] || "jp";
+    const assetRegions = [...new Set([selectedAssetRegion, "jp"])];
+    const paddedMusicId = String(Number(musicId)).padStart(4, "0");
+    const failures = [];
+    for (const assetRegion of assetRegions) {
+      const url = "https://storage.sekai.best/sekai-" + assetRegion +
+        "-assets/music/music_score/" + paddedMusicId + "_01/" + difficulty + ".txt";
+      try {
+        const response = await fetch(url, { cache: "force-cache" });
+        if (!response.ok) {
+          failures.push(assetRegion + ": HTTP " + response.status);
+          continue;
+        }
+        const susText = await response.text();
+        if (!susText || (!susText.includes("#BPM") && !susText.includes("#00002"))) {
+          failures.push(assetRegion + ": 譜面檔內容格式不正確");
+          continue;
+        }
+        return { susText, assetRegion, url };
+      } catch (error) {
+        failures.push(assetRegion + ": " + (error?.message || "連線失敗"));
+      }
+    }
+    throw new Error("找不到這首歌的公開譜面檔。已檢查所選伺服器與日服素材鏡像。" +
+      (failures.length ? "（" + failures.join("；") + "）" : ""));
+  })().catch((error) => {
+    chartScorePromises.delete(key);
+    throw error;
+  });
+  chartScorePromises.set(key, task);
+  return task;
 }
+
 function ensureChartViewerModal() {
   if (chartViewerModal) return chartViewerModal;
   chartViewerModal = document.createElement("div");
@@ -137,9 +154,11 @@ function ensureChartViewerModal() {
     '<section class="song-chart-dialog" role="dialog" aria-modal="true" aria-labelledby="songChartTitle">' +
       '<header class="song-chart-header"><div><strong id="songChartTitle">譜面檢視</strong><small id="songChartSubtitle"></small></div>' +
       '<button type="button" class="song-chart-close" data-chart-close aria-label="關閉譜面">✕</button></header>' +
-      '<div class="song-chart-frame-wrap"><div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
-      '<iframe id="songChartFrame" title="Project SEKAI 譜面檢視" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
-      '<footer class="song-chart-footer"><span>譜面資料來源：プロセカ譜面保管所</span><a id="songChartSource" href="https://sdvx.in/prsk.php" target="_blank" rel="noopener noreferrer">開啟原始譜面頁面</a></footer>' +
+      '<div class="song-chart-content-wrap" id="songChartContentWrap">' +
+        '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
+        '<div class="song-chart-content" id="songChartContent" hidden></div>' +
+      '</div>' +
+      '<footer class="song-chart-footer"><span>譜面資料：sekai.best 官方素材鏡像</span><span>SVG 繪製：pjsekai-scores-rs</span></footer>' +
     '</section>';
   document.body.append(chartViewerModal);
   chartViewerModal.addEventListener("click", (event) => {
@@ -150,47 +169,91 @@ function ensureChartViewerModal() {
   });
   return chartViewerModal;
 }
+
 function closeChartViewer() {
   if (!chartViewerModal) return;
+  chartRenderRequest += 1;
   chartViewerModal.hidden = true;
-  const frame = $("#songChartFrame", chartViewerModal);
-  if (frame) frame.src = "about:blank";
+  $("#songChartContent", chartViewerModal).replaceChildren();
   document.body.classList.remove("song-chart-open");
 }
+
+function mountChartSvg(svgText, target) {
+  const parsed = new DOMParser().parseFromString(svgText, "image/svg+xml");
+  if (parsed.querySelector("parsererror") || parsed.documentElement.localName !== "svg") {
+    throw new Error("譜面繪製結果格式不正確");
+  }
+  const root = parsed.documentElement;
+  root.setAttribute("role", "img");
+  root.setAttribute("aria-label", "完整歌曲譜面");
+  root.querySelectorAll("script, foreignObject").forEach((node) => node.remove());
+  for (const element of [root, ...root.querySelectorAll("*")]) {
+    for (const attribute of [...element.attributes]) {
+      if (/^on/i.test(attribute.name)) {
+        element.removeAttribute(attribute.name);
+        continue;
+      }
+      if (attribute.localName === "href") {
+        const value = attribute.value.trim();
+        if (value.startsWith("#") || value.startsWith("data:image/")) continue;
+        try {
+          const url = new URL(value, location.href);
+          if (url.protocol !== "https:" ||
+              !["asset3.pjsekai.moe", "storage.sekai.best"].includes(url.hostname)) {
+            element.removeAttribute(attribute.name);
+          }
+        } catch {
+          element.removeAttribute(attribute.name);
+        }
+      }
+    }
+  }
+  target.replaceChildren(document.importNode(root, true));
+}
+
 async function openChartViewer(song, chart) {
   const modal = ensureChartViewerModal();
-  const frame = $("#songChartFrame", modal);
+  const requestId = ++chartRenderRequest;
   const title = $("#songChartTitle", modal);
   const subtitle = $("#songChartSubtitle", modal);
   const loading = $("#songChartLoading", modal);
-  const source = $("#songChartSource", modal);
+  const content = $("#songChartContent", modal);
   const difficulty = String(chart.musicDifficulty || "").toLowerCase();
-  const diffCode = SDVX_DIFFICULTY_CODES[difficulty];
-  if (!diffCode) return window.PJSEKAI?.toast("這個難度目前沒有可用的譜面檢視方式");
-  title.textContent = song.title + " · " + (difficultyNames[difficulty] || difficulty.toUpperCase());
-  subtitle.textContent = "難度 " + chart.playLevel;
+  if (!difficultyNames[difficulty]) return window.PJSEKAI?.toast("這個難度目前沒有可用的譜面資料");
+  title.textContent = song.title + " · " + difficultyNames[difficulty];
+  subtitle.textContent = "難度 " + chart.playLevel + " · " + Number(chart.totalNoteCount || 0).toLocaleString("zh-TW") + " notes";
+  content.hidden = true;
+  content.replaceChildren();
   loading.hidden = false;
-  loading.textContent = "正在取得譜面資料…";
-  frame.onload = () => { loading.hidden = true; };
-  frame.onerror = () => {
-    loading.hidden = false;
-    loading.textContent = "譜面載入失敗，請改用原始譜面頁面。";
-  };
+  loading.textContent = "正在取得官方譜面資料…";
   modal.hidden = false;
   document.body.classList.add("song-chart-open");
   try {
-    const ordinal = await getSdvxOrdinal(song.id);
-    if (!ordinal) throw new Error("找不到這首歌曲的譜面索引");
-    const viewerUrl = "https://sdvx.in/prsk/_/viewer.php?diff=" + encodeURIComponent(diffCode) + "&id=" + String(ordinal).padStart(4, "0");
-    source.href = viewerUrl;
-    loading.textContent = "正在載入 " + difficultyNames[difficulty] + " 譜面…";
-    frame.src = viewerUrl;
+    const region = $("#songRegion").value;
+    const score = await fetchChartScore(song.id, difficulty, region);
+    if (requestId !== chartRenderRequest) return;
+    loading.textContent = "正在繪製完整譜面…";
+    const renderer = await import(CHART_RENDERER_MODULE);
+    const svgText = await renderer.renderProjectSekaiChart({
+      susText: score.susText,
+      title: song.title,
+      difficulty,
+      playLevel: chart.playLevel,
+      musicId: song.id,
+    });
+    if (requestId !== chartRenderRequest) return;
+    mountChartSvg(svgText, content);
+    content.hidden = false;
+    loading.hidden = true;
+    const sourceLabel = $(".song-chart-footer span:first-child", modal);
+    if (sourceLabel) sourceLabel.textContent = "譜面資料：" + (score.assetRegion === "jp" ? "日服" : REGION_NAMES[score.assetRegion] || score.assetRegion) + "官方素材鏡像";
   } catch (error) {
+    if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
-    loading.textContent = error.message || "譜面資料暫時無法載入。";
-    source.href = "https://sdvx.in/prsk.php";
+    loading.textContent = error?.message || "譜面載入或繪製失敗，請稍後再試。";
   }
 }
+
 function indexCharts(charts) {
   const grouped = new Map();
   for (const chart of charts) {
