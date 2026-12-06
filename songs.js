@@ -157,7 +157,7 @@ function ensureChartViewerModal() {
         '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
         '<div class="song-chart-content" id="songChartContent" hidden></div>' +
       '</div>' +
-      '<footer class="song-chart-footer"><span>譜面資料：sekai.best 官方素材鏡像</span><span>SVG 繪製：pjsekai-scores-rs</span></footer>' +
+      '<footer class="song-chart-footer"><span>譜面資料：sekai.best 官方素材鏡像</span><span>SVG 繪製：sekai-sus2img</span></footer>' +
     '</section>';
   document.body.append(chartViewerModal);
   chartViewerModal.addEventListener("click", (event) => {
