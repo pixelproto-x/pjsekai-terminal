@@ -538,7 +538,7 @@ export default {
       const [, region, uid] = musicResultsMatch;
       const source = {
         name: "Haruki Public",
-        url: "https://suite-api.haruki.seiunx.com/public/" + region + "/suite/" + encodeURIComponent(uid) + "?key=userMusicResults",
+        url: "https://suite-api.haruki.seiunx.com/public/" + region + "/suite/" + encodeURIComponent(uid) + "?key=userMusicResults,userMusics,upload_time",
         headers: {},
       };
       const controller = new AbortController();
@@ -549,9 +549,12 @@ export default {
           const failure = upstreamError([result.status], region);
           return json(failure.body, failure.status, origin);
         }
-        const records = result.data.userMusicResults;
-        if (!Array.isArray(records)) return json({ error: "MUSIC_RESULTS_NOT_AVAILABLE", region, uid }, 404, origin);
-        return json({ data: records, region, uid, source: source.name, fetchedAt: new Date().toISOString() }, 200, origin, { cacheSeconds: CACHE_TTL_SECONDS });
+        const hasTopLevelResults = Array.isArray(result.data.userMusicResults);
+        const hasLegacyResults = Array.isArray(result.data.userMusics);
+        if (!hasTopLevelResults && !hasLegacyResults) {
+          return json({ error: "MUSIC_RESULTS_NOT_AVAILABLE", region, uid }, 404, origin);
+        }
+        return json({ data: result.data, region, uid, source: source.name, fetchedAt: new Date().toISOString() }, 200, origin, { cacheSeconds: CACHE_TTL_SECONDS });
       } finally {
         clearTimeout(timeout);
       }
