@@ -258,11 +258,9 @@ function syncSongFilterButtons() {
     ? "songRandom"
     : state.filter === "favorites"
       ? "songShowFavorites"
-      : state.filter === "unplayed"
-        ? "songShowUnplayed"
-        : state.filter === "all"
-          ? "songShowAll"
-          : null;
+      : state.filter === "all"
+        ? "songShowAll"
+        : null;
   ["songShowAll", "songShowFavorites", "songRandom"].forEach((id) => {
     $("#" + id).classList.toggle("active", id === activeButtonId);
   });
@@ -364,20 +362,9 @@ $("#songRegion").addEventListener("change", () => {
   loadSongs($("#songRegion").value);
 });
 state.favorites = new Set(readStorage(STORAGE.favorites, []));
-state.records = readStorage(STORAGE.records, {});
+
 state.playlists = readStorage(STORAGE.playlists, []);
-window.addEventListener("pjsk:song-records-imported", (event) => {
-   const region = event.detail?.region;
-  if (region && DATA_REPOS[region] && $("#songRegion").value !== region) {
-    $("#songRegion").value = region;
-    writeStorage("pjskSongRegion", region);
-    window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
-    songsLoaded = false;
-    loadSongs(region);
-    return;
-  }
-  if (songsLoaded) renderSongs();
-});
+
 $("#songSearch").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
@@ -391,7 +378,7 @@ $("#songSearch").addEventListener("input", () => {
 ["songDifficulty", "songLevel", "songSort"].forEach((id) => $("#" + id).addEventListener("change", () => { renderedSongLimit = SONGS_PER_RENDER; state.randomId = null; syncSongFilterButtons(); saveSongView(); renderSongs(); }));
 $("#songShowAll").addEventListener("click", () => setFilter("all"));
 $("#songShowFavorites").addEventListener("click", () => setFilter("favorites"));
-$("#songShowUnplayed").addEventListener("click", () => setFilter("unplayed"));
+
 $("#songRandom").addEventListener("click", () => {
   state.randomId = null;
   const songs = visibleSongs();
@@ -428,24 +415,7 @@ $("#songList").addEventListener("click", (event) => {
     window.PJSEKAI?.toast("已加入 " + playlist.name);
   }
 });
-$("#songList").addEventListener("change", (event) => {
-  const card = event.target.closest("[data-song-id]");
-  if (!card) return;
-  if (event.target.dataset.role === "record-difficulty") {
-    const songId = Number(card.dataset.songId);
-    const difficulty = event.target.value;
-    $("select[data-role=record-status]", card).value = getSongRecord(songId, difficulty).status || "";
-    return;
-  }
-  if (event.target.dataset.role !== "record-status") return;
-  const songId = Number(card.dataset.songId);
-  const difficulty = $("select[data-role=record-difficulty]", card).value;
-  const key = recordKey(songId, difficulty);
-  if (event.target.value) state.records[key] = { status: event.target.value, updatedAt: Date.now() };
-  else delete state.records[key];
-  writeStorage(STORAGE.records, state.records);
-  updateOverview();
-});
+
 $("#songPlaylistForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const input = $("#songPlaylistName");
@@ -489,7 +459,7 @@ $("#songPlaylistList").addEventListener("click", (event) => {
 });
 window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   state.favorites = new Set(readStorage(STORAGE.favorites, []));
-  state.records = readStorage(STORAGE.records, {});
+
   state.playlists = readStorage(STORAGE.playlists, []);
   const cloudRegion = readStorage("pjskSongRegion", "tw");
   const cloudView = readStorage(SONG_VIEW_KEY, {});
