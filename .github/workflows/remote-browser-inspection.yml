@@ -124,6 +124,22 @@ jobs:
 
           await fs.writeFile('browser-output/initial-report.json', JSON.stringify({ url, initial, errors, httpErrors, failedRequests }, null, 2));
           const interactions = [];
+          const selectStyledOption = async (targetPage, selector, value) => {
+            const selectId = selector.replace(/^#/, '');
+            const nativeSelect = targetPage.locator(selector);
+            const optionIndex = await nativeSelect.evaluate((element, wanted) => [...element.options].findIndex(option => option.value === wanted), value);
+            if (optionIndex < 0) throw new Error('Missing option ' + value + ' for ' + selector);
+            const wrapper = targetPage.locator('.styled-select[data-styled-select-for="' + selectId + '"]');
+            await wrapper.locator('.styled-select-trigger').click();
+            await targetPage.waitForFunction(id => {
+              const root = document.querySelector('.styled-select[data-styled-select-for="' + id + '"]');
+              const trigger = root?.querySelector('.styled-select-trigger');
+              const menu = root?.querySelector('.styled-select-menu');
+              return trigger?.getAttribute('aria-expanded') === 'true' && menu && !menu.hidden;
+            }, selectId, { timeout: 5000 });
+            await wrapper.locator('.styled-select-option').nth(optionIndex).evaluate(option => option.click());
+            return wrapper;
+          };
           const filterCases = [
             { label: '角色', selector: '#gtCharacter', value: '1' },
             { label: '團體', selector: '#gtUnit', value: 'light_sound' },
@@ -133,18 +149,19 @@ jobs:
           for (const item of filterCases) {
             try {
               for (const selector of ['#gtCharacter', '#gtUnit', '#gtAttr', '#gtRarity']) {
-                await page.locator(selector).selectOption('');
+                await selectStyledOption(page, selector, '');
               }
-              const control = page.locator(item.selector);
               const before = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
-              await control.selectOption(item.value);
+              const wrapper = await selectStyledOption(page, item.selector, item.value);
               await page.waitForTimeout(250);
               const after = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
-              const state = await control.evaluate(element => {
-                const rect = element.getBoundingClientRect();
-                const style = getComputedStyle(element);
+              const state = await wrapper.evaluate(element => {
+                const native = element.querySelector('select');
+                const trigger = element.querySelector('.styled-select-trigger');
+                const rect = trigger.getBoundingClientRect();
+                const style = getComputedStyle(trigger);
                 return {
-                  value: element.value,
+                  value: native.value,
                   visible: rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden',
                   width: rect.width,
                   height: rect.height
@@ -152,8 +169,8 @@ jobs:
               });
               await page.evaluate(() => window.scrollBy(0, 450));
               await page.waitForTimeout(150);
-              const afterScroll = await control.evaluate(element => {
-                const rect = element.getBoundingClientRect();
+              const afterScroll = await wrapper.evaluate(element => {
+                const rect = element.querySelector('.styled-select-trigger').getBoundingClientRect();
                 return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
               });
               const passed = after > 0 && after < before && state.value === item.value && state.visible &&
