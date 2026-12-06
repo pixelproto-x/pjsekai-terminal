@@ -407,11 +407,11 @@ jobs:
           const moeFallbackSvg = await moeFallbackResponse.text();
           interactions.push({
             label: 'moesekai-rendered-svg-fallback-for-0696-easy',
-            result: moeFallbackResponse.ok && /<svg\\b/i.test(moeFallbackSvg) ? 'passed' : 'failed',
+            result: moeFallbackResponse.ok && /<svg\b/i.test(moeFallbackSvg) ? 'passed' : 'failed',
             status: moeFallbackResponse.status,
             contentType: moeFallbackResponse.headers.get('content-type'),
             bytes: moeFallbackSvg.length,
-            hasNoteSprites: /notes_[0-6]\\.png/.test(moeFallbackSvg)
+            hasNoteSprites: /notes_[0-6]\.png/.test(moeFallbackSvg)
           });
 
           const songRegionPicker = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
