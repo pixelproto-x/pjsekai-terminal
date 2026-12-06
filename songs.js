@@ -250,7 +250,8 @@ async function openChartViewer(song, chart) {
   const difficulty = String(chart.musicDifficulty || "").toLowerCase();
   if (!difficultyNames[difficulty]) return window.PJSEKAI?.toast("這個難度目前沒有可用的譜面資料");
   title.textContent = song.title + " · " + difficultyNames[difficulty];
-  subtitle.textContent = "難度 " + chart.playLevel + " · " + Number(chart.totalNoteCount || 0).toLocaleString("zh-TW") + " notes";
+  const totalNoteCount = Number(chart.totalNoteCount) || 0;
+  subtitle.textContent = "難度 " + chart.playLevel + (totalNoteCount > 0 ? " · " + totalNoteCount.toLocaleString("zh-TW") + " notes" : "");
   content.hidden = true;
   content.replaceChildren();
   loading.hidden = false;
