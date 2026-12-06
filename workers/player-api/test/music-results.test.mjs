@@ -16,12 +16,12 @@ test("public music results route requests only the selected region's Haruki musi
     },
   });
   assert.equal(response.status, 200);
-  assert.equal(requested, "https://suite-api.haruki.seiunx.com/public/tw/suite/123456?key=userMusicResults");
+  assert.equal(requested, "https://suite-api.haruki.seiunx.com/public/tw/suite/123456?key=userMusicResults,userMusics,upload_time");
   const payload = await response.json();
   assert.equal(payload.region, "tw");
   assert.equal(payload.uid, "123456");
   assert.equal(payload.source, "Haruki Public");
-  assert.equal(payload.data[0].musicId, 1);
+  assert.equal(payload.data.userMusicResults[0].musicId, 1);
 });
 
 test("public music results route reports private or unavailable profile data without fabricating records", async () => {
@@ -56,10 +56,31 @@ test("public music results route serves the selected region for all five servers
       },
     });
     assert.equal(response.status, 200, region);
-    assert.equal(requested, `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userMusicResults`);
+    assert.equal(requested, `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userMusicResults,userMusics,upload_time`);
     const payload = await response.json();
     assert.equal(payload.region, region);
-    assert.equal(payload.data[0].musicId, 10);
-    assert.equal(payload.data[0].allPerfectFlg, true);
+    assert.equal(payload.data.userMusicResults[0].musicId, 10);
+    assert.equal(payload.data.userMusicResults[0].allPerfectFlg, true);
   }
+});
+
+test("public music results route accepts legacy userMusics difficulty status payloads", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/api/en/user/123456/music-results", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async () => Response.json({
+      userMusics: [{
+        musicId: 77,
+        userMusicDifficultyStatuses: [{
+          musicDifficultyType: "master",
+          fullComboFlg: true,
+        }],
+      }],
+      upload_time: "2026-12-06T00:00:00Z",
+    }),
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.data.userMusics[0].musicId, 77);
+  assert.equal(payload.data.userMusics[0].userMusicDifficultyStatuses[0].fullComboFlg, true);
 });
