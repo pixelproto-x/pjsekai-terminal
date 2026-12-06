@@ -16,7 +16,7 @@ test("public music results route requests only the selected region's Haruki musi
     },
   });
   assert.equal(response.status, 200);
-  assert.equal(requested, "https://haruki.seiunx.com/public/tw/suite/123456?key=userMusicResults,userMusics,upload_time");
+  assert.equal(requested, "https://toolbox-api-direct.haruki.seiunx.com/public/tw/suite/123456?key=userMusicResults,userMusics,upload_time");
   const payload = await response.json();
   assert.equal(payload.region, "tw");
   assert.equal(payload.uid, "123456");
@@ -76,7 +76,7 @@ test("public music results route serves the selected region for all five servers
       },
     });
     assert.equal(response.status, 200, region);
-    assert.equal(requested, `https://haruki.seiunx.com/public/${region}/suite/123456?key=userMusicResults,userMusics,upload_time`);
+    assert.equal(requested, `https://toolbox-api-direct.haruki.seiunx.com/public/${region}/suite/123456?key=userMusicResults,userMusics,upload_time`);
     const payload = await response.json();
     assert.equal(payload.region, region);
     assert.equal(payload.data.userMusicResults[0].musicId, 10);
