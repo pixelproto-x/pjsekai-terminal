@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <script>
 (() => {
-  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "community", "dojo"]);
+  const validPages = new Set(["home", "profile", "settings", "songs", "game-tools", "dojo"]);
   let page = "";
   let saved = null;
   const sharedRoute = ["player", "compare", "team", "cards", "playlist", "progress"].some(key => new URLSearchParams(location.search).has(key));
@@ -35,7 +35,6 @@
 <link rel="stylesheet" href="songs.css?v=20261206-song-best-results-v2">
 <link rel="stylesheet" href="player-workspace.css?v=20261205-player-rank-snapshots-v1">
 <link rel="stylesheet" href="game-tools.css?v=20261206-play-history-v2">
-<link rel="stylesheet" href="community.css?v=20261205-community-v1">
 <link rel="stylesheet" href="dojo.css?v=20261205-lane-heatmap-stamina-v2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1240,7 +1239,6 @@ html.low-performance .bottom-bar .tab-indicator{
         <button class="home-explore-card home-explore-songs" type="button" data-go="songs"><span class="home-explore-icon">♫</span><span class="home-explore-copy"><strong>歌曲資料庫</strong><small>搜尋歌曲、管理收藏與遊玩紀錄</small></span><span class="home-explore-arrow">↗</span></button>
         <button class="home-explore-card home-explore-tools" type="button" data-go="game-tools"><span class="home-explore-icon">✦</span><span class="home-explore-copy"><strong>遊戲工具</strong><small>卡片、隊伍計算與玩家稱號</small></span><span class="home-explore-arrow">↗</span></button>
         <button class="home-explore-card home-explore-dojo" type="button" data-go="dojo"><span class="home-explore-icon">◉</span><span class="home-explore-copy"><strong>練習室</strong><small>譜面分析、段落練習與偏移校準</small></span><span class="home-explore-arrow">↗</span></button>
-        <button class="home-explore-card home-explore-community" type="button" data-go="community"><span class="home-explore-icon">♡</span><span class="home-explore-copy"><strong>玩家交流</strong><small>看看玩家分享的內容</small></span><span class="home-explore-arrow">↗</span></button>
         <button class="home-explore-card home-explore-settings" type="button" data-go="settings"><span class="home-explore-icon">⚙</span><span class="home-explore-copy"><strong>介面設定</strong><small>調整主題、語言與外觀</small></span><span class="home-explore-arrow">↗</span></button>
       </div>
     </section>
@@ -1358,30 +1356,6 @@ html.low-performance .bottom-bar .tab-indicator{
       </section>
     </div>
   </section>
-  <section class="page" data-page="community">
-    <div class="page-head">
-      <div><div class="sekai-chip">玩家交流空間</div><h1 class="page-title">社群廣場</h1><p class="page-subtitle">分享遊戲心得 隊伍配置與歌曲成果 也可以搜尋和留言交流</p></div>
-      <button class="back-btn" data-go="home" type="button">回到首頁</button>
-    </div>
-    <section class="community-layout">
-      <section class="community-compose">
-        <div class="community-section-heading"><div><span class="kicker">CREATE A POST</span><h2>發布動態</h2></div><span class="community-login-hint" id="communityAuthStatus">登入後即可發文</span></div>
-        <form id="communityPostForm">
-          <label>顯示暱稱<input id="communityNickname" maxlength="24" minlength="2" placeholder="設定社群暱稱" required></label>
-          <label>分類<select id="communityCategory"><option value="general">一般交流</option><option value="song">歌曲與成績</option><option value="team">隊伍配置</option><option value="help">問題求助</option><option value="showcase">成果分享</option></select></label>
-          <label>內容<textarea id="communityContent" maxlength="1000" rows="4" placeholder="分享你的世界計畫日常" required></textarea></label>
-          <div class="community-compose-footer"><small>最多 1000 字 請勿公開個人聯絡方式或其他私人資料</small><button type="submit" id="communityPublishButton">發布動態</button></div>
-        </form>
-        <p id="communityComposeStatus" role="status" aria-live="polite"></p>
-      </section>
-      <section class="community-feed-panel">
-        <div class="community-section-heading"><div><span class="kicker">COMMUNITY FEED</span><h2>最新動態</h2></div><button type="button" id="communityRefresh">重新整理</button></div>
-        <form id="communitySearchForm" class="community-search"><input id="communitySearch" type="search" maxlength="80" placeholder="搜尋暱稱或貼文內容"><button type="submit">搜尋</button></form>
-        <div id="communityFeed" class="community-feed" aria-live="polite"><div class="community-empty">正在載入社群動態……</div></div>
-        <button id="communityLoadMore" class="community-load-more" type="button" hidden>載入更多</button>
-      </section>
-    </section>
-  </section>
   <section class="page" data-page="profile">
     <div class="page-head">
       <div><div class="sekai-chip">玩家查詢</div><h1 class="page-title">玩家資料</h1><p class="page-subtitle">輸入 UID 自動偵測伺服器並查詢公開玩家資料 不需要登入 顯示資料來源實際提供的欄位</p></div>
@@ -1472,7 +1446,6 @@ html.low-performance .bottom-bar .tab-indicator{
   <button class="tab" data-go="game-tools" type="button">遊戲工具</button>
   <button class="tab" data-go="dojo" type="button">練習室</button>
   <button class="tab" data-go="profile" type="button">玩家</button>
-  <button class="tab" data-go="community" type="button">社群</button>
   <button class="tab" data-go="settings" type="button">設定</button>
 </nav>
 <button class="scroll-top-fab" id="scrollTopBtn" type="button" aria-label="回到頂端"><span aria-hidden="true">↑</span><span>回到頂端</span></button>
@@ -1487,7 +1460,6 @@ html.low-performance .bottom-bar .tab-indicator{
 <script type="module" src="songs-mobile.js?v=20261115-song-list-only-scroll"></script>
 <script type="module" src="game-tools.js?v=20261206-play-history-v2"></script>
 <script type="module" src="account-sync.js?v=20261205-fedcm-prompt-migration-v1"></script>
-<script type="module" src="community.js?v=20261205-community-v1"></script>
 <script type="module" src="dojo.js?v=20261205-practice-event-stamina-v2"></script>
 </body>
 </html>
