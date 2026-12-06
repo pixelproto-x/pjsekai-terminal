@@ -318,7 +318,7 @@ function renderSongs() {
       '<div class="song-card-head"><div><h3>' + escapeHTML(song.title) + '</h3><div class="song-card-meta">' + escapeHTML(meta) + '</div></div>' +
       '<button class="song-favorite" type="button" data-action="favorite" aria-pressed="' + state.favorites.has(song.id) + '">' + (state.favorites.has(song.id) ? "已收藏" : "收藏") + '</button></div>' + renderSongMv(song) +
       '<div class="song-difficulties">' + chartMarkup + '</div>' +
-      '<div class="song-playlist-controls"><select data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' + '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button></div></article>';
+      '<div class="song-playlist-controls"><select class="song-playlist-target" data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' + '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button></div></article>';
   }).join("");
   $("#songEmpty").hidden = songs.length > 0;
   if (!loadMoreButton) {
