@@ -35,7 +35,9 @@ assert.doesNotMatch(js, /\nloadSongs\(\);\s*$/, "song data is not fetched uncond
 assert.match(js, /fetch\(dataRoot \+ "\/musics\.json"\)/, "song catalogue uses normal browser HTTP caching");
 assert.doesNotMatch(js, /cache:\s*"no-cache"/, "song catalogue does not force network revalidation on every refresh");
 assert.match(js, /maxLevelBySong/, "chart maximum levels are indexed once instead of recalculated during sorting");
-assert.match(js, /pjskSongViewV1/, "song search and filter state persists locally");
+assert.match(js, /pjskSongViewV1/, "song filter preferences persist locally");
+assert.doesNotMatch(js, /search:\s*\$\("#songSearch"\)\.value/, "temporary song search text is not saved");
+assert.match(js, /\$\("#songSearch"\)\.value = "";[\s\S]*?pjsekai:pagechange/, "song search is cleared when entering the song page");
 assert.match(js, /pjskSongFavorites/, "favorite list has a dedicated storage key");
 assert.match(js, /pjskSongPlaylists/, "playlists have a dedicated storage key");
 assert.match(css, /\.song-card/, "song cards have dedicated styling");
