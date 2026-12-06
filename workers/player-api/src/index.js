@@ -588,7 +588,7 @@ export default {
         return json({ error: "ACCOUNT_DATA_OPERATION_FAILED" }, 500, origin);
       }
     }
-    const chartMatch = url.pathname.match(/^\\/api\\/chart\\/(jp|tw|en|kr|cn)\\/(\\d{1,6})\\/(easy|normal|hard|expert|master|append)$/);
+    const chartMatch = url.pathname.match(new RegExp("^/api/chart/(jp|tw|en|kr|cn)/([0-9]{1,6})/(easy|normal|hard|expert|master|append)$"));
     if (chartMatch && request.method === "GET") {
       const musicId = Number(chartMatch[2]);
       if (musicId < 1) return json({ error: "INVALID_MUSIC_ID" }, 400, origin);

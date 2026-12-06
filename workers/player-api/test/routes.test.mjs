@@ -61,7 +61,7 @@ test("chart proxy returns SUS text with the website CORS header", async () => {
   const sus = "#TITLE Test\\n#BPM 120\\n#00002:0000";
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", { headers: { Origin: ALLOWED_ORIGIN } }), {
     FETCH: async (url, options) => {
-      assert.match(String(url), /sekai-tw-assets\\/music\\/music_score\\/0110_01\\/master\\.txt$/);
+      assert.ok(String(url).endsWith("/sekai-tw-assets/music/music_score/0110_01/master.txt"));
       assert.equal(options.headers.referer, "https://sekai.best/");
       return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
     },
