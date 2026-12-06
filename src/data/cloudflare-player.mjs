@@ -13,6 +13,39 @@ export function createCloudflarePlayerProvider({
   timeoutMs = 45000,
 } = {}) {
   const inFlight = new Map();
+  async function loadProfile(cacheKey, url, uid, region, options = {}, auto = false) {
+    const cached = cache.get(cacheKey);
+    if (cached) return { ...cached, cached: true };
+    const pending = inFlight.get(cacheKey);
+    if (pending && !options.signal) return pending.then((value) => ({ ...value, cached: true }));
+
+    const task = (async () => {
+      const payload = await fetchJson(url, { fetchImpl, signal: options.signal, timeoutMs });
+      const valid = payload && typeof payload === "object" && !Array.isArray(payload)
+        && payload.data && typeof payload.data === "object" && !Array.isArray(payload.data)
+        && (!auto || REGIONS.includes(payload.region));
+      if (!valid) {
+        const error = new TypeError(auto
+          ? "Cloudflare player API returned an unexpected auto-detected profile payload."
+          : "Cloudflare player API returned an unexpected profile payload.");
+        error.code = "UPSTREAM_INVALID_PAYLOAD";
+        throw error;
+      }
+      const result = {
+        data: payload.data,
+        uid: String(payload.uid ?? uid),
+        region: payload.region ?? region,
+        source: payload.source ?? "Cloudflare Player API",
+        fetchedAt: payload.fetchedAt ?? new Date(now()).toISOString(),
+        cached: false,
+      };
+      cache.set(cacheKey, result, CACHE_TTL_MS);
+      return result;
+    })();
+    if (!options.signal) inFlight.set(cacheKey, task);
+    try { return await task; }
+    finally { if (inFlight.get(cacheKey) === task) inFlight.delete(cacheKey); }
+  }
   return Object.freeze({
     id: "cloudflare-player-api",
     regions: REGIONS,
@@ -42,35 +75,8 @@ export function createCloudflarePlayerProvider({
     async getProfileAuto(input, options = {}) {
       const uid = normalizePlayerUid(input);
       const cacheKey = "auto:profile:" + uid;
-      const cached = cache.get(cacheKey);
-      if (cached) return { ...cached, cached: true };
-      const pending = inFlight.get(cacheKey);
-      if (pending && !options.signal) return pending.then((value) => ({ ...value, cached: true }));
-
       const url = CLOUDFLARE_PLAYER_API + "/api/auto/user/" + encodeURIComponent(uid) + "/profile";
-      const request = fetchJson(url, { fetchImpl, signal: options.signal, timeoutMs });
-      if (!options.signal) inFlight.set(cacheKey, request);
-      let payload;
-      try { payload = await request; }
-      finally { if (inFlight.get(cacheKey) === request) inFlight.delete(cacheKey); }
-      if (!payload || typeof payload !== "object" || Array.isArray(payload)
-        || !payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)
-        || !REGIONS.includes(payload.region)) {
-        const error = new TypeError("Cloudflare player API returned an unexpected auto-detected profile payload.");
-        error.code = "UPSTREAM_INVALID_PAYLOAD";
-        throw error;
-      }
-
-      const result = {
-        data: payload.data,
-        uid: String(payload.uid ?? uid),
-        region: payload.region,
-        source: payload.source ?? "Cloudflare Player API",
-        fetchedAt: payload.fetchedAt ?? new Date(now()).toISOString(),
-        cached: false,
-      };
-      cache.set(cacheKey, result, CACHE_TTL_MS);
-      return result;
+      return loadProfile(cacheKey, url, uid, null, options, true);
     },
     async getProfile(input, region = "tw", options = {}) {
       const uid = normalizePlayerUid(input);
@@ -79,36 +85,9 @@ export function createCloudflarePlayerProvider({
         error.code = "REGION_UNSUPPORTED";
         throw error;
       }
-
       const cacheKey = region + ":profile:" + uid;
-      const cached = cache.get(cacheKey);
-      if (cached) return { ...cached, cached: true };
-      const pending = inFlight.get(cacheKey);
-      if (pending && !options.signal) return pending.then((value) => ({ ...value, cached: true }));
-
       const url = CLOUDFLARE_PLAYER_API + "/api/" + region + "/user/" + encodeURIComponent(uid) + "/profile";
-      const request = fetchJson(url, { fetchImpl, signal: options.signal, timeoutMs });
-      if (!options.signal) inFlight.set(cacheKey, request);
-      let payload;
-      try { payload = await request; }
-      finally { if (inFlight.get(cacheKey) === request) inFlight.delete(cacheKey); }
-      if (!payload || typeof payload !== "object" || Array.isArray(payload)
-        || !payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)) {
-        const error = new TypeError("Cloudflare player API returned an unexpected profile payload.");
-        error.code = "UPSTREAM_INVALID_PAYLOAD";
-        throw error;
-      }
-
-      const result = {
-        data: payload.data,
-        uid: String(payload.uid ?? uid),
-        region: payload.region ?? region,
-        source: payload.source ?? "Cloudflare Player API",
-        fetchedAt: payload.fetchedAt ?? new Date(now()).toISOString(),
-        cached: false,
-      };
-      cache.set(cacheKey, result, CACHE_TTL_MS);
-      return result;
-    },
+      return loadProfile(cacheKey, url, uid, region, options, false);
+    }
   });
 }
