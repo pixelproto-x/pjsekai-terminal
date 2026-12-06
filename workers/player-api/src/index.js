@@ -527,7 +527,7 @@ export default {
       const [, region, uid] = musicResultsMatch;
       const source = {
         name: "Haruki Public",
-        url: "https://toolbox-api-direct.haruki.seiunx.com/public/" + region + "/suite/" + encodeURIComponent(uid) + "?key=userMusicResults,userMusics,upload_time",
+        url: "https://suite-api.haruki.seiunx.com/public/" + region + "/suite/" + encodeURIComponent(uid) + "?key=userMusicResults,userMusics,upload_time",
         headers: {},
       };
       const controller = new AbortController();
