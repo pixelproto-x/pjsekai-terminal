@@ -113,29 +113,29 @@ async function fetchChartScore(musicId, difficulty, region) {
   if (chartScorePromises.has(key)) return chartScorePromises.get(key);
   const task = (async () => {
     const selectedAssetRegion = SCORE_ASSET_REGIONS[region] || "jp";
-    const assetRegions = [...new Set([selectedAssetRegion, "jp"])];
     const paddedMusicId = String(Number(musicId)).padStart(4, "0");
-    const failures = [];
-    for (const assetRegion of assetRegions) {
-      const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/" + assetRegion + "/" + paddedMusicId + "/" + difficulty;
+    const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/" + selectedAssetRegion + "/" + paddedMusicId + "/" + difficulty;
+    const response = await fetch(url, { cache: "force-cache" });
+    if (!response.ok) {
+      let detail = "";
       try {
-        const response = await fetch(url, { cache: "force-cache" });
-        if (!response.ok) {
-          failures.push(assetRegion + ": HTTP " + response.status);
-          continue;
-        }
-        const susText = await response.text();
-        if (!susText || (!susText.includes("#BPM") && !susText.includes("#00002"))) {
-          failures.push(assetRegion + ": 譜面檔內容格式不正確");
-          continue;
-        }
-        return { susText, assetRegion, url };
-      } catch (error) {
-        failures.push(assetRegion + ": " + (error?.message || "連線失敗"));
-      }
+        const payload = await response.json();
+        detail = payload.error === "CHART_NOT_FOUND"
+          ? "目前公開鏡像都沒有這個難度的譜面檔"
+          : payload.error || "";
+      } catch {}
+      throw new Error("找不到這首歌的公開譜面檔。" + (detail ? "（" + detail + "）" : "（HTTP " + response.status + "）"));
     }
-    throw new Error("找不到這首歌的公開譜面檔。已檢查所選伺服器與日服素材鏡像。" +
-      (failures.length ? "（" + failures.join("；") + "）" : ""));
+    const susText = await response.text();
+    if (!susText || (!susText.includes("#BPM") && !susText.includes("#00002"))) {
+      throw new Error("譜面來源回傳的內容不是有效的 SUS 檔");
+    }
+    return {
+      susText,
+      assetRegion: response.headers.get("x-chart-source-region") || selectedAssetRegion,
+      assetHost: response.headers.get("x-chart-source-host") || "",
+      url,
+    };
   })().catch((error) => {
     chartScorePromises.delete(key);
     throw error;
