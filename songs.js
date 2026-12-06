@@ -149,6 +149,10 @@ function visibleSongs() {
   return list;
 }
 const MV_DATABASE_URL = "https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/output/database_v2.json";
+const MV_DURATION_SOURCE_URLS = [
+  "https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/fetch_youtube_playlist/playlist_official_2dmv_20261206_054532.json",
+  "https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/fetch_youtube_playlist/playlist_commissioned_original_mv_20261206_054533.json",
+];
 const mvLoadPromises = new Map();
 function normalizeMvUrl(value) {
   try {
@@ -169,6 +173,17 @@ function normalizeMvUrl(value) {
     }
   } catch {}
   return null;
+}
+function formatMvDuration(seconds) {
+  const total = Math.floor(Number(seconds));
+  if (!Number.isFinite(total) || total <= 0) return "";
+  return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
+}
+function getYoutubeVideoId(value) {
+  const normalized = normalizeMvUrl(value);
+  if (!normalized) return "";
+  try { return new URL(normalized).searchParams.get("v") || ""; }
+  catch { return ""; }
 }
 function addMvEntry(grouped, songId, video) {
   if (!Number.isInteger(songId) || !video?.url) return;
@@ -194,7 +209,7 @@ async function loadMvDatabase(region = $("#songRegion").value) {
     const grouped = new Map();
     const repo = DATA_REPOS[region] || DATA_REPOS.tw;
     const dataRoot = "https://sekai-world.github.io/" + repo;
-    const [playlistResult, originalsResult] = await Promise.allSettled([
+    const [playlistResult, originalsResult, officialDurationResult, originalDurationResult] = await Promise.allSettled([
       fetch(MV_DATABASE_URL, { cache: "force-cache" }).then((response) => {
         if (!response.ok) throw new Error("2DMV 資料來源暫時無法連線");
         return response.json();
@@ -203,7 +218,21 @@ async function loadMvDatabase(region = $("#songRegion").value) {
         if (!response.ok) throw new Error("官方歌曲原曲資料暫時無法連線");
         return response.json();
       }),
+      ...MV_DURATION_SOURCE_URLS.map((url) => fetch(url, { cache: "force-cache" }).then((response) => {
+        if (!response.ok) throw new Error("MV 時長資料暫時無法連線");
+        return response.json();
+      })),
     ]);
+    const durationByVideoId = new Map();
+    for (const result of [officialDurationResult, originalDurationResult]) {
+      if (result.status !== "fulfilled" || !Array.isArray(result.value?.videos)) continue;
+      for (const video of result.value.videos) {
+        const seconds = Number(video.duration);
+        if (video.videoId && Number.isFinite(seconds) && seconds > 0) {
+          durationByVideoId.set(video.videoId, seconds);
+        }
+      }
+    }
     if (playlistResult.status === "fulfilled" && Array.isArray(playlistResult.value?.songs)) {
       for (const entry of playlistResult.value.songs) {
         const songId = Number(entry.sekaiMusicId);
@@ -212,9 +241,11 @@ async function loadMvDatabase(region = $("#songRegion").value) {
           if (!["official_2dmv", "original_mv"].includes(video.type)) continue;
           const url = normalizeMvUrl(video.url || (video.videoId ? "https://youtu.be/" + video.videoId : ""));
           if (!url) continue;
+          const videoId = video.videoId || getYoutubeVideoId(url);
           addMvEntry(grouped, songId, {
             type: video.type, version: video.version, title: video.title || "",
-            url, source: "community-video-index",
+            url, videoId, duration: durationByVideoId.get(videoId) || null,
+            source: "community-video-index",
           });
         }
       }
@@ -224,9 +255,11 @@ async function loadMvDatabase(region = $("#songRegion").value) {
         const songId = Number(entry.musicId);
         const url = normalizeMvUrl(entry.videoLink);
         if (!Number.isInteger(songId) || !url) continue;
+        const videoId = getYoutubeVideoId(url);
         addMvEntry(grouped, songId, {
           type: "original_mv", version: { label: "原曲 MV" }, title: "",
-          url, source: "official-master-data",
+          url, videoId, duration: durationByVideoId.get(videoId) || null,
+          source: "official-master-data",
         });
       }
     }
@@ -255,7 +288,9 @@ function renderSongMv(song) {
     const label = video.version?.label || (video.type === "original_mv" ? "原曲 MV" : "遊戲 MV");
     const typeLabel = video.type === "original_mv" ? "本家" : "遊戲 MV";
     const title = video.title || song.title;
-    return '<a class="song-mv-version" href="' + escapeHTML(url) + '" target="_blank" rel="noopener noreferrer" aria-label="觀看 ' + escapeHTML(title) + '（' + escapeHTML(label) + '）">' + escapeHTML(label) + '<small>' + typeLabel + '</small></a>';
+    const duration = formatMvDuration(video.duration);
+    const detail = duration ? typeLabel + " · " + duration : typeLabel;
+    return '<a class="song-mv-version" href="' + escapeHTML(url) + '" target="_blank" rel="noopener noreferrer" aria-label="觀看 ' + escapeHTML(title) + '（' + escapeHTML(label) + (duration ? "，" + duration : "") + '）">' + escapeHTML(label) + '<small>' + escapeHTML(detail) + '</small></a>';
   }).filter(Boolean).join("");
   if (!links) return '<div class="song-mv-section"><span class="song-mv-unavailable">尚未找到可用的 MV 連結</span></div>';
   return '<div class="song-mv-section"><div class="song-mv-versions">' + links + '</div></div>';
@@ -275,10 +310,12 @@ function renderSongs() {
     const chartMarkup = charts.map((chart) => {
       return '<span class="song-difficulty difficulty-' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + ' <strong>' + chart.playLevel + '</strong></span>';
     }).join("");
-    const seconds = Number(song.secForMusicScoreMaker);
-    const duration = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0") : "時間未提供";
+    const songVideos = state.mvBySong.get(Number(song.id)) || [];
+    const primaryMv = songVideos.find((video) => video.type === "official_2dmv" && formatMvDuration(video.duration)) || songVideos.find((video) => formatMvDuration(video.duration));
+    const duration = formatMvDuration(primaryMv?.duration);
+    const meta = (song.composer || song.lyricist || "作曲者未提供") + (duration ? "　MV " + duration : "");
     return '<article class="song-card" data-song-id="' + song.id + '">' +
-      '<div class="song-card-head"><div><h3>' + escapeHTML(song.title) + '</h3><div class="song-card-meta">' + escapeHTML(song.composer || song.lyricist || "作曲者未提供") + '　' + duration + '</div></div>' +
+      '<div class="song-card-head"><div><h3>' + escapeHTML(song.title) + '</h3><div class="song-card-meta">' + escapeHTML(meta) + '</div></div>' +
       '<button class="song-favorite" type="button" data-action="favorite" aria-pressed="' + state.favorites.has(song.id) + '">' + (state.favorites.has(song.id) ? "已收藏" : "收藏") + '</button></div>' + renderSongMv(song) +
       '<div class="song-difficulties">' + chartMarkup + '</div>' +
       '<div class="song-playlist-controls"><select data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' + '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button></div></article>';
