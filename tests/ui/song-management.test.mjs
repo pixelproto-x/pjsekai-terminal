@@ -29,6 +29,13 @@ assert.match(js, /sekai-master-db-kr-diff/, "Korean server data source is config
 assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data source is configured");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
+const chartRendererJs = await readFile(new URL("../../chart-renderer.js", import.meta.url), "utf8");
+assert.match(js, /storage\.sekai\.best\/sekai-/, "official SUS chart files are fetched from the asset mirror");
+assert.match(js, /renderer\.renderProjectSekaiChart/, "song difficulty clicks use the in-site chart renderer");
+assert.doesNotMatch(js, /sdvx\.in|viewer\.php|song-chart-frame-wrap iframe/, "the chart viewer does not embed the external chart website");
+assert.match(chartRendererJs, /Score\.fromSus/, "the renderer parses official SUS data in the browser");
+assert.match(chartRendererJs, /drawing\.svg\(score\)/, "the renderer creates the full chart as SVG");
+assert.match(css, /song-chart-content-wrap/, "the full chart has its own scrollable in-page viewer");
 assert.match(js, /localStorage/, "personal data persists locally");
 assert.match(js, /window\.addEventListener\("pjsekai:pagechange"/, "song data loads only when the song page is opened");
 assert.doesNotMatch(js, /\nloadSongs\(\);\s*$/, "song data is not fetched unconditionally during startup");
@@ -61,14 +68,14 @@ assert.match(css, /@media\(max-width:640px\)/, "song manager has mobile styling"
 console.log("Song management UI smoke tests passed.");
 
 
-assert.match(js, /difficulty-' \+ chart\.musicDifficulty/, "difficulty badge class is derived from each chart's own difficulty");
+assert.match(js, /difficulty-' \+ escapeHTML\(difficulty\)/, "difficulty badge class is safely derived from each chart's own difficulty");
 assert.match(js, /const matchingCharts = charts\.filter/, "level filter checks charts against the selected range");
 assert.match(js, /const allCharts = getCharts/, "filtered cards use a separate chart list");
 for (const difficulty of ["easy","normal","hard","expert","master","append"]) {
   assert.match(css, new RegExp("\\.song-difficulty\\.difficulty-" + difficulty), difficulty + " badge uses its Project SEKAI palette");
 }
 assert.match(css, /position-area:block-end span-inline/, "native song selectors open below their controls");
-assert.match(css, /position-try-fallbacks:none/, "native song selectors do not flip upward");
+assert.match(css, /position-try-fallbacks:flip-block/, "native song selectors can flip when there is not enough room below");
 
 const youtubeSource = await readFile(new URL("../../songs.js", import.meta.url), "utf8");
 assert.match(youtubeSource, /youtube\.com\/watch\?v=/, "matched MV versions link directly to their YouTube videos");
