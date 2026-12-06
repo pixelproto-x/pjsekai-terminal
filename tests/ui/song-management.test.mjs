@@ -98,6 +98,5 @@ assert.ok(chartRendererJs.includes("https://raw.githubusercontent.com/StarMoe-or
 assert.ok(js.includes("raw.githubusercontent.com"), "inline chart SVG sanitizer permits the exact note sprite host");
 assert.ok(js.includes("Moesekai (pjsk.moe)"), "chart viewer credits the public note sprite source");
 
-assert.match(css, /\\.song-chart-content\\{width:max-content;min-width:100%/, "long charts keep their natural full-size width inside the scrollable viewer");
 assert.ok(css.includes(".song-chart-content{width:max-content;min-width:100%"), "long charts keep their natural full-size width inside the scrollable viewer");
 assert.ok(css.includes(".song-chart-content svg{display:block;width:auto;height:auto;max-width:none}"), "chart SVG is not shrunk to fit the modal width");
