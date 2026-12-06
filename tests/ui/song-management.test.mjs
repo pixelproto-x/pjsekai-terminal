@@ -97,3 +97,6 @@ assert.match(js, /syncSongFilterButtons\(\);[\s\S]*?saveSongView\(\);[\s\S]*?ren
 assert.ok(chartRendererJs.includes("https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01"), "chart note sprites use the verified Moesekai public mirror instead of the retired unipjsk CDN");
 assert.ok(js.includes("raw.githubusercontent.com"), "inline chart SVG sanitizer permits the exact note sprite host");
 assert.ok(js.includes("Moesekai (pjsk.moe)"), "chart viewer credits the public note sprite source");
+
+assert.match(css, /\\.song-chart-content\\{width:max-content;min-width:100%/, "long charts keep their natural full-size width inside the scrollable viewer");
+assert.match(css, /\\.song-chart-content svg\\{display:block;width:auto;height:auto;max-width:none\\}/, "chart SVG is not shrunk to fit the modal width");
