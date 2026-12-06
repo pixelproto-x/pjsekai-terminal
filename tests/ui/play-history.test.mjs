@@ -10,10 +10,10 @@ test("game tools exposes a complete single-play history manager", () => {
   for (const selector of ["gtPlayHistoryForm", "gtPlaySong", "gtPlayDifficulty", "gtPlayResult", "gtPlayTime", "data-play-edit", "data-play-delete"]) {
     assert.ok(gameTools.includes(selector), selector + " is available in the game tools play history");
   }
-  assert.match(gameTools, /playHistory.add(entry)/);
-  assert.match(gameTools, /playHistory.update(s.recordEditingId,entry)/);
-  assert.match(gameTools, /playHistory.remove(deletePlay.dataset.playDelete)/);
-  assert.match(gameTools, /playHistory.list({region:s.region,query:s.recordQuery,result:s.recordResultFilter})/);
+  assert.ok(gameTools.includes("playHistory.add(entry)"));
+  assert.ok(gameTools.includes("playHistory.update(s.recordEditingId,entry)"));
+  assert.ok(gameTools.includes("playHistory.remove(deletePlay.dataset.playDelete)"));
+  assert.ok(gameTools.includes("playHistory.list({region:s.region,query:s.recordQuery,result:s.recordResultFilter})"));
   assert.doesNotMatch(gameTools, /gt-record-difficulties|gt-record-difficulty/);
 });
 
