@@ -66,10 +66,10 @@ jobs:
         env:
           WORKER_URL: https://pjsekai-player-api.a0983439343.workers.dev
         run: |
-          status=$(curl --silent --show-error --max-time 20 -o music-results.json -w "%{http_code}" \
+          status=$(curl --silent --show-error --max-time 20 -D music-results.headers -o music-results.json -w "%{http_code}" \
             -H "Origin: https://pixelproto-x.github.io" \
             "$WORKER_URL/api/tw/user/123456/music-results")
-          node -e '
+          STATUS="$status" node -e '
             const fs = require("node:fs");
             const payload = JSON.parse(fs.readFileSync("music-results.json", "utf8"));
             const status = Number(process.env.STATUS);
@@ -77,8 +77,5 @@ jobs:
             if (status === 200 && Array.isArray(payload.data)) process.exit(0);
             if ([403, 404, 429, 502].includes(status) && payload.region === "tw" && allowedErrors.includes(payload.error)) process.exit(0);
             throw new Error("Unexpected music-results proxy response: " + status + " " + JSON.stringify(payload));
-          ' STATUS="$status"
-          test "$(grep -i '^access-control-allow-origin:' <(curl --silent --show-error --max-time 20 -D - -o /dev/null \
-            -H "Origin: https://pixelproto-x.github.io" \
-            "$WORKER_URL/api/tw/user/123456/music-results") | tr -d '\r' | tail -n 1 | cut -d ' ' -f 2-)" = "https://pixelproto-x.github.io"
           '
+          grep -i '^access-control-allow-origin:' music-results.headers | tr -d '\r' | grep -Fx 'access-control-allow-origin: https://pixelproto-x.github.io'
