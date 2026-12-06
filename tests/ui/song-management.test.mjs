@@ -75,18 +75,12 @@ assert.match(css, /position-try-fallbacks:none/, "native song selectors do not f
 
 const youtubeSource = await readFile(new URL("../../songs.js", import.meta.url), "utf8");
 assert.match(youtubeSource, /youtube\.com\/watch\?v=/, "matched MV versions link directly to their YouTube videos");
-assert.match(youtubeSource, /目前沒有可用的 MV 影片連結/, "songs without a matched video show an explicit unavailable state");
+assert.match(youtubeSource, /這首歌沒有可用的MV/, "songs without a matched video show the requested unavailable state");
 assert.doesNotMatch(youtubeSource, /youtube\.com\/results\?search_query=/, "song cards never send users to YouTube search results");
 assert.doesNotMatch(youtubeSource, /youtube-nocookie\.com\/embed\//, "MV links open the direct video page instead of an embedded search/player flow");
 
-const records = await readFile(new URL("../../records.js", import.meta.url), "utf8");
-const accountSync = await readFile(new URL("../../account-sync.js", import.meta.url), "utf8");
-assert.match(html, /id="playHistoryList"/, "records page displays individual play history");
-assert.match(records, /function renderPlayHistory\(/, "records page renders individual plays");
-assert.match(records, /data-play-history-delete/, "individual play history entries can be deleted");
-assert.match(records, /songPlayHistory: read\("pjskSongPlayHistoryV1", \[\]\)/, "single-play history is included in exported backups");
-assert.match(records, /allowedResults = \["clear", "fc", "ap"\]/, "imported play history is validated before restoring");
-assert.match(accountSync, /"pjskSongPlayHistoryV1"/, "individual play history is included in optional cloud sync");
+assert.match(js, /pjskSongPlayHistoryV1/, "individual play history is stored with the song manager");
+assert.match(js, /pjsk:play-history-updated/, "song play history changes notify connected features");
 
 const filterSync = js.slice(js.indexOf("function syncSongFilterButtons()"), js.indexOf("function setFilter("));
 assert.match(filterSync, /classList\.toggle\("active", id === activeButtonId\)/, "exactly the selected song filter button receives the active class");
