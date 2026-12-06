@@ -360,6 +360,12 @@ renderSaved();
 renderHistory();
 renderSharedComparison();
 
+// Keep the workspace consistent when the same account list is edited in another tab.
+window.addEventListener("storage", (event) => {
+  if (event.key === SAVED_KEY) renderSaved();
+  if (event.key === HISTORY_KEY) renderHistory();
+});
+
 const shared = new URLSearchParams(location.search);
 const sharedUid = shared.get("player");
 if (sharedUid && /^[0-9]{1,20}$/.test(sharedUid)) {
