@@ -560,7 +560,7 @@ jobs:
             const ids = ['songShowAll', 'songShowFavorites', 'songRandom'];
             return ids.filter(id => {
               const button = document.getElementById(id);
-              return button && button.classList.contains('active');
+              return !!button?.classList?.contains('active');
             });
           });
           const getSongFilterVisuals = async () => {
