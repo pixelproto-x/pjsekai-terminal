@@ -192,12 +192,10 @@
 #homePlayerRegion.server-picker-native,#playerRegion.server-picker-native{display:none!important}
 
 
-/* Song controls: themed customizable dropdowns with a short open/close motion */
+/* Song controls: keep native picker popovers in the browser top layer. */
 .page[data-page="songs"] .songs-toolbar select,
 .page[data-page="songs"] .song-record select,
-  .page[data-page="songs"] .song-playlist-target{
-  cursor:pointer;
-}
+.page[data-page="songs"] .song-playlist-target{cursor:pointer}
 @supports (appearance:base-select){
   .page[data-page="songs"] .songs-toolbar select,
   .page[data-page="songs"] .song-record select,
@@ -211,11 +209,11 @@
     padding-inline:12px 10px;
   }
   .page[data-page="songs"] .songs-toolbar select::picker(select),
-  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-record select::picker(select),
   .page[data-page="songs"] .song-playlist-target::picker(select){
     appearance:base-select;
     position-area:block-end span-inline;
-     position-try-fallbacks:none;
+    position-try-fallbacks:flip-block;
     justify-self:start;
     margin-block-start:7px;
     min-width:anchor-size(width);
@@ -235,21 +233,21 @@
     transition:opacity .18s ease,transform .18s ease,display .18s allow-discrete,overlay .18s allow-discrete;
   }
   .page[data-page="songs"] .songs-toolbar select:open::picker(select),
-  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-record select:open::picker(select),
   .page[data-page="songs"] .song-playlist-target:open::picker(select){
     opacity:1;
     transform:translateY(0) scale(1);
   }
   @starting-style{
     .page[data-page="songs"] .songs-toolbar select:open::picker(select),
-    .page[data-page="songs"] .song-record select,
-  .page[data-page="songs"] .song-playlist-target:open::picker(select){
+    .page[data-page="songs"] .song-record select:open::picker(select),
+    .page[data-page="songs"] .song-playlist-target:open::picker(select){
       opacity:0;
       transform:translateY(-7px) scale(.985);
     }
   }
   .page[data-page="songs"] .songs-toolbar select::picker-icon,
-  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-record select::picker-icon,
   .page[data-page="songs"] .song-playlist-target::picker-icon{
     content:"⌃";
     color:var(--unit-accent,#8272cf);
@@ -258,12 +256,10 @@
     transition:transform .2s ease,color .2s ease;
   }
   .page[data-page="songs"] .songs-toolbar select:open::picker-icon,
-  .page[data-page="songs"] .song-record select,
-  .page[data-page="songs"] .song-playlist-target:open::picker-icon{
-    transform:rotate(180deg);
-  }
+  .page[data-page="songs"] .song-record select:open::picker-icon,
+  .page[data-page="songs"] .song-playlist-target:open::picker-icon{transform:rotate(180deg)}
   .page[data-page="songs"] .songs-toolbar select option,
-  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-record select option,
   .page[data-page="songs"] .song-playlist-target option{
     min-height:37px;
     padding:9px 11px;
@@ -274,26 +270,24 @@
     transition:background .15s ease,color .15s ease;
   }
   .page[data-page="songs"] .songs-toolbar select option:checked,
-  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-record select option:checked,
   .page[data-page="songs"] .song-playlist-target option:checked{
     background:color-mix(in srgb,var(--unit-accent,#8272cf) 17%,transparent);
     color:var(--unit-ink,var(--ink));
   }
   .page[data-page="songs"] .songs-toolbar select option:hover,
-  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-record select option:hover,
   .page[data-page="songs"] .song-playlist-target option:hover{
     background:color-mix(in srgb,var(--unit-accent,#8272cf) 12%,transparent);
   }
 }
 @media(prefers-reduced-motion:reduce){
   .page[data-page="songs"] .songs-toolbar select::picker(select),
-  .page[data-page="songs"] .song-record select,
+  .page[data-page="songs"] .song-record select::picker(select),
   .page[data-page="songs"] .song-playlist-target::picker(select),
   .page[data-page="songs"] .songs-toolbar select::picker-icon,
-  .page[data-page="songs"] .song-record select,
-  .page[data-page="songs"] .song-playlist-target::picker-icon{
-    transition:none;
-  }
+  .page[data-page="songs"] .song-record select::picker-icon,
+  .page[data-page="songs"] .song-playlist-target::picker-icon{transition:none}
 }
 
 /* The song server's custom picker uses the same direction and motion */
