@@ -11,12 +11,11 @@ const REGION_NAMES = { jp: "日服", tw: "台服", en: "國際服", kr: "韓服"
 let loadVersion = 0;
 const STORAGE = {
   favorites: "pjskSongFavorites",
-  records: "pjskSongRecords",
   playlists: "pjskSongPlaylists",
   playHistory: "pjskSongPlayHistoryV1",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, favorites: new Set(), records: {}, playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 const playHistoryStore = createPlayHistoryStore();
 let sharedPlaylist=null;
@@ -102,8 +101,6 @@ function writeStorage(key, value) {
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
-function recordKey(songId, difficulty) { return $("#songRegion").value + ":" + songId + ":" + difficulty; }
-function getSongRecord(songId, difficulty) { return state.records[recordKey(songId, difficulty)] || state.records[songId + ":" + difficulty] || {}; }
 function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
 }
@@ -125,7 +122,6 @@ function indexCharts(charts) {
 function updateOverview() {
   $("#songTotal").textContent = state.songs.length.toLocaleString("zh-TW");
   $("#songFavoriteTotal").textContent = state.favorites.size.toLocaleString("zh-TW");
-  $("#songRecordTotal").textContent = Object.values(state.records).filter((record) => record?.status).length.toLocaleString("zh-TW");
   $("#songPlaylistTotal").textContent = state.playlists.length.toLocaleString("zh-TW");
 }
 function visibleSongs() {
@@ -133,14 +129,6 @@ function visibleSongs() {
   const difficulty = $("#songDifficulty").value;
   const levelRange = $("#songLevel").value;
   const [minLevel, maxLevel] = levelRange ? levelRange.split("-").map(Number) : [0, 99];
-  const playedSongIds = new Set();
-  for (const [key, record] of Object.entries(state.records)) {
-    if (record?.status) {
-      const parts = key.split(":");
-      const songId = Number(parts.length === 3 ? parts[1] : parts[0]);
-      if (Number.isSafeInteger(songId)) playedSongIds.add(songId);
-    }
-  }
   let list = state.songs.filter((song) => {
     const charts = getCharts(song.id);
     const matchingCharts = charts.filter((chart) =>
@@ -151,9 +139,8 @@ function visibleSongs() {
     const matchesDifficulty = !difficulty || charts.some((chart) => chart.musicDifficulty === difficulty);
     const matchesLevel = matchingCharts.length > 0;
     const matchesFavorite = state.filter !== "favorites" || state.favorites.has(song.id);
-    const matchesUnplayed = state.filter !== "unplayed" || !playedSongIds.has(Number(song.id));
     const matchesPlaylist = !state.playlistFilterIds || state.playlistFilterIds.has(song.id);
-    return matchesQuery && matchesDifficulty && matchesLevel && matchesFavorite && matchesUnplayed && matchesPlaylist;
+    return matchesQuery && matchesDifficulty && matchesLevel && matchesFavorite && matchesPlaylist;
   });
   const sort = $("#songSort").value;
   if (sort === "newest") list.sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
@@ -233,24 +220,15 @@ function renderSongs() {
       ? allCharts.filter((chart) => Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel && (!difficulty || chart.musicDifficulty === difficulty))
       : allCharts;
     const chartMarkup = charts.map((chart) => {
-      const key = recordKey(song.id, chart.musicDifficulty);
-      const status = getSongRecord(song.id, chart.musicDifficulty).status || "";
-      const statusLabels = { clear: "Clear", fc: "Full Combo", ap: "All Perfect" };
-      const statusMarkup = statusLabels[status] ? '<small class="song-best-status status-' + status + '">' + statusLabels[status] + '</small>' : "";
-      return '<span class="song-difficulty difficulty-' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + ' <strong>' + chart.playLevel + '</strong>' + statusMarkup + '</span>';
+      return '<span class="song-difficulty difficulty-' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + ' <strong>' + chart.playLevel + '</strong></span>';
     }).join("");
-    const firstChart = charts[0]?.musicDifficulty || "expert";
-    const currentStatus = getSongRecord(song.id, firstChart).status || "";
     const seconds = Number(song.secForMusicScoreMaker);
     const duration = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0") : "時間未提供";
     return '<article class="song-card" data-song-id="' + song.id + '">' +
       '<div class="song-card-head"><div><h3>' + escapeHTML(song.title) + '</h3><div class="song-card-meta">' + escapeHTML(song.composer || song.lyricist || "作曲者未提供") + '　' + duration + '</div></div>' +
       '<button class="song-favorite" type="button" data-action="favorite" aria-pressed="' + state.favorites.has(song.id) + '">' + (state.favorites.has(song.id) ? "已收藏" : "收藏") + '</button></div>' + renderSongMv(song) +
       '<div class="song-difficulties">' + chartMarkup + '</div>' +
-      '<div class="song-record"><label>紀錄難度</label><select data-role="record-difficulty" aria-label="紀錄難度">' + charts.map((chart) => '<option value="' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + '</option>').join("") + '</select>' +
-      '<select data-role="record-status" aria-label="遊玩結果"><option value="" ' + (!currentStatus ? "selected" : "") + '>未設定</option><option value="clear" ' + (currentStatus === "clear" ? "selected" : "") + '>Clear</option><option value="fc" ' + (currentStatus === "fc" ? "selected" : "") + '>Full Combo</option><option value="ap" ' + (currentStatus === "ap" ? "selected" : "") + '>All Perfect</option></select>' +
-      '<select data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' +
-      '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button><button class="song-playlist-add" type="button" data-action="log-play">記錄這次遊玩</button></div></article>';
+      '<div class="song-playlist-controls"><select data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' + '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button></div></article>';
   }).join("");
   $("#songEmpty").hidden = songs.length > 0;
   if (!loadMoreButton) {
@@ -285,7 +263,7 @@ function syncSongFilterButtons() {
         : state.filter === "all"
           ? "songShowAll"
           : null;
-  ["songShowAll", "songShowFavorites", "songShowUnplayed", "songRandom"].forEach((id) => {
+  ["songShowAll", "songShowFavorites", "songRandom"].forEach((id) => {
     $("#" + id).classList.toggle("active", id === activeButtonId);
   });
 }
@@ -373,7 +351,7 @@ $("#songSearch").value = savedSongView.search || "";
 $("#songDifficulty").value = savedSongView.difficulty || "";
 $("#songLevel").value = savedSongView.level || "";
 $("#songSort").value = savedSongView.sort || "title";
-state.filter = ["all", "favorites", "unplayed"].includes(savedSongView.filter) ? savedSongView.filter : "all";
+state.filter = ["all", "favorites"].includes(savedSongView.filter) ? savedSongView.filter : "all";
 state.randomId = Number.isFinite(Number(savedSongView.randomId)) && savedSongView.randomId !== null ? Number(savedSongView.randomId) : null;
 state.playlistFilterIds = Array.isArray(savedSongView.playlistFilterIds) ? new Set(savedSongView.playlistFilterIds) : null;
 syncSongFilterButtons();
@@ -389,8 +367,7 @@ state.favorites = new Set(readStorage(STORAGE.favorites, []));
 state.records = readStorage(STORAGE.records, {});
 state.playlists = readStorage(STORAGE.playlists, []);
 window.addEventListener("pjsk:song-records-imported", (event) => {
-  state.records = readStorage(STORAGE.records, {});
-  const region = event.detail?.region;
+   const region = event.detail?.region;
   if (region && DATA_REPOS[region] && $("#songRegion").value !== region) {
     $("#songRegion").value = region;
     writeStorage("pjskSongRegion", region);
@@ -449,28 +426,6 @@ $("#songList").addEventListener("click", (event) => {
     writeStorage(STORAGE.playlists, state.playlists);
     renderPlaylists();
     window.PJSEKAI?.toast("已加入 " + playlist.name);
-  }
-  if (button.dataset.action === "log-play") {
-    const song = state.songs.find((item) => Number(item.id) === songId);
-    const difficulty = $("select[data-role=record-difficulty]", card)?.value || "";
-    const result = $("select[data-role=record-status]", card)?.value || "";
-    if (!song || !difficulty || !result) return window.PJSEKAI?.toast("請先選擇難度與遊玩結果");
-    const chart = getCharts(songId).find((item) => item.musicDifficulty === difficulty);
-    const saved = playHistoryStore.add({
-      region: $("#songRegion").value,
-      songId,
-      songTitle: song.title,
-      difficulty,
-      level: Number(chart?.playLevel) || null,
-      result,
-      playedAt: new Date().toISOString()
-    });
-    if (saved.ok) {
-      window.dispatchEvent(new Event("pjsk:play-history-updated"));
-      window.PJSEKAI?.toast("已新增一筆單次遊玩紀錄");
-    } else {
-      window.PJSEKAI?.toast("遊玩紀錄儲存失敗");
-    }
   }
 });
 $("#songList").addEventListener("change", (event) => {
@@ -542,7 +497,7 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   $("#songDifficulty").value = cloudView.difficulty || "";
   $("#songLevel").value = cloudView.level || "";
   $("#songSort").value = cloudView.sort || "title";
-  state.filter = ["all", "favorites", "unplayed", "playlist"].includes(cloudView.filter) ? cloudView.filter : "all";
+  state.filter = ["all", "favorites", "playlist"].includes(cloudView.filter) ? cloudView.filter : "all";
   state.randomId = Number.isFinite(Number(cloudView.randomId)) && cloudView.randomId !== null ? Number(cloudView.randomId) : null;
   state.playlistFilterIds = Array.isArray(cloudView.playlistFilterIds) ? new Set(cloudView.playlistFilterIds) : null;
   syncSongFilterButtons();
