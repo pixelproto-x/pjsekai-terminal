@@ -40,7 +40,7 @@ function candidates(region, uid, env) {
   }
   list.push({
     name: "Haruki Public",
-    url: `https://haruki.seiunx.com/public/${region}/suite/${encodedUid}?key=${PUBLIC_PROFILE_KEYS}`,
+    url: `https://toolbox-api-direct.haruki.seiunx.com/public/${region}/suite/${encodedUid}?key=${PUBLIC_PROFILE_KEYS}`,
     headers: {},
   });
 
@@ -538,7 +538,7 @@ export default {
       const [, region, uid] = musicResultsMatch;
       const source = {
         name: "Haruki Public",
-        url: "https://haruki.seiunx.com/public/" + region + "/suite/" + encodeURIComponent(uid) + "?key=userMusicResults,userMusics,upload_time",
+        url: "https://toolbox-api-direct.haruki.seiunx.com/public/" + region + "/suite/" + encodeURIComponent(uid) + "?key=userMusicResults,userMusics,upload_time",
         headers: {},
       };
       const controller = new AbortController();
