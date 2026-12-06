@@ -183,3 +183,19 @@ body[data-sekai-theme] .player-workspace-tools select{
 .player-year-row strong{font-size:12px;white-space:nowrap}
 .player-year-row span{font-size:10px;line-height:1.7;color:var(--muted);text-align:right}
 @media(max-width:640px){.player-year-row{flex-direction:column;gap:4px}.player-year-row span{text-align:left}}
+
+.honor-search-panel{margin:18px 0;padding:20px;border:1px solid rgba(255,255,255,.78);border-radius:24px;background:rgba(255,255,255,var(--glass-opacity));backdrop-filter:blur(16px) saturate(140%);box-shadow:var(--shadow-sm)}
+.honor-search-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:14px}
+.honor-search-heading h2{margin:5px 0;font-size:22px}
+.honor-search-heading p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}
+.honor-search-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,190px) auto;gap:9px}
+.honor-search-controls input,.honor-search-controls select{width:100%;min-width:0;min-height:44px;padding:11px 13px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.9);color:var(--ink);font:inherit;font-size:12px}
+.honor-search-controls button{min-height:44px;padding:0 16px;border:0;border-radius:13px;background:var(--unit-accent,#7564df);color:#fff;font-size:11px;font-weight:800}
+#honorSearchStatus{margin:10px 2px;color:var(--muted);font-size:11px}
+.honor-search-list{display:grid;gap:7px}
+.honor-search-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.58)}
+.honor-search-main{display:grid;gap:4px;min-width:0}
+.honor-search-name{font-size:12px;overflow-wrap:anywhere}
+.honor-search-meta{font-size:10px;color:var(--muted);line-height:1.5}
+.honor-search-level{flex:none;font-size:10px;font-weight:800;color:var(--unit-accent,#7564df)}
+@media(max-width:640px){.honor-search-panel{padding:15px}.honor-search-heading{display:block}.honor-search-controls{grid-template-columns:1fr 1fr}.honor-search-controls input{grid-column:1/-1}.honor-search-controls button{grid-column:1/-1}.honor-search-item{align-items:flex-start}.honor-search-level{font-size:9px}}
