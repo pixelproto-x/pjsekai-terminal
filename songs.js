@@ -133,7 +133,11 @@ function visibleSongs() {
   const [minLevel, maxLevel] = levelRange ? levelRange.split("-").map(Number) : [0, 99];
   const playedSongIds = new Set();
   for (const [key, record] of Object.entries(state.records)) {
-    if (record?.status) playedSongIds.add(Number(key.slice(0, key.indexOf(":"))));
+    if (record?.status) {
+      const parts = key.split(":");
+      const songId = Number(parts.length === 3 ? parts[1] : parts[0]);
+      if (Number.isSafeInteger(songId)) playedSongIds.add(songId);
+    }
   }
   let list = state.songs.filter((song) => {
     const charts = getCharts(song.id);
