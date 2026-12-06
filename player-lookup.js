@@ -49,7 +49,7 @@ function sourceUrlFor(result) {
     case "hisekai":
       return "https://api.hisekai.org/tw/user/" + uid + "/profile";
     case "haruki public":
-      return "https://suite-api.haruki.seiunx.com/public/" + region + "/suite/" + uid
+      return "https://toolbox-api-direct.haruki.seiunx.com/public/" + region + "/suite/" + uid
         + "?key=userGamedata%2CuserDecks%2CuserCharacters%2CuserChallengeLiveSoloStages%2CuserChallengeLiveSoloResults%2CuserChallengeLiveSoloHighScoreRewards%2CuserBonds%2CuserMaterials%2CuserAreas%2CuserMysekaiFixtureGameCharacterPerformanceBonuses%2CuserMysekaiGates%2Cupload_time";
     case "haruki":
       return "https://public-api.haruki.seiunx.com/sekai-api/v5/api/" + region + "/user/" + uid + "/profile";
