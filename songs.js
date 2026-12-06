@@ -157,7 +157,7 @@ function ensureChartViewerModal() {
         '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
         '<div class="song-chart-content" id="songChartContent" hidden></div>' +
       '</div>' +
-      '<footer class="song-chart-footer"><span>譜面資料：sekai.best 官方素材鏡像</span><span>SVG 繪製：本機 pjsekai-scores-rs WASM</span></footer>' +
+      '<footer class="song-chart-footer"><span>譜面資料：官方 SUS 素材鏡像</span><span>SVG 繪製：本機 pjsekai-scores-rs WASM</span><span>音符素材：Moesekai (pjsk.moe)</span></footer>' +
     '</section>';
   document.body.append(chartViewerModal);
   chartViewerModal.addEventListener("click", (event) => {
@@ -198,7 +198,7 @@ function mountChartSvg(svgText, target) {
         try {
           const url = new URL(value, location.href);
           if (url.protocol !== "https:" ||
-              !["asset3.pjsekai.moe", "storage.sekai.best", "charts-new.unipjsk.com", "viewer.unipjsk.com"].includes(url.hostname)) {
+              !["asset3.pjsekai.moe", "storage.sekai.best", "storage.pjsk.moe", "storage.exmeaning.com", "raw.githubusercontent.com", "charts-new.unipjsk.com", "viewer.unipjsk.com"].includes(url.hostname)) {
             element.removeAttribute(attribute.name);
           }
         } catch {
