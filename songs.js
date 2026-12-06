@@ -106,7 +106,7 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 const chartScorePromises = new Map();
-const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-native-sus-chart-v5";
+const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-native-sus-chart-v6";
 
 async function fetchChartScore(musicId, difficulty, region) {
   const key = region + ":" + Number(musicId) + ":" + difficulty;
