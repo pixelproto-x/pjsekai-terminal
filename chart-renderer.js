@@ -38,7 +38,7 @@ export async function renderProjectSekaiChart({ susText, title, difficulty, play
     score.setMetaField("difficulty", String(difficulty || ""));
     score.setMetaField("playlevel", String(playLevel ?? ""));
     score.setMetaField("songid", String(musicId ?? ""));
-    drawing.setNoteHost("https://charts-new.unipjsk.com/moe/notes_new/custom01");
+    drawing.setNoteHost("https://asset3.pjsekai.moe/live/note/custom01");
     drawing.setNoteAssetExtension("png");
     drawing.setGenerator("pjsekai-terminal");
     drawing.setStyleSheet(CHART_STYLE);
