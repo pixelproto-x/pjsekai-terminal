@@ -30,7 +30,7 @@ assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data sour
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
 const chartRendererJs = await readFile(new URL("../../chart-renderer.js", import.meta.url), "utf8");
-assert.ok(js.includes('"/api/chart/" + selectedAssetRegion'), "official SUS chart files are fetched through the same-origin Worker proxy and use Worker-resolved mirror fallback");
+assert.ok(js.includes('/api/chart/" + selectedAssetRegion'), "official SUS chart files are fetched through the same-origin Worker proxy and use Worker-resolved mirror fallback");
 assert.match(js, /renderer\.renderProjectSekaiChart/, "song difficulty clicks use the in-site chart renderer");
 assert.doesNotMatch(js, /sdvx\.in|viewer\.php|song-chart-frame-wrap iframe/, "the chart viewer does not embed the external chart website");
 assert.match(chartRendererJs, /Score\.fromSus/, "the renderer parses official SUS data in the browser");
