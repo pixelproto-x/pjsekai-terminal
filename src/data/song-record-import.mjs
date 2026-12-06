@@ -121,8 +121,16 @@ function toChartMap(items) {
     if (!parsed) { skipped += 1; continue; }
     const key = parsed.musicId + ":" + parsed.difficulty;
     const previous = map.get(key);
-    if (!previous || STATUS_RANK[parsed.status] > STATUS_RANK[previous.status]) {
-      map.set(key, parsed);
+    const score = Number(parsed.item?.highScore ?? parsed.item?.high_score ?? parsed.item?.score) || 0;
+    const playCount = Math.max(0, Math.floor(Number(parsed.item?.playCount ?? parsed.item?.play_count) || 0));
+    if (!previous) {
+      map.set(key, { ...parsed, score, playCount });
+    } else {
+      map.set(key, {
+        ...(STATUS_RANK[parsed.status] > STATUS_RANK[previous.status] ? parsed : previous),
+        score: Math.max(previous.score, score),
+        playCount: Math.max(previous.playCount, playCount),
+      });
     }
   }
   return { map, skipped };
@@ -147,14 +155,8 @@ export function importPublicMusicResults(profile, existing = {}, now = Date.now(
     const previous = records[key] || {};
     const previousRank = STATUS_RANK[previous.status] || 0;
     const nextRank = STATUS_RANK[parsed.status] || 0;
-    const scoreValues = [
-      Number(previous.score) || 0,
-      Number(parsed.item?.highScore ?? parsed.item?.high_score ?? parsed.item?.score) || 0,
-    ];
-    const playCountValues = [
-      Number(previous.playCount) || 0,
-      Math.max(0, Math.floor(Number(parsed.item?.playCount ?? parsed.item?.play_count) || 0)),
-    ];
+    const scoreValues = [Number(previous.score) || 0, parsed.score || 0];
+    const playCountValues = [Number(previous.playCount) || 0, parsed.playCount || 0];
     records[key] = {
       ...previous,
       status: nextRank >= previousRank ? parsed.status : previous.status,
