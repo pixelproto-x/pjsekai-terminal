@@ -434,3 +434,10 @@ select:not(.server-picker-native){
 @media(prefers-reduced-motion:reduce){.song-mv-version{transition:none}}
 
 .song-mv-unavailable{color:var(--muted);font-size:11px;font-weight:650}
+
+
+.song-best-status{display:inline-flex;align-items:center;justify-content:center;margin-left:3px;padding:4px 7px;border-radius:7px;background:rgba(255,255,255,.78);font-size:9px;font-weight:900;line-height:1.2;white-space:nowrap}
+.song-best-status.status-clear{color:#64748b;border:1px solid rgba(100,116,139,.24)}
+.song-best-status.status-fc{color:#087e70;border:1px solid rgba(8,126,112,.25);background:rgba(220,250,242,.9)}
+.song-best-status.status-ap{color:#a45b00;border:1px solid rgba(212,145,35,.3);background:rgba(255,245,210,.95)}
+.song-difficulty{flex-wrap:wrap}
