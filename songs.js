@@ -177,7 +177,15 @@ function addMvEntry(grouped, songId, video) {
   grouped.set(songId, existing);
 }
 async function loadMvDatabase(region = $("#songRegion").value) {
-  if (mvLoadPromises.has(region)) return mvLoadPromises.get(region);
+  if (mvLoadPromises.has(region)) {
+    const cached = await mvLoadPromises.get(region);
+    if (region === $("#songRegion").value && cached instanceof Map) {
+      state.mvBySong = cached;
+      state.mvDataLoaded = true;
+      if (songsLoaded) renderSongs();
+    }
+    return cached instanceof Map ? cached.size : 0;
+  }
   const task = (async () => {
     const grouped = new Map();
     const repo = DATA_REPOS[region] || DATA_REPOS.tw;
@@ -218,17 +226,17 @@ async function loadMvDatabase(region = $("#songRegion").value) {
         });
       }
     }
-    if (region !== $("#songRegion").value) return grouped.size;
+    if (region !== $("#songRegion").value) return grouped;
     state.mvBySong = grouped;
     state.mvDataLoaded = true;
     if (songsLoaded) renderSongs();
-    return grouped.size;
+    return grouped;
   })().catch(() => {
     if (region === $("#songRegion").value) {
       state.mvDataLoaded = false;
       if (songsLoaded) $("#songDataStatus").textContent += "；MV 資料暫時無法載入";
     }
-    return 0;
+    return new Map();
   });
   mvLoadPromises.set(region, task);
   return task;
