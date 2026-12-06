@@ -76,7 +76,6 @@ async function writeSongCache(region, songs, charts) {
 const savedSongView = readStorage(SONG_VIEW_KEY, {});
 function saveSongView() {
   writeStorage(SONG_VIEW_KEY, {
-    search: $("#songSearch").value,
     difficulty: $("#songDifficulty").value,
     level: $("#songLevel").value,
     sort: $("#songSort").value,
@@ -343,7 +342,8 @@ try {
     }
   }
 } catch { sharedPlaylist = null; }
-$("#songSearch").value = savedSongView.search || "";
+// Search text is temporary input and must not be restored from old local storage.
+$("#songSearch").value = "";
 $("#songDifficulty").value = savedSongView.difficulty || "";
 $("#songLevel").value = savedSongView.level || "";
 $("#songSort").value = savedSongView.sort || "title";
@@ -461,7 +461,7 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   state.playlists = readStorage(STORAGE.playlists, []);
   const cloudRegion = readStorage("pjskSongRegion", "tw");
   const cloudView = readStorage(SONG_VIEW_KEY, {});
-  $("#songSearch").value = cloudView.search || "";
+  $("#songSearch").value = "";
   $("#songDifficulty").value = cloudView.difficulty || "";
   $("#songLevel").value = cloudView.level || "";
   $("#songSort").value = cloudView.sort || "title";
@@ -485,6 +485,13 @@ function ensureSongsLoaded() {
   if (!songsLoaded) loadSongs($("#songRegion").value);
 }
 window.addEventListener("pjsekai:pagechange", (event) => {
-  if (event.detail?.page === "songs") ensureSongsLoaded();
+  if (event.detail?.page === "songs") {
+    // Start each visit with an empty search instead of reviving an old query.
+    $("#songSearch").value = "";
+    renderedSongLimit = SONGS_PER_RENDER;
+    saveSongView();
+    if (songsLoaded) renderSongs();
+    ensureSongsLoaded();
+  }
 });
 if (document.querySelector('.page.active[data-page="songs"]')) ensureSongsLoaded();
