@@ -386,8 +386,17 @@ $("#songRegion").addEventListener("change", () => {
 state.favorites = new Set(readStorage(STORAGE.favorites, []));
 state.records = readStorage(STORAGE.records, {});
 state.playlists = readStorage(STORAGE.playlists, []);
-window.addEventListener("pjsk:song-records-imported", () => {
+window.addEventListener("pjsk:song-records-imported", (event) => {
   state.records = readStorage(STORAGE.records, {});
+  const region = event.detail?.region;
+  if (region && DATA_REPOS[region] && $("#songRegion").value !== region) {
+    $("#songRegion").value = region;
+    writeStorage("pjskSongRegion", region);
+    window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
+    songsLoaded = false;
+    loadSongs(region);
+    return;
+  }
   if (songsLoaded) renderSongs();
 });
 $("#songSearch").addEventListener("input", () => {
