@@ -1,4 +1,4 @@
-import { ALLOWED_ORIGIN, REGIONS, parseProfilePath } from "./routes.mjs";
+import { ALLOWED_ORIGIN, REGIONS, parseProfilePath, parseChartPath } from "./routes.mjs";
 
 const UPSTREAM_TIMEOUT_MS = 8000;
 const CACHE_TTL_SECONDS = 300;
@@ -556,7 +556,9 @@ function originFor(request) {
 
 export default {
   async fetch(request, env = {}, ctx = {}) {
-    const origin = originFor(request);
+    const url = new URL(request.url);
+    const chartPath = request.method === "GET" ? parseChartPath(url.pathname) : null;
+    const origin = originFor(request) || (chartPath ? ALLOWED_ORIGIN : "");
     if (!origin) {
       return json({ error: "ORIGIN_NOT_ALLOWED" }, 403, "null");
     }
@@ -573,7 +575,6 @@ export default {
         },
       });
     }
-    const url = new URL(request.url);
     if (url.pathname.startsWith("/api/community/")) {
       try { return await handleCommunity(request, env, origin, url); }
       catch { return json({ error: "COMMUNITY_OPERATION_FAILED" }, 500, origin); }
@@ -588,16 +589,9 @@ export default {
         return json({ error: "ACCOUNT_DATA_OPERATION_FAILED" }, 500, origin);
       }
     }
-    const chartMatch = url.pathname.match(new RegExp("^/api/chart/(jp|tw|en|kr|cn)/([0-9]{1,6})/(easy|normal|hard|expert|master|append)$"));
-    if (chartMatch && request.method === "GET") {
-      const musicId = Number(chartMatch[2]);
-      if (musicId < 1) return json({ error: "INVALID_MUSIC_ID" }, 400, origin);
+    if (chartPath) {
       try {
-        return await handleChartScore(request, env, origin, {
-          region: chartMatch[1],
-          musicId,
-          difficulty: chartMatch[3],
-        });
+        return await handleChartScore(request, env, origin, chartPath);
       } catch {
         return json({ error: "CHART_OPERATION_FAILED" }, 502, origin);
       }
