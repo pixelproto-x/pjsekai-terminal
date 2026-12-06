@@ -101,6 +101,96 @@ function escapeHTML(value) {
 function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
 }
+
+const SDVX_MUSIC_LIST_URL = "https://sekai-world.github.io/sekai-master-db-diff/musics.json";
+let sdvxOrdinalPromise = null;
+let chartViewerModal = null;
+const SDVX_DIFFICULTY_CODES = {
+  easy: "ez", normal: "nm", hard: "hd", expert: "exp", master: "mst", append: "apd",
+};
+async function getSdvxOrdinal(musicId) {
+  if (!sdvxOrdinalPromise) {
+    sdvxOrdinalPromise = fetch(SDVX_MUSIC_LIST_URL, { cache: "force-cache" })
+      .then((response) => {
+        if (!response.ok) throw new Error("無法取得譜面歌曲索引");
+        return response.json();
+      })
+      .then((musics) => {
+        if (!Array.isArray(musics)) throw new Error("譜面歌曲索引格式錯誤");
+        musics.sort((a, b) => String(a.publishedAt || "").localeCompare(String(b.publishedAt || "")));
+        return new Map(musics.map((music, index) => [Number(music.id), index + 1]));
+      })
+      .catch((error) => {
+        sdvxOrdinalPromise = null;
+        throw error;
+      });
+  }
+  const index = await sdvxOrdinalPromise;
+  return index.get(Number(musicId)) || 0;
+}
+function ensureChartViewerModal() {
+  if (chartViewerModal) return chartViewerModal;
+  chartViewerModal = document.createElement("div");
+  chartViewerModal.className = "song-chart-modal";
+  chartViewerModal.hidden = true;
+  chartViewerModal.innerHTML =
+    '<section class="song-chart-dialog" role="dialog" aria-modal="true" aria-labelledby="songChartTitle">' +
+      '<header class="song-chart-header"><div><strong id="songChartTitle">譜面檢視</strong><small id="songChartSubtitle"></small></div>' +
+      '<button type="button" class="song-chart-close" data-chart-close aria-label="關閉譜面">✕</button></header>' +
+      '<div class="song-chart-frame-wrap"><div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
+      '<iframe id="songChartFrame" title="Project SEKAI 譜面檢視" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>' +
+      '<footer class="song-chart-footer"><span>譜面資料來源：プロセカ譜面保管所</span><a id="songChartSource" href="https://sdvx.in/prsk.php" target="_blank" rel="noopener noreferrer">開啟原始譜面頁面</a></footer>' +
+    '</section>';
+  document.body.append(chartViewerModal);
+  chartViewerModal.addEventListener("click", (event) => {
+    if (event.target === chartViewerModal || event.target.closest("[data-chart-close]")) closeChartViewer();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && chartViewerModal && !chartViewerModal.hidden) closeChartViewer();
+  });
+  return chartViewerModal;
+}
+function closeChartViewer() {
+  if (!chartViewerModal) return;
+  chartViewerModal.hidden = true;
+  const frame = $("#songChartFrame", chartViewerModal);
+  if (frame) frame.src = "about:blank";
+  document.body.classList.remove("song-chart-open");
+}
+async function openChartViewer(song, chart) {
+  const modal = ensureChartViewerModal();
+  const frame = $("#songChartFrame", modal);
+  const title = $("#songChartTitle", modal);
+  const subtitle = $("#songChartSubtitle", modal);
+  const loading = $("#songChartLoading", modal);
+  const source = $("#songChartSource", modal);
+  const difficulty = String(chart.musicDifficulty || "").toLowerCase();
+  const diffCode = SDVX_DIFFICULTY_CODES[difficulty];
+  if (!diffCode) return window.PJSEKAI?.toast("這個難度目前沒有可用的譜面檢視方式");
+  title.textContent = song.title + " · " + (difficultyNames[difficulty] || difficulty.toUpperCase());
+  subtitle.textContent = "難度 " + chart.playLevel;
+  loading.hidden = false;
+  loading.textContent = "正在取得譜面資料…";
+  frame.onload = () => { loading.hidden = true; };
+  frame.onerror = () => {
+    loading.hidden = false;
+    loading.textContent = "譜面載入失敗，請改用原始譜面頁面。";
+  };
+  modal.hidden = false;
+  document.body.classList.add("song-chart-open");
+  try {
+    const ordinal = await getSdvxOrdinal(song.id);
+    if (!ordinal) throw new Error("找不到這首歌曲的譜面索引");
+    const viewerUrl = "https://sdvx.in/prsk/_/viewer.php?diff=" + encodeURIComponent(diffCode) + "&id=" + String(ordinal).padStart(4, "0");
+    source.href = viewerUrl;
+    loading.textContent = "正在載入 " + difficultyNames[difficulty] + " 譜面…";
+    frame.src = viewerUrl;
+  } catch (error) {
+    loading.hidden = false;
+    loading.textContent = error.message || "譜面資料暫時無法載入。";
+    source.href = "https://sdvx.in/prsk.php";
+  }
+}
 function indexCharts(charts) {
   const grouped = new Map();
   for (const chart of charts) {
@@ -308,7 +398,8 @@ function renderSongs() {
       ? allCharts.filter((chart) => Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel && (!difficulty || chart.musicDifficulty === difficulty))
       : allCharts;
     const chartMarkup = charts.map((chart) => {
-      return '<span class="song-difficulty difficulty-' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + ' <strong>' + chart.playLevel + '</strong></span>';
+      const difficulty = String(chart.musicDifficulty || "").toLowerCase();
+      return '<button type="button" class="song-difficulty difficulty-' + escapeHTML(difficulty) + '" data-action="chart" data-chart-difficulty="' + escapeHTML(difficulty) + '" aria-label="查看 ' + escapeHTML(difficultyNames[difficulty] || difficulty) + ' ' + escapeHTML(chart.playLevel) + ' 譜面">' + escapeHTML(difficultyNames[difficulty] || difficulty.toUpperCase()) + ' <strong>' + escapeHTML(chart.playLevel) + '</strong></button>';
     }).join("");
     const songVideos = state.mvBySong.get(Number(song.id)) || [];
     const primaryMv = songVideos.find((video) => video.type === "official_2dmv" && formatMvDuration(video.duration)) || songVideos.find((video) => formatMvDuration(video.duration));
@@ -492,6 +583,13 @@ $("#songList").addEventListener("click", (event) => {
   const card = button.closest("[data-song-id]");
   const songId = Number(card?.dataset.songId);
   if (!songId) return;
+  if (button.dataset.action === "chart") {
+    const difficulty = button.dataset.chartDifficulty;
+    const chart = getCharts(songId).find((item) => String(item.musicDifficulty).toLowerCase() === difficulty);
+    const song = state.songs.find((item) => Number(item.id) === songId);
+    if (song && chart) openChartViewer(song, chart);
+    return;
+  }
   if (button.dataset.action === "favorite") {
     if (state.favorites.has(songId)) state.favorites.delete(songId);
     else state.favorites.add(songId);
