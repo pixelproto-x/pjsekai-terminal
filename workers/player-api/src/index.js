@@ -522,39 +522,6 @@ export default {
       }, 200, origin);
     }
 
-    const musicResultsMatch = url.pathname.match(/^\/api\/(jp|tw|en|kr|cn)\/user\/(\d{1,20})\/music-results$/);
-    if (musicResultsMatch) {
-      const [, region, uid] = musicResultsMatch;
-      const source = {
-        name: "Haruki Public",
-        url: "https://suite-api.haruki.seiunx.com/public/" + region + "/suite/" + encodeURIComponent(uid) + "?key=userMusicResults,userMusics,upload_time",
-        headers: {},
-      };
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-      try {
-        const result = await fetchSource(source, controller.signal, env.FETCH || fetch);
-        if (!result.ok) {
-          if (result.status === 404) {
-            return json({ error: "MUSIC_RESULTS_NOT_AVAILABLE", region }, 404, origin);
-          }
-          if (result.status === 403) {
-            return json({ error: "MUSIC_RESULTS_NOT_PUBLIC", region }, 403, origin);
-          }
-          const failure = upstreamError([result.status], region);
-          return json(failure.body, failure.status, origin);
-        }
-        const hasTopLevelResults = Array.isArray(result.data.userMusicResults);
-        const hasLegacyResults = Array.isArray(result.data.userMusics);
-        if (!hasTopLevelResults && !hasLegacyResults) {
-          return json({ error: "MUSIC_RESULTS_NOT_AVAILABLE", region, uid }, 404, origin);
-        }
-        return json({ data: result.data, region, uid, source: source.name, fetchedAt: new Date().toISOString() }, 200, origin, { cacheSeconds: CACHE_TTL_SECONDS });
-      } finally {
-        clearTimeout(timeout);
-      }
-    }
-
     const profile = parseProfilePath(url.pathname);
     if (!profile) return json({ error: "NOT_FOUND" }, 404, origin);
 
