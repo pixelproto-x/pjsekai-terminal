@@ -1,5 +1,5 @@
 const BASE = "https://translation.exmeaning.com/files/translation/lyrics";
-const state = { index: null, indexPromise: null, cache: new Map() };
+const state = { index: null, indexPromise: null, cache: new Map(), generated: new Map() };
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 async function loadIndex() {
@@ -82,6 +82,68 @@ function creditsOf(doc, rendition) {
   const credit = rendition?.translationCredits || doc.translationCredits || {};
   return { sources: [...unique.values()], translator: credit.translation || "", proofreader: credit.proofreading || "" };
 }
+
+const MACHINE_TRANSLATION_CACHE = "pjskLyricsMachineTranslationV1";
+const LOCALE_LABELS = {
+  "ja-JP": "日文原文",
+  "zh-CN": "簡體中文翻譯",
+  "zh-TW": "繁體中文翻譯",
+  "en-US": "英文翻譯",
+  "ko-KR": "韓文翻譯",
+};
+function translationCacheKey(doc, rendition, version, locale) {
+  return [doc.musicId, doc.revision || 0, rendition?.key || "", version, locale].join(":");
+}
+function readMachineTranslationCache(key) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(MACHINE_TRANSLATION_CACHE) || "{}");
+    return cache[key] || null;
+  } catch { return null; }
+}
+function writeMachineTranslationCache(key, value) {
+  try {
+    const cache = JSON.parse(localStorage.getItem(MACHINE_TRANSLATION_CACHE) || "{}");
+    cache[key] = value;
+    const entries = Object.entries(cache);
+    if (entries.length > 120) {
+      for (const [oldKey] of entries.slice(0, entries.length - 120)) delete cache[oldKey];
+    }
+    localStorage.setItem(MACHINE_TRANSLATION_CACHE, JSON.stringify(cache));
+  } catch {}
+}
+async function translateLyricsLines(lines, locale, sourceLocale) {
+  const sourceTexts = lines.map(line => String(sourceLocale === "zh-CN" ? line["zh-CN"] || "" : line.japanese || ""));
+  if (sourceTexts.some(value => !value.trim())) throw new Error("部分歌詞缺少可翻譯的原文");
+  const target = locale === "zh-TW" ? "zh-TW" : locale === "en-US" ? "en" : "ko";
+  const translateBatch = async texts => {
+    const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(sourceLocale === "zh-CN" ? "zh-CN" : "ja") + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(texts.join("\n"));
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error("翻譯服務暫時無法使用（HTTP " + response.status + "）");
+    const data = await response.json();
+    const result = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("") : "";
+    const translated = result.split(/\r?\n/);
+    if (translated.length !== texts.length || translated.some(value => !value.trim())) throw new Error("翻譯服務未能保留逐行對應");
+    return translated;
+  };
+  try { return await translateBatch(sourceTexts); }
+  catch {
+    const result = [];
+    for (let i = 0; i < sourceTexts.length; i += 4) {
+      const batch = sourceTexts.slice(i, i + 4);
+      const translated = await Promise.all(batch.map(async value => {
+        const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(sourceLocale === "zh-CN" ? "zh-CN" : "ja") + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(value);
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error("翻譯服務暫時無法使用");
+        const data = await response.json();
+        return Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("") : "";
+      }));
+      result.push(...translated);
+    }
+    if (result.length !== lines.length || result.some(value => !value.trim())) throw new Error("翻譯服務未能完成逐行翻譯");
+    return result;
+  }
+}
+
 function renderDocument(doc, entry) {
   const dialog = makeDialog();
   dialog.querySelector("#songLyricsTitle").textContent = entry?.title?.["zh-CN"] || entry?.title?.["ja-JP"] || "玩家歌詞翻譯";
@@ -90,6 +152,7 @@ function renderDocument(doc, entry) {
   const editions = doc.version === 4 ? (doc.translationEditions || []) : [];
   const defaultEdition = editions.find(e => e.key === doc.defaultTranslationEditionKey) || editions[0] || null;
   const initialVersion = doc.version >= 3 ? (first?.full ? "full" : "game") : "full";
+  let renderGeneration = 0;
 
   const render = selection => {
     const rendition = renditions.find(r => r.key === selection.rendition) || first;
@@ -114,7 +177,7 @@ function renderDocument(doc, entry) {
     if (renditions.length > 1) controls.push('<label>演唱版本<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
     if (editions.length > 1) controls.push('<label>翻譯版本<select data-lyrics-control="edition">' + editions.map(e => '<option value="' + esc(e.key) + '"' + (e.key === edition?.key ? " selected" : "") + '>' + esc(e.label) + '</option>').join("") + '</select></label>');
     if (doc.version >= 3 && rendition?.full && rendition?.game) controls.push('<label>歌詞範圍<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
-    controls.push('<label>顯示語言<select data-lyrics-control="locale"><option value="ja-JP"' + (locale === "ja-JP" ? " selected" : "") + '>日文原文</option>' + locales.map(l => '<option value="' + l + '"' + (l === locale ? " selected" : "") + '>' + (l === "zh-CN" ? "簡體中文翻譯" : "英文翻譯") + '</option>').join("") + '</select></label>');
+    controls.push('<label>顯示語言<select data-lyrics-control="locale">' + Object.entries(LOCALE_LABELS).map(([key,label]) => '<option value="' + key + '"' + (key === locale ? " selected" : "") + '>' + esc(label) + (nativeLocales.includes(key) || key === "ja-JP" ? "" : "（機器翻譯）") + '</option>').join("") + '</select></label>');
     const credits = creditsOf(doc, rendition);
     const sourceHtml = credits.sources.map(s => '<a href="' + esc(s.revisionUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title || "歌詞來源") + '</a>' + (s.licenseName ? ' <small>' + esc(s.licenseName) + '</small>' : '')).join("、");
     const translator = [credits.translator && "翻譯：" + esc(credits.translator), credits.proofreader && "校對：" + esc(credits.proofreader)].filter(Boolean).join("　");
@@ -127,6 +190,22 @@ function renderDocument(doc, entry) {
     dialog.querySelectorAll("[data-lyrics-control]").forEach(control => {
       control.addEventListener("change", () => render({ ...selection, [control.dataset.lyricsControl]: control.value }));
     });
+    if (needsMachineTranslation && !machineLines && !generated?.error) {
+      const generation = ++renderGeneration;
+      const sourceLocale = locale === "zh-TW" && lines.some(line => String(line["zh-CN"] || "").trim()) ? "zh-CN" : "ja-JP";
+      translateLyricsLines(lines, locale, sourceLocale).then(translated => {
+        if (generation !== renderGeneration || !dialog.open) return;
+        const result = { lines: translated, generatedAt: new Date().toISOString() };
+        state.generated.set(cacheKey, result);
+        writeMachineTranslationCache(cacheKey, result);
+        render(selection);
+      }).catch(error => {
+        if (generation !== renderGeneration || !dialog.open) return;
+        const result = { error: error.message || "translation failed" };
+        state.generated.set(cacheKey, result);
+        render(selection);
+      });
+    }
   };
   render({ rendition: first?.key || "", edition: defaultEdition?.key || "", version: initialVersion, locale: "zh-CN" });
   if (!dialog.open) dialog.showModal();
