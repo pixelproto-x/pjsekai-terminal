@@ -12,6 +12,7 @@ export function createCloudflarePlayerProvider({
   now = () => Date.now(),
   timeoutMs = 45000,
 } = {}) {
+  const inFlight = new Map();
   return Object.freeze({
     id: "cloudflare-player-api",
     regions: REGIONS,
@@ -43,9 +44,15 @@ export function createCloudflarePlayerProvider({
       const cacheKey = "auto:profile:" + uid;
       const cached = cache.get(cacheKey);
       if (cached) return { ...cached, cached: true };
+      const pending = inFlight.get(cacheKey);
+      if (pending && !options.signal) return pending.then((value) => ({ ...value, cached: true }));
 
       const url = CLOUDFLARE_PLAYER_API + "/api/auto/user/" + encodeURIComponent(uid) + "/profile";
-      const payload = await fetchJson(url, { fetchImpl, signal: options.signal, timeoutMs });
+      const request = fetchJson(url, { fetchImpl, signal: options.signal, timeoutMs });
+      if (!options.signal) inFlight.set(cacheKey, request);
+      let payload;
+      try { payload = await request; }
+      finally { if (inFlight.get(cacheKey) === request) inFlight.delete(cacheKey); }
       if (!payload || typeof payload !== "object" || Array.isArray(payload)
         || !payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)
         || !REGIONS.includes(payload.region)) {
@@ -76,9 +83,15 @@ export function createCloudflarePlayerProvider({
       const cacheKey = region + ":profile:" + uid;
       const cached = cache.get(cacheKey);
       if (cached) return { ...cached, cached: true };
+      const pending = inFlight.get(cacheKey);
+      if (pending && !options.signal) return pending.then((value) => ({ ...value, cached: true }));
 
       const url = CLOUDFLARE_PLAYER_API + "/api/" + region + "/user/" + encodeURIComponent(uid) + "/profile";
-      const payload = await fetchJson(url, { fetchImpl, signal: options.signal, timeoutMs });
+      const request = fetchJson(url, { fetchImpl, signal: options.signal, timeoutMs });
+      if (!options.signal) inFlight.set(cacheKey, request);
+      let payload;
+      try { payload = await request; }
+      finally { if (inFlight.get(cacheKey) === request) inFlight.delete(cacheKey); }
       if (!payload || typeof payload !== "object" || Array.isArray(payload)
         || !payload.data || typeof payload.data !== "object" || Array.isArray(payload.data)) {
         const error = new TypeError("Cloudflare player API returned an unexpected profile payload.");
