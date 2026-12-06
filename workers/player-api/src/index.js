@@ -27,22 +27,11 @@ function json(body, status, origin, { cacheSeconds = 0, extraHeaders = {} } = {}
 
 function candidates(region, uid, env) {
   const encodedUid = encodeURIComponent(uid);
-  const list = [];
-
-  // HiSekai documents team and power fields for its Taiwan profile response.
-  // Prefer it there; Haruki remains the multi-region fallback.
-  if (region === "tw") {
-    list.push({
-      name: "HiSekai",
-      url: `https://api.hisekai.org/tw/user/${encodedUid}/profile`,
-      headers: {},
-    });
-  }
-  list.push({
+  const list = [{
     name: "Haruki Public",
-    url: `https://toolbox-api-direct.haruki.seiunx.com/public/${region}/suite/${encodedUid}?key=${PUBLIC_PROFILE_KEYS}`,
+    url: `https://suite-api.haruki.seiunx.com/public/${region}/suite/${encodedUid}?key=${PUBLIC_PROFILE_KEYS}`,
     headers: {},
-  });
+  }];
 
   // Optional legacy provider credentials remain server-side if already set.
   if (env.HARUKI_TOKEN) {
