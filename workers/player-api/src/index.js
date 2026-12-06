@@ -546,6 +546,12 @@ export default {
       try {
         const result = await fetchSource(source, controller.signal, env.FETCH || fetch);
         if (!result.ok) {
+          if (result.status === 404) {
+            return json({ error: "MUSIC_RESULTS_NOT_AVAILABLE", region }, 404, origin);
+          }
+          if (result.status === 403) {
+            return json({ error: "MUSIC_RESULTS_NOT_PUBLIC", region }, 403, origin);
+          }
           const failure = upstreamError([result.status], region);
           return json(failure.body, failure.status, origin);
         }
