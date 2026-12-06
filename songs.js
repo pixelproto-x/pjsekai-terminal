@@ -100,7 +100,8 @@ function writeStorage(key, value) {
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
-function recordKey(songId, difficulty) { return songId + ":" + difficulty; }
+function recordKey(songId, difficulty) { return $("#songRegion").value + ":" + songId + ":" + difficulty; }
+function getSongRecord(songId, difficulty) { return state.records[recordKey(songId, difficulty)] || state.records[songId + ":" + difficulty] || {}; }
 function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
 }
@@ -464,7 +465,7 @@ $("#songList").addEventListener("change", (event) => {
   if (event.target.dataset.role === "record-difficulty") {
     const songId = Number(card.dataset.songId);
     const difficulty = event.target.value;
-    $("select[data-role=record-status]", card).value = state.records[recordKey(songId, difficulty)]?.status || "";
+    $("select[data-role=record-status]", card).value = getSongRecord(songId, difficulty).status || "";
     return;
   }
   if (event.target.dataset.role !== "record-status") return;
