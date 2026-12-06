@@ -508,47 +508,65 @@ async function handleChartScore(request, env, origin, chart) {
     referer: "https://sekai.best/",
     "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
   };
-  let sourceRegion = chart.region;
-  const makeUpstreamUrl = (region) =>
-    `https://storage.sekai.best/sekai-${region}-assets/music/music_score/${musicId}_01/${chart.difficulty}.txt`;
-  let upstream;
-  try {
-    upstream = await fetchImpl(makeUpstreamUrl(sourceRegion), {
-      method: "GET",
-      headers: requestHeaders,
-      cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
-    });
-    // Regional mirrors can lag behind the JP asset catalogue. Transparently
-    // fall back on a missing regional file so browsers receive one final response.
-    if (upstream.status === 404 && sourceRegion !== "jp") {
-      sourceRegion = "jp";
-      upstream = await fetchImpl(makeUpstreamUrl(sourceRegion), {
+
+  // Try both public asset mirrors for the selected region before falling back to JP.
+  // The mirrors are independent: a missing object on one host does not mean the
+  // chart is absent from the regional catalogue.
+  const assetHosts = [
+    "https://storage.sekai.best",
+    "https://storage.pjsk.moe",
+    "https://storage.exmeaning.com",
+  ];
+  const regions = chart.region === "jp" ? ["jp"] : [chart.region, "jp"];
+  const attempts = regions.flatMap((region) => assetHosts.map((host) => ({
+    region,
+    host,
+    url: `${host}/sekai-${region}-assets/music/music_score/${musicId}_01/${chart.difficulty}.txt`,
+  })));
+
+  let susText = "";
+  let sourceRegion = "";
+  let sourceHost = "";
+  const failures = [];
+  for (const candidate of attempts) {
+    let upstream;
+    try {
+      upstream = await fetchImpl(candidate.url, {
         method: "GET",
         headers: requestHeaders,
         cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
       });
+    } catch (error) {
+      failures.push(candidate.host + ": " + (error?.message || "network error"));
+      continue;
     }
-  } catch {
-    return json({ error: "CHART_SOURCE_UNAVAILABLE", region: chart.region, musicId, difficulty: chart.difficulty }, 502, origin);
+    if (!upstream.ok) {
+      failures.push(candidate.host + ": HTTP " + upstream.status);
+      continue;
+    }
+    const body = await upstream.text();
+    if (!body || body.length > 8_000_000 ||
+        (!body.includes("#BPM") && !body.includes("#00002"))) {
+      failures.push(candidate.host + ": invalid SUS payload");
+      continue;
+    }
+    susText = body;
+    sourceRegion = candidate.region;
+    sourceHost = candidate.host;
+    break;
   }
-  if (!upstream.ok) {
-    const status = upstream.status === 404 ? 404 : upstream.status === 429 ? 503 : 502;
+
+  if (!susText) {
+    const allMissing = failures.length > 0 && failures.every((item) => item.includes("HTTP 404"));
     return json({
-      error: upstream.status === 404 ? "CHART_NOT_FOUND" : "CHART_SOURCE_REJECTED",
-      upstreamStatus: upstream.status,
+      error: allMissing ? "CHART_NOT_FOUND" : "CHART_SOURCE_UNAVAILABLE",
       region: chart.region,
-      sourceRegion,
       musicId,
       difficulty: chart.difficulty,
-    }, status, origin, {
-      extraHeaders: upstream.status === 429 ? { "retry-after": upstream.headers.get("retry-after") || "60" } : {},
-    });
+      attempts: failures,
+    }, allMissing ? 404 : 502, origin);
   }
-  const susText = await upstream.text();
-  if (!susText || susText.length > 8_000_000 ||
-      (!susText.includes("#BPM") && !susText.includes("#00002"))) {
-    return json({ error: "CHART_DATA_INVALID", region: chart.region, musicId, difficulty: chart.difficulty }, 502, origin);
-  }
+
   const response = new Response(susText, {
     status: 200,
     headers: {
@@ -558,6 +576,7 @@ async function handleChartScore(request, env, origin, chart) {
       "cache-control": "public, max-age=86400, s-maxage=86400",
       "x-content-type-options": "nosniff",
       "x-chart-source-region": sourceRegion,
+      "x-chart-source-host": new URL(sourceHost).hostname,
     },
   });
   if (cache) {
