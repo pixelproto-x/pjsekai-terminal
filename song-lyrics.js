@@ -91,8 +91,8 @@ const LOCALE_LABELS = {
   "en-US": "英文翻譯",
   "ko-KR": "韓文翻譯",
 };
-function translationCacheKey(doc, rendition, version, locale) {
-  return [doc.musicId, doc.revision || 0, rendition?.key || "", version, locale].join(":");
+function translationCacheKey(doc, rendition, version, locale, editionKey) {
+  return [doc.musicId, doc.revision || 0, rendition?.key || "", version, editionKey || "", locale].join(":");
 }
 function readMachineTranslationCache(key) {
   try {
@@ -166,7 +166,7 @@ function renderDocument(doc, entry) {
       : ["zh-CN", "en-US", "zh-TW", "ko-KR"].filter(locale => lines.some(line => String(line[locale] || "").trim()));
     const locale = selection.locale === "ja-JP" || nativeLocales.includes(selection.locale) || ["zh-TW", "en-US", "ko-KR", "zh-CN"].includes(selection.locale)
       ? selection.locale : (nativeLocales[0] || "ja-JP");
-    const cacheKey = translationCacheKey(doc, rendition, version, locale);
+    const cacheKey = translationCacheKey(doc, rendition, version, locale, edition?.key || "");
     const generated = state.generated.get(cacheKey) || readMachineTranslationCache(cacheKey);
     const nativeLineTexts = doc.version === 4 ? (locale === "zh-CN" ? editionTranslations : []) : lines.map(line => line[locale] || "");
     const needsMachineTranslation = locale !== "ja-JP" && (nativeLineTexts.length !== lines.length || nativeLineTexts.some(value => !String(value || "").trim()));
