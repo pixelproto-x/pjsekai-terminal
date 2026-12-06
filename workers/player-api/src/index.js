@@ -634,7 +634,7 @@ async function handleChartSvg(request, env, origin, chart) {
   }
 
   let svg = await upstream.text();
-  if (!svg || svg.length > 12_000_000 || !/<svg\\b/i.test(svg)) {
+  if (!svg || svg.length > 12_000_000 || !/<svg\b/i.test(svg)) {
     return json({ error: "CHART_SVG_INVALID" }, 502, origin);
   }
 
@@ -648,9 +648,9 @@ async function handleChartSvg(request, env, origin, chart) {
     .replaceAll('href="../notes_new/', `href="${CHART_NOTE_ASSET_BASE}/`)
     .replaceAll('href="/notes_new/', `href="${CHART_NOTE_ASSET_BASE}/`)
     .replaceAll('href="notes_new/', `href="${CHART_NOTE_ASSET_BASE}/`)
-    .replace(/\\bwidth="-\\d+(?:\\.\\d+)?"/g, 'width="0"')
-    .replace(/\\bheight="-\\d+(?:\\.\\d+)?"/g, 'height="0"')
-    .replace(/(<symbol\\b[^>]*\\bid=["']notes-\\d+-middle["'][^>]*>\\s*<image\\b)(?![^>]*preserveAspectRatio)/g, '$1 preserveAspectRatio="none"');
+    .replace(/\bwidth="-\d+(?:\.\d+)?"/g, 'width="0"')
+    .replace(/\bheight="-\d+(?:\.\d+)?"/g, 'height="0"')
+    .replace(/(<symbol\b[^>]*\bid=["']notes-\d+-middle["'][^>]*>\s*<image\b)(?![^>]*preserveAspectRatio)/g, '$1 preserveAspectRatio="none"');
 
   const response = new Response(svg, {
     status: 200,
@@ -680,7 +680,7 @@ export default {
     const url = new URL(request.url);
     const chartPath = request.method === "GET" ? parseChartPath(url.pathname) : null;
     const chartSvgMatch = request.method === "GET"
-      ? url.pathname.match(/^\\/api\\/chart-svg\\/(\\d{1,6})\\/(easy|normal|hard|expert|master|append)$/)
+      ? url.pathname.match(/^\/api\/chart-svg\/(\d{1,6})\/(easy|normal|hard|expert|master|append)$/)
       : null;
     const chartSvgPath = chartSvgMatch ? { musicId: chartSvgMatch[1], difficulty: chartSvgMatch[2] } : null;
     const requestOrigin = request.headers.get("Origin");
