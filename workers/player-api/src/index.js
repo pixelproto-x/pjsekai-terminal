@@ -493,6 +493,7 @@ async function handleChartScore(request, env, origin, chart) {
         headers: {
           "content-type": "text/plain; charset=utf-8",
           "access-control-allow-origin": origin,
+          "access-control-expose-headers": "x-chart-source-region, x-chart-source-host",
           "vary": "Origin",
           "cache-control": "public, max-age=86400, s-maxage=86400",
           "x-content-type-options": "nosniff",
@@ -575,6 +576,7 @@ async function handleChartScore(request, env, origin, chart) {
     headers: {
       "content-type": "text/plain; charset=utf-8",
       "access-control-allow-origin": origin,
+      "access-control-expose-headers": "x-chart-source-region, x-chart-source-host",
       "vary": "Origin",
       "cache-control": "public, max-age=86400, s-maxage=86400",
       "x-content-type-options": "nosniff",
