@@ -268,11 +268,9 @@ jobs:
           await mobile.screenshot({ path: 'browser-output/mobile.png', fullPage: true });
           await mobile.close();
 
-          const playHistoryPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-          await playHistoryPage.addInitScript(() => localStorage.removeItem('pjskSongPlayHistoryV1'));
+          const playHistoryPage = page;
+          await playHistoryPage.evaluate(() => localStorage.removeItem('pjskSongPlayHistoryV1'));
           playHistoryPage.on('dialog', dialog => dialog.accept());
-          await playHistoryPage.goto('http://127.0.0.1:4173/#game-tools', { waitUntil: 'domcontentloaded' });
-          await playHistoryPage.waitForSelector('#gameToolsRoot [data-tab="records"]', { timeout: 90000 });
           await playHistoryPage.locator('#gameToolsRoot [data-tab="records"]').click();
           await playHistoryPage.waitForSelector('#gtPlayHistoryForm');
           await playHistoryPage.waitForFunction(() => document.querySelectorAll('#gtPlaySong option').length > 0);
