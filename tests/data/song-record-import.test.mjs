@@ -73,3 +73,16 @@ test("keeps imported records isolated by server", () => {
   assert.equal(tw.records["jp:17:master"].status, "ap");
   assert.equal(tw.records["tw:17:master"].status, "fc");
 });
+
+test("imports the Cloudflare Worker music-results response shape", () => {
+  const result = importPublicMusicResults({
+    data: [
+      { musicId: 71, musicDifficultyType: "master", fullComboFlg: true, highScore: 7100 },
+      { musicId: 72, musicDifficultyType: "append", fullPerfectFlg: true, highScore: 7200 },
+    ],
+  }, {}, 5678, "tw");
+  assert.equal(result.imported, 2);
+  assert.equal(result.records["tw:71:master"].status, "fc");
+  assert.equal(result.records["tw:72:append"].status, "ap");
+  assert.equal(result.records["tw:72:append"].score, 7200);
+});
