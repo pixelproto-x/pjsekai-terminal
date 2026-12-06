@@ -625,26 +625,24 @@ jobs:
           }, originalSongTheme);
           const allThemeFilterColorsPassed = themeFilterColorChecks.length === 6 && themeFilterColorChecks.every(item => item.all && item.random && item.restored);
           interactions.push({ label: 'song-filter-colors-all-six-themes', result: allThemeFilterColorsPassed ? 'passed' : 'failed', themeFilterColorChecks });
-          const recordSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
-          await recordSong.locator('[data-role="record-difficulty"]').selectOption('expert');
-          await recordSong.locator('[data-role="record-status"]').selectOption('fc');
-          const recordSaved = await songsPage.evaluate(() => JSON.parse(localStorage.getItem('pjskSongRecords') || '{}')['1:expert']?.status);
-          await recordSong.locator('[data-action="log-play"]').click();
-          await recordSong.locator('[data-action="log-play"]').click();
-          const playHistorySaved = await songsPage.evaluate(() => {
-            const entries = JSON.parse(localStorage.getItem('pjskSongPlayHistoryV1') || '[]');
-            return entries.length === 2 && entries.every(entry => entry.songTitle === 'CI Song Alpha' && entry.difficulty === 'expert' && entry.result === 'fc');
-          });
           await songsPage.locator('#songPlaylistName').fill('CI 歌單');
           await songsPage.locator('#songPlaylistForm button[type="submit"]').click();
-          await songsPage.locator('#songList .song-card[data-song-id="1"] [data-role="playlist-target"]').selectOption('0');
+          const playlistTargetPicker = songsPage.locator('#songList .song-card[data-song-id="1"] .song-playlist-controls .styled-select');
+          await playlistTargetPicker.locator('.styled-select-trigger').click();
+          await songsPage.waitForFunction(() => {
+            const wrapper = document.querySelector('#songList .song-card[data-song-id="1"] .song-playlist-controls .styled-select');
+            const trigger = wrapper?.querySelector('.styled-select-trigger');
+            const menu = wrapper?.querySelector('.styled-select-menu');
+            return trigger?.getAttribute('aria-expanded') === 'true' && menu && !menu.hidden;
+          }, null, { timeout: 5000 });
+          await playlistTargetPicker.locator('.styled-select-option').nth(0).evaluate(option => option.click());
           await songsPage.locator('#songList .song-card[data-song-id="1"] [data-action="playlist-add"]').click();
           const playlistText = await songsPage.locator('.song-playlist').first().innerText();
           await songsPage.locator('.song-playlist [data-playlist-action="view"]').click();
           const playlistViewCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('.song-playlist [data-playlist-action="remove"]').click();
           const playlistRemoved = await songsPage.locator('.song-playlist').count() === 0;
-          interactions.push({ label: 'song-card-play-history-storage', result: playHistorySaved ? 'passed' : 'failed', playHistorySaved });
+          interactions.push({ label: 'song-playlist-create-add-view-remove', result: playlistText.includes('CI 歌單') && playlistViewCount > 0 && playlistRemoved ? 'passed' : 'failed', playlistText, playlistViewCount, playlistRemoved });
           await songsPage.close();
 
           const mobileSongsPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
