@@ -56,3 +56,16 @@ test("returns unavailable when the public profile has no music result collection
   assert.equal(result.available, false);
   assert.equal(result.imported, 0);
 });
+
+test("keeps imported records isolated by server", () => {
+  const result = importPublicMusicResults([
+    { musicId: 17, musicDifficulty: "master", playCount: 2, allPerfectFlg: true },
+  ], {}, 3000, "jp");
+  assert.equal(result.records["jp:17:master"].status, "ap");
+  assert.equal(result.records["17:master"], undefined);
+  const tw = importPublicMusicResults([
+    { musicId: 17, musicDifficulty: "master", playCount: 1, fullComboFlg: true },
+  ], result.records, 4000, "tw");
+  assert.equal(tw.records["jp:17:master"].status, "ap");
+  assert.equal(tw.records["tw:17:master"].status, "fc");
+});
