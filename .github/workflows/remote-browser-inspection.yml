@@ -349,7 +349,10 @@ jobs:
           const languageOptions = await settingsPage.locator('#interfaceLanguageSelect option').count();
           await settingsPage.locator('[data-opacity="35"]').click();
           const opacityState = await settingsPage.evaluate(() => ({ value: document.querySelector('#opacityRange')?.value, label: document.querySelector('#opacityValue')?.textContent }));
-          await settingsPage.locator('#anniversaryCoverSelect').selectOption('5');
+          const anniversaryCoverPicker = settingsPage.locator('.styled-select[data-styled-select-for="anniversaryCoverSelect"]');
+          await anniversaryCoverPicker.waitFor({ state: 'visible', timeout: 15000 });
+          await anniversaryCoverPicker.locator('.styled-select-trigger').click();
+          await anniversaryCoverPicker.locator('.styled-select-option').nth(4).click();
           const coverState = await settingsPage.evaluate(() => ({ cover: document.querySelector('[data-anniversary-cover]')?.dataset.anniversaryCover, status: document.querySelector('#anniversaryCoverStatus')?.textContent }));
           interactions.push({ label: 'appearance-settings', result: themeResults.length === 6 && themeResults.every((theme, index) => theme === ['virtual-singer', 'leo-need', 'more-more-jump', 'vivid-bad-squad', 'wonderlands-showtime', 'nightcord'][index]) && selectedTheme.theme === 'leo-need' && selectedTheme.saved === 'leo-need' && languageOptions > 1 && Number(opacityState.value) === 35 && coverState.cover === '5' ? 'passed' : 'failed', themeResults, selectedTheme, languageOptions, opacityState, coverState });
           await settingsPage.close();
