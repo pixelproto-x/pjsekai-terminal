@@ -29,6 +29,8 @@ test("play history creates and persists a valid single-play record", () => {
   assert.equal(result.record.id, "record-1");
   assert.equal(JSON.parse(storage.getItem(STORAGE_KEY)).length, 1);
   assert.equal(store.read()[0].songTitle, "Test Song");
+  const withoutLevel = store.add({ ...sample, songId: 13, level: null });
+  assert.equal(withoutLevel.record.level, null);
 });
 
 test("play history updates and deletes individual records", () => {
