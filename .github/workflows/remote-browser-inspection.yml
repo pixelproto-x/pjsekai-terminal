@@ -368,6 +368,71 @@ jobs:
           ]) }));
           await songsPage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
           await songsPage.waitForSelector('#songList .song-card[data-song-id="1"]', { timeout: 30000 });
+
+          // Real chart acceptance: fetch the user's reported missing chart through the
+          // deployed Worker, then render a known live JP chart in the actual modal.
+          const chartApiBase = 'https://pjsekai-player-api.a0983439343.workers.dev';
+          const publishedOrigin = 'https://pixelproto-x.github.io';
+          const reportedChartResponse = await fetch(chartApiBase + '/api/chart/tw/0696/easy', {
+            headers: { Origin: publishedOrigin },
+            signal: AbortSignal.timeout(30000)
+          });
+          const reportedChartBody = await reportedChartResponse.text();
+          interactions.push({
+            label: 'live-reported-tw-0696-easy-chart-source',
+            result: reportedChartResponse.ok && reportedChartBody.includes('#BPM') ? 'passed' : 'failed',
+            status: reportedChartResponse.status,
+            bytes: reportedChartBody.length,
+            sourceRegion: reportedChartResponse.headers.get('x-chart-source-region'),
+            sourceHost: reportedChartResponse.headers.get('x-chart-source-host')
+          });
+
+          await songsPage.locator('#songRegion').selectOption('jp');
+          const chartAssetResponses = [];
+          songsPage.on('response', response => {
+            if (response.url().includes('raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/')) {
+              chartAssetResponses.push({ url: response.url(), status: response.status() });
+            }
+          });
+          await songsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**', async route => {
+            const upstream = await fetch(route.request().url(), {
+              headers: { Origin: publishedOrigin },
+              signal: AbortSignal.timeout(30000)
+            });
+            const body = await upstream.text();
+            await route.fulfill({
+              status: upstream.status,
+              contentType: upstream.headers.get('content-type') || 'text/plain; charset=utf-8',
+              headers: { 'access-control-allow-origin': 'http://127.0.0.1:4173', 'vary': 'Origin' },
+              body
+            });
+          });
+          await songsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="master"]').click();
+          await songsPage.waitForSelector('#songChartContent svg', { timeout: 60000 });
+          await songsPage.waitForTimeout(1800);
+          const renderedChart = await songsPage.evaluate(() => {
+            const svg = document.querySelector('#songChartContent svg');
+            if (!svg) return null;
+            return {
+              width: Number(svg.getAttribute('width')) || 0,
+              height: Number(svg.getAttribute('height')) || 0,
+              imageCount: svg.querySelectorAll('image').length,
+              noteSpriteRefs: [...svg.querySelectorAll('image')].map(image => image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).filter(value => value && value.includes('notes_')).length,
+              hasLane: !!svg.querySelector('.lane'),
+              hasNotes: !!svg.querySelector('use[href^="#notes-"]')
+            };
+          });
+          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
+          interactions.push({
+            label: 'live-sus-to-svg-chart-render-and-note-sprite-load',
+            result: !!renderedChart && renderedChart.width > 0 && renderedChart.height > 0 &&
+              renderedChart.imageCount > 0 && renderedChart.noteSpriteRefs > 0 &&
+              renderedChart.hasLane && renderedChart.hasNotes && noteSpritesLoaded ? 'passed' : 'failed',
+            renderedChart,
+            chartAssetResponses
+          });
+          await songsPage.locator('[data-chart-close]').click();
+
           const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
           const songCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('#songSearch').fill('CI Song Alpha');
