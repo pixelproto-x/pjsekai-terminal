@@ -11,14 +11,17 @@ test("uses the public Haruki endpoint for all five regions", () => {
   }
 });
 
-test("uses the same Haruki Suite profile API for all five regions", () => {
+test("uses HiSekai first for Taiwan and Haruki Suite for all regions", () => {
   for (const region of ["jp", "tw", "en", "kr", "cn"]) {
     const list = candidates(region, "123", {});
-    assert.deepEqual(list.map((item) => item.name), ["Haruki Public"]);
+    const expectedNames = region === "tw" ? ["HiSekai", "Haruki Public"] : ["Haruki Public"];
+    assert.deepEqual(list.map((item) => item.name), expectedNames);
+    const haruki = list.find((item) => item.name === "Haruki Public");
     assert.equal(
-      list[0].url,
+      haruki.url,
       `https://suite-api.haruki.seiunx.com/public/${region}/suite/123?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`,
     );
+    if (region === "tw") assert.equal(list[0].url, "https://api.hisekai.org/tw/user/123/profile");
   }
 });
 
