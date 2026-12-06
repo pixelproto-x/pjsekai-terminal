@@ -422,7 +422,7 @@ jobs:
               hasNotes: !!svg.querySelector('use[href^="#notes-"]')
             };
           });
-          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
+          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
             label: 'live-sus-to-svg-chart-render-and-note-sprite-load',
             result: !!renderedChart && renderedChart.width > 0 && renderedChart.height > 0 &&
