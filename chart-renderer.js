@@ -18,7 +18,7 @@ async function loadRendererModule() {
     const wasmUrl = new URL("pjsekai_scores_rs_bg.wasm", WASM_BASE).href;
     rendererModulePromise = import(/* @vite-ignore */ moduleUrl)
       .then(async (module) => {
-        await module.default(wasmUrl);
+        await module.default({ module_or_path: wasmUrl });
         return module;
       })
       .catch((error) => {
