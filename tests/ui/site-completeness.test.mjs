@@ -17,12 +17,12 @@ const language = await read("../../language.js");
 const worker = await read("../../workers/player-api/wrangler.toml");
 const roadmap = await read("../../docs/REFACTOR_ROADMAP.md");
 
-test("all six primary pages and navigation entries are present", () => {
-  for (const page of ["home", "songs", "game-tools", "profile", "records", "settings", "dojo"]) {
+test("all seven current pages and navigation entries are present", () => {
+  for (const page of ["home", "songs", "game-tools", "profile", "settings", "dojo", "community"]) {
     assert.match(html, new RegExp('data-page="' + page + '"'));
     assert.match(html, new RegExp('data-go="' + page + '"'));
   }
-  for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "game-tools.js", "records.js", "dojo.js", "account-sync.js", "language.js"]) {
+  for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "game-tools.js", "dojo.js", "account-sync.js", "language.js"]) {
     assert.ok(html.includes(script), script + " is loaded");
   }
   assert.match(app, /function go\(route/);
@@ -75,10 +75,14 @@ test("settings expose six themes, language selection and opacity controls", () =
   assert.match(html, /data-opacity="48"/);
 });
 
-test("progress center supports goal lifecycle, activity, achievements and data backup", () => {
-  for (const key of ["progressGoalForm", "progressExport", "progressImport", "progressShare", "progress-achievement", "progress-activity-row"]) {
-    assert.ok(records.includes(key) || html.includes(key), key + " exists");
-  }
+test("player honors are integrated into the game tools and play records are integrated into songs", () => {
+  assert.match(gameTools, /player-honors/);
+  assert.match(gameTools, /遊戲稱號與羈絆稱號/);
+  assert.match(songs, /data-action="log-play"/);
+  assert.match(songs, /Full Combo/);
+  assert.match(songs, /All Perfect/);
+  assert.match(html, /data-page="game-tools"/);
+  assert.match(html, /data-page="songs"/);
 });
 
 test("free architecture does not require paid Cloudflare products", () => {
