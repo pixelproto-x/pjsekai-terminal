@@ -487,7 +487,7 @@ jobs:
               hasNotes: !!svg?.querySelector('use[href^="#notes-"]')
             };
           });
-          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
+          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
             label: 'live-sus-to-svg-chart-render-and-note-sprite-load',
             result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
@@ -521,7 +521,7 @@ jobs:
               loadingText: document.querySelector('#songChartLoading')?.textContent || ''
             };
           });
-          const fallbackSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
+          const fallbackSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
             label: 'missing-SUS-chart-falls-back-to-Moesekai-SVG-in-modal',
             result: fallbackChartVisible && fallbackChart.width > 0 && fallbackChart.height > 0 &&
