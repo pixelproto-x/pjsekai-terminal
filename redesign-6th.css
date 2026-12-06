@@ -341,6 +341,14 @@ body{color:var(--hub-ink)}
 }
 .language-settings-card .styled-select.is-open,
 .anniversary-cover-settings .styled-select.is-open{z-index:120}
+
+/* Keep the open dropdown above the following settings card, including its trigger. */
+.settings-card:has(.styled-select.is-open){
+  position:relative;z-index:2147483646!important;overflow:visible!important;
+}
+.settings-card:has(.styled-select.is-open) .styled-select-menu{
+  z-index:2147483647!important;
+}
 .styled-select-native{
   position:absolute!important;width:1px!important;height:1px!important;min-height:1px!important;
   padding:0!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important;
