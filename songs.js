@@ -149,77 +149,102 @@ function visibleSongs() {
   return list;
 }
 const MV_DATABASE_URL = "https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/output/database_v2.json";
-let mvLoadPromise = null;
-async function loadMvDatabase() {
-  if (mvLoadPromise) return mvLoadPromise;
-  mvLoadPromise = (async () => {
-    try {
-      const response = await fetch(MV_DATABASE_URL, { cache: "force-cache" });
-      if (!response.ok) throw new Error("MV 資料來源暫時無法連線");
-      const database = await response.json();
-      if (!Array.isArray(database.songs)) throw new Error("MV 資料格式不正確");
-      const grouped = new Map();
-      for (const entry of database.songs) {
-        if (entry.sekaiMusicId === null || entry.sekaiMusicId === undefined) continue;
+const mvLoadPromises = new Map();
+function normalizeMvUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (url.protocol !== "https:") return null;
+    const host = url.hostname.toLowerCase();
+    if (host === "youtu.be") {
+      const id = url.pathname.split("/").filter(Boolean)[0] || "";
+      return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? "https://www.youtube.com/watch?v=" + id : null;
+    }
+    if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(host)) {
+      const id = url.searchParams.get("v") || "";
+      return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? "https://www.youtube.com/watch?v=" + id : null;
+    }
+    if (host === "nico.ms") return /^\/[A-Za-z0-9]+$/.test(url.pathname) ? "https://nico.ms" + url.pathname : null;
+    if (host === "www.nicovideo.jp" || host === "nicovideo.jp") {
+      return /^\/watch\/[A-Za-z0-9]+$/.test(url.pathname) ? "https://www.nicovideo.jp" + url.pathname : null;
+    }
+  } catch {}
+  return null;
+}
+function addMvEntry(grouped, songId, video) {
+  if (!Number.isInteger(songId) || !video?.url) return;
+  const existing = grouped.get(songId) || [];
+  if (!existing.some((item) => item.url === video.url)) existing.push(video);
+  grouped.set(songId, existing);
+}
+async function loadMvDatabase(region = $("#songRegion").value) {
+  if (mvLoadPromises.has(region)) return mvLoadPromises.get(region);
+  const task = (async () => {
+    const grouped = new Map();
+    const repo = DATA_REPOS[region] || DATA_REPOS.tw;
+    const dataRoot = "https://sekai-world.github.io/" + repo;
+    const [playlistResult, originalsResult] = await Promise.allSettled([
+      fetch(MV_DATABASE_URL, { cache: "force-cache" }).then((response) => {
+        if (!response.ok) throw new Error("2DMV 資料來源暫時無法連線");
+        return response.json();
+      }),
+      fetch(dataRoot + "/musicOriginals.json", { cache: "force-cache" }).then((response) => {
+        if (!response.ok) throw new Error("官方歌曲原曲資料暫時無法連線");
+        return response.json();
+      }),
+    ]);
+    if (playlistResult.status === "fulfilled" && Array.isArray(playlistResult.value?.songs)) {
+      for (const entry of playlistResult.value.songs) {
         const songId = Number(entry.sekaiMusicId);
         if (!Number.isInteger(songId) || !Array.isArray(entry.videos)) continue;
-        const videos = entry.videos.filter((video) =>
-          /^[A-Za-z0-9_-]{6,20}$/.test(String(video.videoId || "")) &&
-          ["official_2dmv", "original_mv"].includes(video.type)
-        );
-        if (!videos.length) continue;
-        const existing = grouped.get(songId) || [];
-        const knownIds = new Set(existing.map((video) => video.videoId));
-        for (const video of videos) {
-          if (!knownIds.has(video.videoId)) {
-            existing.push(video);
-            knownIds.add(video.videoId);
-          }
-        }
-        grouped.set(songId, existing);
-      }
-      // Curated creator-uploaded original MV mappings that are missing from the
-      // upstream playlist snapshot. What's up? Pop! is music ID 315.
-      const verifiedOriginalVideos = [
-        { songId: 315, videoId: "pS31mdpYuh4", title: "What's up? Pop! / Capchii feat. 初音ミク" },
-      ];
-      for (const item of verifiedOriginalVideos) {
-        const existing = grouped.get(item.songId) || [];
-        if (!existing.some((video) => video.videoId === item.videoId)) {
-          existing.push({
-            type: "original_mv",
-            variant: "creator_original_mv",
-            version: { label: "原曲 MV" },
-            videoId: item.videoId,
-            title: item.title,
+        for (const video of entry.videos) {
+          if (!["official_2dmv", "original_mv"].includes(video.type)) continue;
+          const url = normalizeMvUrl(video.url || (video.videoId ? "https://youtu.be/" + video.videoId : ""));
+          if (!url) continue;
+          addMvEntry(grouped, songId, {
+            type: video.type, version: video.version, title: video.title || "",
+            url, source: "community-video-index",
           });
         }
-        grouped.set(item.songId, existing);
       }
-      state.mvBySong = grouped;
-      state.mvDataLoaded = true;
-      if (songsLoaded) renderSongs();
-      return grouped.size;
-    } catch (error) {
+    }
+    if (originalsResult.status === "fulfilled" && Array.isArray(originalsResult.value)) {
+      for (const entry of originalsResult.value) {
+        const songId = Number(entry.musicId);
+        const url = normalizeMvUrl(entry.videoLink);
+        if (!Number.isInteger(songId) || !url) continue;
+        addMvEntry(grouped, songId, {
+          type: "original_mv", version: { label: "原曲 MV" }, title: "",
+          url, source: "official-master-data",
+        });
+      }
+    }
+    if (region !== $("#songRegion").value) return grouped.size;
+    state.mvBySong = grouped;
+    state.mvDataLoaded = true;
+    if (songsLoaded) renderSongs();
+    return grouped.size;
+  })().catch(() => {
+    if (region === $("#songRegion").value) {
       state.mvDataLoaded = false;
       if (songsLoaded) $("#songDataStatus").textContent += "；MV 資料暫時無法載入";
-      return 0;
     }
-  })();
-  return mvLoadPromise;
+    return 0;
+  });
+  mvLoadPromises.set(region, task);
+  return task;
 }
 function renderSongMv(song) {
   const videos = state.mvBySong.get(Number(song.id)) || [];
-  if (!videos.length) return '<div class="song-mv-section"><span class="song-mv-unavailable">這首歌沒有可用的MV</span></div>';
+  if (!videos.length) return '<div class="song-mv-section"><span class="song-mv-unavailable">尚未找到可用的 MV 連結</span></div>';
   const links = videos.map((video) => {
-    const videoId = String(video.videoId || "");
-    if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return "";
+    const url = normalizeMvUrl(video.url);
+    if (!url) return "";
     const label = video.version?.label || (video.type === "original_mv" ? "原曲 MV" : "遊戲 MV");
     const typeLabel = video.type === "original_mv" ? "本家" : "遊戲 MV";
     const title = video.title || song.title;
-    return '<a class="song-mv-version" href="https://www.youtube.com/watch?v=' + videoId + '" target="_blank" rel="noopener noreferrer" aria-label="觀看 ' + escapeHTML(title) + '（' + escapeHTML(label) + '）">' + escapeHTML(label) + '<small>' + typeLabel + '</small></a>';
+    return '<a class="song-mv-version" href="' + escapeHTML(url) + '" target="_blank" rel="noopener noreferrer" aria-label="觀看 ' + escapeHTML(title) + '（' + escapeHTML(label) + '）">' + escapeHTML(label) + '<small>' + typeLabel + '</small></a>';
   }).filter(Boolean).join("");
-  if (!links) return '<div class="song-mv-section"><span class="song-mv-unavailable">這首歌沒有可用的MV</span></div>';
+  if (!links) return '<div class="song-mv-section"><span class="song-mv-unavailable">尚未找到可用的 MV 連結</span></div>';
   return '<div class="song-mv-section"><div class="song-mv-versions">' + links + '</div></div>';
 }
 
@@ -377,6 +402,7 @@ $("#songRegion").addEventListener("change", () => {
   syncSongFilterButtons();
   songsLoaded = false;
   loadSongs($("#songRegion").value);
+  loadMvDatabase($("#songRegion").value);
 });
 state.favorites = new Set(readStorage(STORAGE.favorites, []));
 
@@ -500,7 +526,7 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
 } };
 
 function ensureSongsLoaded() {
-  loadMvDatabase();
+  loadMvDatabase($("#songRegion").value);
   if (!songsLoaded) loadSongs($("#songRegion").value);
 }
 window.addEventListener("pjsekai:pagechange", (event) => {
