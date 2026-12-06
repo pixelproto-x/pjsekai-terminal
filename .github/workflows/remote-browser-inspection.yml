@@ -371,13 +371,15 @@ jobs:
           await songsPage.route('https://sekai-world.github.io/**/musics.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
             { id: 1, title: 'CI Song Alpha', composer: 'CI Composer', publishedAt: Date.now() - 10000, secForMusicScoreMaker: 120 },
             { id: 2, title: 'CI Song Beta', composer: 'CI Composer', publishedAt: Date.now() - 9000, secForMusicScoreMaker: 150 },
-            { id: 3, title: 'CI Song Gamma', composer: 'CI Composer', publishedAt: Date.now() - 8000, secForMusicScoreMaker: 180 }
+            { id: 3, title: 'CI Song Gamma', composer: 'CI Composer', publishedAt: Date.now() - 8000, secForMusicScoreMaker: 180 },
+            { id: 696, title: 'CI Missing SUS Song', composer: 'CI Composer', publishedAt: Date.now() - 7000, secForMusicScoreMaker: 90 }
           ]) }));
           await songsPage.route('https://sekai-world.github.io/**/musicDifficulties.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
             { musicId: 1, musicDifficulty: 'expert', playLevel: 30 },
             { musicId: 1, musicDifficulty: 'master', playLevel: 32 },
             { musicId: 2, musicDifficulty: 'expert', playLevel: 28 },
-            { musicId: 3, musicDifficulty: 'hard', playLevel: 18 }
+            { musicId: 3, musicDifficulty: 'hard', playLevel: 18 },
+            { musicId: 696, musicDifficulty: 'easy', playLevel: 5 }
           ]) }));
           await songsPage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
           await songsPage.waitForSelector('#songList .song-card[data-song-id="1"]', { timeout: 30000 });
@@ -400,7 +402,7 @@ jobs:
             sourceHost: reportedChartResponse.headers.get('x-chart-source-host')
           });
 
-          const moeFallbackResponse = await fetch('https://pjsk.moe/chart-svg/696/easy.svg', {
+          const moeFallbackResponse = await fetch(chartApiBase + '/api/chart-svg/696/easy', {
             headers: { Origin: publishedOrigin, Accept: 'image/svg+xml,*/*' },
             signal: AbortSignal.timeout(30000)
           });
@@ -425,15 +427,40 @@ jobs:
           });
           const chartWorkerResponses = [];
           await songsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**', async route => {
-            const upstream = await fetch(route.request().url(), {
+            const requestUrl = route.request().url();
+            if (requestUrl.endsWith('/api/chart/tw/0696/easy')) {
+              chartWorkerResponses.push({ url: requestUrl, status: 404, simulatedMissingSUS: true });
+              return route.fulfill({
+                status: 404,
+                contentType: 'application/json; charset=utf-8',
+                headers: { 'access-control-allow-origin': 'http://127.0.0.1:4173', 'vary': 'Origin' },
+                body: JSON.stringify({ error: 'CHART_NOT_FOUND' })
+              });
+            }
+            const upstream = await fetch(requestUrl, {
               headers: { Origin: publishedOrigin },
               signal: AbortSignal.timeout(30000)
             });
             const body = await upstream.text();
-            chartWorkerResponses.push({ url: route.request().url(), status: upstream.status, sourceRegion: upstream.headers.get('x-chart-source-region'), sourceHost: upstream.headers.get('x-chart-source-host'), bytes: body.length, prefix: body.slice(0, 80) });
+            chartWorkerResponses.push({ url: requestUrl, status: upstream.status, sourceRegion: upstream.headers.get('x-chart-source-region'), sourceHost: upstream.headers.get('x-chart-source-host'), bytes: body.length, prefix: body.slice(0, 80) });
             await route.fulfill({
               status: upstream.status,
               contentType: upstream.headers.get('content-type') || 'text/plain; charset=utf-8',
+              headers: { 'access-control-allow-origin': 'http://127.0.0.1:4173', 'vary': 'Origin' },
+              body
+            });
+          });
+          const chartSvgWorkerResponses = [];
+          await songsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/**', async route => {
+            const upstream = await fetch(route.request().url(), {
+              headers: { Origin: publishedOrigin, Accept: 'image/svg+xml,*/*' },
+              signal: AbortSignal.timeout(30000)
+            });
+            const body = await upstream.text();
+            chartSvgWorkerResponses.push({ url: route.request().url(), status: upstream.status, sourceHost: upstream.headers.get('x-chart-source-host'), contentType: upstream.headers.get('content-type'), bytes: body.length, prefix: body.slice(0, 80) });
+            await route.fulfill({
+              status: upstream.status,
+              contentType: upstream.headers.get('content-type') || 'image/svg+xml; charset=utf-8',
               headers: { 'access-control-allow-origin': 'http://127.0.0.1:4173', 'vary': 'Origin' },
               body
             });
@@ -471,6 +498,42 @@ jobs:
             chartAssetResponses
           });
           if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
+          const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
+          await songRegionPickerForFallback.locator('.server-picker-trigger').click();
+          await songRegionPickerForFallback.locator('.server-picker-option[data-value="tw"]').click();
+          await songsPage.locator('#songList .song-card[data-song-id="696"] [data-action="chart"][data-chart-difficulty="easy"]').click();
+          let fallbackChartVisible = false;
+          try {
+            await songsPage.waitForSelector('#songChartContent svg', { timeout: 20000 });
+            fallbackChartVisible = true;
+          } catch {}
+          await songsPage.waitForTimeout(1200);
+          const fallbackChart = await songsPage.evaluate(() => {
+            const svg = document.querySelector('#songChartContent svg');
+            const source = document.querySelector('.song-chart-footer span:first-child');
+            return {
+              exists: !!svg,
+              width: Number(svg?.getAttribute('width')) || 0,
+              height: Number(svg?.getAttribute('height')) || 0,
+              imageCount: svg?.querySelectorAll('image').length || 0,
+              noteSpriteRefs: [...(svg?.querySelectorAll('image') || [])].map(image => image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).filter(value => value && value.includes('notes_')).length,
+              source: source?.textContent || '',
+              loadingText: document.querySelector('#songChartLoading')?.textContent || ''
+            };
+          });
+          const fallbackSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
+          interactions.push({
+            label: 'missing-SUS-chart-falls-back-to-Moesekai-SVG-in-modal',
+            result: fallbackChartVisible && fallbackChart.width > 0 && fallbackChart.height > 0 &&
+              fallbackChart.imageCount > 0 && fallbackChart.noteSpriteRefs > 0 &&
+              fallbackSpritesLoaded && fallbackChart.source.includes('Moesekai SVG') ? 'passed' : 'failed',
+            fallbackChart,
+            chartWorkerResponses,
+            chartSvgWorkerResponses,
+            chartAssetResponses
+          });
+          if (!fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-fallback-failure.png' });
+          await songsPage.locator('[data-chart-close]').click();
           await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.includes('chart') || item.label.includes('moe')) }, null, 2));
 
           const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
