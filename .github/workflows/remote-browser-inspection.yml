@@ -423,12 +423,14 @@ jobs:
               chartAssetResponses.push({ url: response.url(), status: response.status() });
             }
           });
+          const chartWorkerResponses = [];
           await songsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**', async route => {
             const upstream = await fetch(route.request().url(), {
               headers: { Origin: publishedOrigin },
               signal: AbortSignal.timeout(30000)
             });
             const body = await upstream.text();
+            chartWorkerResponses.push({ url: route.request().url(), status: upstream.status, sourceRegion: upstream.headers.get('x-chart-source-region'), sourceHost: upstream.headers.get('x-chart-source-host'), bytes: body.length, prefix: body.slice(0, 80) });
             await route.fulfill({
               status: upstream.status,
               contentType: upstream.headers.get('content-type') || 'text/plain; charset=utf-8',
@@ -465,6 +467,7 @@ jobs:
               renderedChart.imageCount > 0 && renderedChart.noteSpriteRefs > 0 &&
               renderedChart.hasLane && renderedChart.hasNotes && noteSpritesLoaded ? 'passed' : 'failed',
             renderedChart,
+            chartWorkerResponses,
             chartAssetResponses
           });
           if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
