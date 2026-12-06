@@ -9,7 +9,11 @@ export function parseProfilePath(pathname) {
 
 
 export function parseChartPath(pathname) {
-  const match = pathname.match(/^\\/api\\/chart\\/(jp|tw|en|kr|cn)\\/(\\d{1,6})\\/(easy|normal|hard|expert|master|append)$/);
-  if (!match || Number(match[2]) < 1) return null;
-  return { region: match[1], musicId: String(Number(match[2])).padStart(4, "0"), difficulty: match[3] };
+  const parts = String(pathname).split("/");
+  if (parts.length !== 6 || parts[1] !== "api" || parts[2] !== "chart") return null;
+  const [, , , region, rawMusicId, difficulty] = parts;
+  if (!REGIONS.includes(region) || !/^\\d{1,6}$/.test(rawMusicId) ||
+      !["easy", "normal", "hard", "expert", "master", "append"].includes(difficulty) ||
+      Number(rawMusicId) < 1) return null;
+  return { region, musicId: String(Number(rawMusicId)).padStart(4, "0"), difficulty };
 }
