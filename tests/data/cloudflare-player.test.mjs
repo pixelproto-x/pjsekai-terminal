@@ -111,3 +111,25 @@ test("Cloudflare provider forwards event-ranking scan cursors", async () => {
   assert.equal(parsed.searchParams.get("eventId"), "987");
   assert.equal(result.nextStart, 3201);
 });
+
+
+test("concurrent profile reads share one request and return normalized results", async () => {
+  let calls = 0;
+  let resolveResponse;
+  const responsePromise = new Promise((resolve) => { resolveResponse = resolve; });
+  const provider = createCloudflarePlayerProvider({
+    fetchImpl: async () => { calls += 1; return responsePromise; },
+    cache: createCache({ storage: null }),
+  });
+
+  const firstPromise = provider.getProfile("789", "tw");
+  const secondPromise = provider.getProfile("789", "tw");
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  resolveResponse(jsonResponse({ data: { userId: "789" }, uid: "789", region: "tw" }));
+  const [first, second] = await Promise.all([firstPromise, secondPromise]);
+  assert.equal(first.data.userId, "789");
+  assert.equal(second.data.userId, "789");
+  assert.equal(first.cached, false);
+  assert.equal(second.cached, true);
+});
