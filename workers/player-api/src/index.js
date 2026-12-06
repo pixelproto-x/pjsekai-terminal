@@ -496,6 +496,8 @@ async function handleChartScore(request, env, origin, chart) {
           "cache-control": "public, max-age=86400, s-maxage=86400",
           "x-content-type-options": "nosniff",
           "x-chart-cache": "HIT",
+          "x-chart-source-region": hit.headers.get("x-chart-source-region") || chart.region,
+          "x-chart-source-host": hit.headers.get("x-chart-source-host") || "",
         },
       });
     } catch { /* Continue to upstream if cache is unavailable. */ }
