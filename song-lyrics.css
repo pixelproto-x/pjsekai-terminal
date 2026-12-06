@@ -1,0 +1,21 @@
+.song-lyrics-status{margin:8px 0 14px;color:var(--muted,#aab4c8);font-size:.82rem}
+.song-lyrics-open{margin:0 0 12px;padding:8px 13px;border:1px solid rgba(130,190,255,.34);border-radius:10px;background:rgba(91,151,220,.13);color:inherit;font:inherit;cursor:pointer}
+.song-lyrics-open:hover{background:rgba(91,151,220,.24)}
+.song-lyrics-dialog{width:min(760px,calc(100vw - 28px));max-width:760px;max-height:min(86vh,900px);padding:0;border:1px solid rgba(150,190,240,.24);border-radius:18px;background:#111a2b;color:#f3f6ff;box-shadow:0 24px 80px rgba(0,0,0,.48)}
+.song-lyrics-dialog::backdrop{background:rgba(3,7,16,.76);backdrop-filter:blur(5px)}
+.song-lyrics-dialog-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;background:rgba(17,26,43,.96);border-bottom:1px solid rgba(255,255,255,.1)}
+.song-lyrics-dialog-head h2{margin:4px 0 0;font-size:1.2rem}
+.song-lyrics-close{width:36px;height:36px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:inherit;font-size:1.5rem;cursor:pointer}
+.song-lyrics-content{padding:18px 22px 24px;overflow:auto;max-height:calc(86vh - 78px)}
+.song-lyrics-controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.song-lyrics-controls label{display:grid;gap:5px;color:#b9c5dc;font-size:.78rem}
+.song-lyrics-controls select{min-width:130px;max-width:100%;padding:8px 10px;border:1px solid rgba(180,205,240,.22);border-radius:9px;background:#1b2940;color:#f3f6ff;font:inherit}
+.song-lyrics-line{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.song-lyrics-line.is-stanza{margin-top:16px}
+.song-lyrics-line p{margin:0;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.song-lyrics-japanese{color:#e6ecfa}
+.song-lyrics-translation{margin-top:4px!important;color:#8fc8ff}
+.song-lyrics-empty{padding:22px 0;color:#b9c5dc}
+.song-lyrics-attribution{display:grid;gap:7px;margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12);color:#aab8d0;font-size:.76rem;line-height:1.6;overflow-wrap:anywhere}
+.song-lyrics-attribution a{color:#91c8ff}
+@media(max-width:600px){.song-lyrics-dialog{width:calc(100vw - 16px);max-height:90vh}.song-lyrics-dialog-head{padding:14px 16px}.song-lyrics-content{padding:14px 16px 20px;max-height:calc(90vh - 70px)}.song-lyrics-controls{display:grid;grid-template-columns:1fr 1fr}.song-lyrics-controls label,.song-lyrics-controls select{min-width:0;width:100%}}
