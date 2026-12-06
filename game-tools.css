@@ -372,3 +372,24 @@ to{opacity:1;transform:translateY(0)}}
 
 .progress-achievement-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.progress-achievement{border:1px solid var(--unit-line);border-radius:15px;padding:13px;min-width:0;background:var(--unit-panel);color:var(--unit-ink);opacity:.68}.progress-achievement.is-unlocked{opacity:1;border-color:rgba(255,211,79,.72);background:rgba(255,211,79,.12)}.progress-achievement strong{display:block;font-size:12px;margin-bottom:5px}.progress-achievement span{display:block;font-size:10px;line-height:1.6;color:var(--unit-muted)}.progress-achievement small{display:block;margin-top:8px;font-size:9px;font-weight:850;color:var(--unit-muted)}
 .gt-honor-tools{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:0 0 12px}.gt-honor-tools>label:not(.gt-honor-filter){display:grid;gap:6px;font-size:10px;font-weight:800;color:var(--unit-ink)}.gt-honor-tools input:not([type=checkbox]){height:40px;min-width:190px;border:1px solid var(--unit-line);border-radius:11px;background:var(--unit-panel-strong);color:var(--unit-ink);padding:0 10px}.gt-honor-tools button{height:40px;border:1px solid var(--unit-ink);border-radius:999px;background:var(--unit-ink);color:var(--unit-panel-strong);padding:0 15px;font-size:11px;font-weight:800}.gt-honor-tools button:disabled{opacity:.55;cursor:wait}.gt-honor-filter{display:flex;align-items:center;gap:7px;min-height:40px;font-size:10px;color:var(--unit-ink)}.gt-honor-status{font-size:11px;line-height:1.7;color:var(--unit-muted);margin:0 0 12px;overflow-wrap:anywhere}.gt-honor-count{font-size:12px;font-weight:850;margin:0 0 10px;color:var(--unit-ink)}.gt-honor-tools input:focus-visible{outline:3px solid color-mix(in srgb,var(--unit-accent) 40%,transparent);outline-offset:2px}@media(max-width:640px){.progress-achievement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gt-honor-tools>label:not(.gt-honor-filter),.gt-honor-tools input:not([type=checkbox]){width:100%;min-width:0}}
+
+#gameToolsRoot .gt-record-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:12px 0 16px}
+#gameToolsRoot .gt-record-summary>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:13px;border:1px solid var(--unit-line);border-radius:14px;background:var(--unit-panel)}
+#gameToolsRoot .gt-record-summary small{font-size:10px;color:var(--unit-muted)}
+#gameToolsRoot .gt-record-summary b{font-size:20px;color:var(--unit-ink);font-variant-numeric:tabular-nums}
+#gameToolsRoot .gt-record-list{display:grid;gap:9px}
+#gameToolsRoot .gt-record-song{min-width:0;padding:14px;border:1px solid var(--unit-line);border-radius:16px;background:var(--unit-panel)}
+#gameToolsRoot .gt-record-song h3{margin:0 0 11px;font-size:13px;color:var(--unit-ink)}
+#gameToolsRoot .gt-record-difficulties{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+#gameToolsRoot .gt-record-difficulty{display:flex;flex-direction:column;gap:5px;min-width:0;padding:9px 8px;border:1px solid var(--unit-line);border-radius:11px;background:var(--unit-panel-strong)}
+#gameToolsRoot .gt-record-difficulty b{font-size:9px;letter-spacing:.02em}
+#gameToolsRoot .gt-record-difficulty small{font-size:10px;font-weight:800;overflow-wrap:anywhere}
+#gameToolsRoot .gt-record-difficulty em{font-size:9px;font-style:normal;color:var(--unit-muted)}
+#gameToolsRoot .gt-record-difficulty.is-clear{border-color:color-mix(in srgb,#e5b44b 48%,var(--unit-line))}
+#gameToolsRoot .gt-record-difficulty.is-clear small{color:#b17a17}
+#gameToolsRoot .gt-record-difficulty.is-fc{border-color:color-mix(in srgb,#4aa8df 48%,var(--unit-line))}
+#gameToolsRoot .gt-record-difficulty.is-fc small{color:#2787bf}
+#gameToolsRoot .gt-record-difficulty.is-ap{border-color:color-mix(in srgb,#d77fc5 48%,var(--unit-line))}
+#gameToolsRoot .gt-record-difficulty.is-ap small{color:#b14d9c}
+#gameToolsRoot .gt-record-difficulty.is-missing small{color:var(--unit-muted)}
+@media(max-width:760px){#gameToolsRoot .gt-record-summary{grid-template-columns:repeat(3,minmax(0,1fr))}#gameToolsRoot .gt-record-difficulties{grid-template-columns:repeat(3,minmax(0,1fr))}}
