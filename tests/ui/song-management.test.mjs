@@ -72,6 +72,8 @@ assert.match(css, /position-try-fallbacks:none/, "native song selectors do not f
 
 const youtubeSource = await readFile(new URL("../../songs.js", import.meta.url), "utf8");
 assert.match(youtubeSource, /youtube\.com\/watch\?v=/, "matched MV versions link directly to their YouTube videos");
+assert.match(youtubeSource, /songId: 315, videoId: "pS31mdpYuh4"/, "What's up? Pop! includes its verified creator original MV");
+assert.match(youtubeSource, /creator_original_mv/, "curated creator original MVs are distinguished from game MVs");
 assert.match(youtubeSource, /這首歌沒有可用的MV/, "songs without a matched video show the requested unavailable state");
 assert.doesNotMatch(youtubeSource, /youtube\.com\/results\?search_query=/, "song cards never send users to YouTube search results");
 assert.doesNotMatch(youtubeSource, /youtube-nocookie\.com\/embed\//, "MV links open the direct video page instead of an embedded search/player flow");
