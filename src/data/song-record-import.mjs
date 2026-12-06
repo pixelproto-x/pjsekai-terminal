@@ -69,7 +69,7 @@ function collectResults(value, output = [], fallbackMusicId = null, fallbackDiff
 }
 
 export function importPublicMusicResults(profile, existing = {}, now = Date.now(), region = "") {
-  const source = Array.isArray(profile) ? profile : collectResults(profile);
+  const source = Array.isArray(profile) ? profile : Array.isArray(profile?.data) ? profile.data : collectResults(profile);
   const records = { ...existing };
   let imported = 0;
   let skipped = 0;
