@@ -34,6 +34,26 @@ test("public music results route reports private or unavailable profile data wit
   assert.equal((await response.json()).error, "MUSIC_RESULTS_NOT_AVAILABLE");
 });
 
+test("public music results route distinguishes missing public suite data from a missing player", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/api/tw/user/123456/music-results", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async () => new Response("Not found", { status: 404 }),
+  });
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).error, "MUSIC_RESULTS_NOT_AVAILABLE");
+});
+
+test("public music results route identifies a private Suite API response", async () => {
+  const response = await worker.fetch(new Request("https://worker.example/api/tw/user/123456/music-results", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async () => new Response("Forbidden", { status: 403 }),
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "MUSIC_RESULTS_NOT_PUBLIC");
+});
+
 test("public music results route rejects unsupported regions and malformed UIDs", async () => {
   const response = await worker.fetch(new Request("https://worker.example/api/xx/user/123456/music-results", {
     headers: { Origin: ALLOWED_ORIGIN },
