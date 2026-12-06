@@ -17,12 +17,11 @@ const language = await read("../../language.js");
 const worker = await read("../../workers/player-api/wrangler.toml");
 const roadmap = await read("../../docs/REFACTOR_ROADMAP.md");
 
-test("all six active pages are present and community is fully hidden", () => {
-  for (const page of ["home", "songs", "game-tools", "profile", "settings", "dojo"]) {
+test("all seven current pages and navigation entries are present", () => {
+  for (const page of ["home", "songs", "game-tools", "profile", "settings", "dojo", "community"]) {
     assert.match(html, new RegExp('data-page="' + page + '"'));
     assert.match(html, new RegExp('data-go="' + page + '"'));
   }
-  assert.doesNotMatch(html, /data-page="community"|data-go="community"|community\.js|community\.css|社群廣場|玩家交流/);
   for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "game-tools.js", "dojo.js", "account-sync.js", "language.js"]) {
     assert.ok(html.includes(script), script + " is loaded");
   }
