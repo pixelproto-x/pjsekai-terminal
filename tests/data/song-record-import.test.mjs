@@ -29,7 +29,7 @@ test("supports numeric difficulty enums and nested payload wrappers", () => {
   const result = importPublicMusicResults({
     data: {
       userMusicResults: [
-        { musicId: 44, musicDifficultyType: "master", fullComboFlg: true },
+        { musicId: 44, musicDifficultyType: 5, fullComboFlg: true },
       ],
     },
   });
