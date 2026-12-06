@@ -29,7 +29,7 @@ function findMusicResults(value) {
   return [];
 }
 
-export function importPublicMusicResults(profile, existing = {}, now = Date.now()) {
+export function importPublicMusicResults(profile, existing = {}, now = Date.now(), region = "") {
   const source = findMusicResults(profile);
   const records = { ...existing };
   let imported = 0;
@@ -51,7 +51,7 @@ export function importPublicMusicResults(profile, existing = {}, now = Date.now(
       ? "ap"
       : flag(item?.fullComboFlg ?? item?.fullCombo ?? item?.full_combo) || resultName.includes("full_combo") || resultName === "fc"
         ? "fc" : "clear";
-    const key = musicId + ":" + difficulty;
+    const key = region ? region + ":" + musicId + ":" + difficulty : musicId + ":" + difficulty;
     const previous = records[key] || {};
     const previousRank = STATUS_RANK[previous.status] || 0;
     const nextRank = STATUS_RANK[status] || 0;
