@@ -502,18 +502,32 @@ async function handleChartScore(request, env, origin, chart) {
   }
 
   const musicId = String(chart.musicId).padStart(4, "0");
-  const upstreamUrl = `https://storage.sekai.best/sekai-${chart.region}-assets/music/music_score/${musicId}_01/${chart.difficulty}.txt`;
+  const fetchImpl = env.FETCH || fetch;
+  const requestHeaders = {
+    accept: "text/plain,*/*;q=0.8",
+    referer: "https://sekai.best/",
+    "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
+  };
+  let sourceRegion = chart.region;
+  const makeUpstreamUrl = (region) =>
+    `https://storage.sekai.best/sekai-${region}-assets/music/music_score/${musicId}_01/${chart.difficulty}.txt`;
   let upstream;
   try {
-    upstream = await (env.FETCH || fetch)(upstreamUrl, {
+    upstream = await fetchImpl(makeUpstreamUrl(sourceRegion), {
       method: "GET",
-      headers: {
-        accept: "text/plain,*/*;q=0.8",
-        referer: "https://sekai.best/",
-        "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
-      },
+      headers: requestHeaders,
       cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
     });
+    // Regional mirrors can lag behind the JP asset catalogue. Transparently
+    // fall back on a missing regional file so browsers receive one final response.
+    if (upstream.status === 404 && sourceRegion !== "jp") {
+      sourceRegion = "jp";
+      upstream = await fetchImpl(makeUpstreamUrl(sourceRegion), {
+        method: "GET",
+        headers: requestHeaders,
+        cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
+      });
+    }
   } catch {
     return json({ error: "CHART_SOURCE_UNAVAILABLE", region: chart.region, musicId, difficulty: chart.difficulty }, 502, origin);
   }
@@ -523,6 +537,7 @@ async function handleChartScore(request, env, origin, chart) {
       error: upstream.status === 404 ? "CHART_NOT_FOUND" : "CHART_SOURCE_REJECTED",
       upstreamStatus: upstream.status,
       region: chart.region,
+      sourceRegion,
       musicId,
       difficulty: chart.difficulty,
     }, status, origin, {
@@ -542,6 +557,7 @@ async function handleChartScore(request, env, origin, chart) {
       "vary": "Origin",
       "cache-control": "public, max-age=86400, s-maxage=86400",
       "x-content-type-options": "nosniff",
+      "x-chart-source-region": sourceRegion,
     },
   });
   if (cache) {
