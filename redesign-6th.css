@@ -401,8 +401,6 @@ body{color:var(--hub-ink)}
 }
 
 
-/* Dropdown menus are portaled to body and positioned in the viewport top layer. */
-.styled-select-menu[style*="position: fixed"]{z-index:2147483647!important;overflow-y:auto;overscroll-behavior:contain}
 
 
 /* One shared interactive picker for every visible single-select control. */
@@ -427,13 +425,6 @@ body{color:var(--hub-ink)}
   touch-action:manipulation;
 }
 .styled-select-trigger:disabled{opacity:.5;cursor:not-allowed}
-.styled-select-menu[style*="position: fixed"]{
-  position:fixed!important;
-  z-index:2147483647!important;
-  box-sizing:border-box;
-  overscroll-behavior:contain;
-  -webkit-overflow-scrolling:touch;
-}
 .styled-select-option:disabled{opacity:.38;cursor:not-allowed}
 .gt-region-control>.styled-select{
   flex:1 1 auto;
