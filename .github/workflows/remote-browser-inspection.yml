@@ -400,6 +400,20 @@ jobs:
             sourceHost: reportedChartResponse.headers.get('x-chart-source-host')
           });
 
+          const moeFallbackResponse = await fetch('https://pjsk.moe/chart-svg/696/easy.svg', {
+            headers: { Origin: publishedOrigin, Accept: 'image/svg+xml,*/*' },
+            signal: AbortSignal.timeout(30000)
+          });
+          const moeFallbackSvg = await moeFallbackResponse.text();
+          interactions.push({
+            label: 'moesekai-rendered-svg-fallback-for-0696-easy',
+            result: moeFallbackResponse.ok && /<svg\\b/i.test(moeFallbackSvg) ? 'passed' : 'failed',
+            status: moeFallbackResponse.status,
+            contentType: moeFallbackResponse.headers.get('content-type'),
+            bytes: moeFallbackSvg.length,
+            hasNoteSprites: /notes_[0-6]\\.png/.test(moeFallbackSvg)
+          });
+
           const songRegionPicker = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPicker.locator('.server-picker-trigger').click();
           await songRegionPicker.locator('.server-picker-option[data-value="jp"]').click();
@@ -423,30 +437,37 @@ jobs:
             });
           });
           await songsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="master"]').click();
-          await songsPage.waitForSelector('#songChartContent svg', { timeout: 60000 });
-          await songsPage.waitForTimeout(1800);
+          let chartSvgVisible = false;
+          try {
+            await songsPage.waitForSelector('#songChartContent svg', { timeout: 15000 });
+            chartSvgVisible = true;
+          } catch {}
+          await songsPage.waitForTimeout(1200);
           const renderedChart = await songsPage.evaluate(() => {
             const svg = document.querySelector('#songChartContent svg');
-            if (!svg) return null;
+            const loading = document.querySelector('#songChartLoading');
             return {
-              width: Number(svg.getAttribute('width')) || 0,
-              height: Number(svg.getAttribute('height')) || 0,
-              imageCount: svg.querySelectorAll('image').length,
-              noteSpriteRefs: [...svg.querySelectorAll('image')].map(image => image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).filter(value => value && value.includes('notes_')).length,
-              hasLane: !!svg.querySelector('.lane'),
-              hasNotes: !!svg.querySelector('use[href^="#notes-"]')
+              exists: !!svg,
+              loadingText: loading?.textContent || '',
+              modalHidden: document.querySelector('.song-chart-modal')?.hidden ?? true,
+              width: Number(svg?.getAttribute('width')) || 0,
+              height: Number(svg?.getAttribute('height')) || 0,
+              imageCount: svg?.querySelectorAll('image').length || 0,
+              noteSpriteRefs: [...(svg?.querySelectorAll('image') || [])].map(image => image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).filter(value => value && value.includes('notes_')).length,
+              hasLane: !!svg?.querySelector('.lane'),
+              hasNotes: !!svg?.querySelector('use[href^="#notes-"]')
             };
           });
-          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
+          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
           interactions.push({
             label: 'live-sus-to-svg-chart-render-and-note-sprite-load',
-            result: !!renderedChart && renderedChart.width > 0 && renderedChart.height > 0 &&
+            result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
               renderedChart.imageCount > 0 && renderedChart.noteSpriteRefs > 0 &&
               renderedChart.hasLane && renderedChart.hasNotes && noteSpritesLoaded ? 'passed' : 'failed',
             renderedChart,
             chartAssetResponses
           });
-          await songsPage.locator('[data-chart-close]').click();
+          if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
 
           const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
           const songCount = await songsPage.locator('#songList .song-card').count();
