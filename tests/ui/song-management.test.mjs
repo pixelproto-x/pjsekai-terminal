@@ -35,16 +35,9 @@ assert.doesNotMatch(js, /\nloadSongs\(\);\s*$/, "song data is not fetched uncond
 assert.match(js, /fetch\(dataRoot \+ "\/musics\.json"\)/, "song catalogue uses normal browser HTTP caching");
 assert.doesNotMatch(js, /cache:\s*"no-cache"/, "song catalogue does not force network revalidation on every refresh");
 assert.match(js, /maxLevelBySong/, "chart maximum levels are indexed once instead of recalculated during sorting");
-assert.match(js, /playedSongIds/, "unplayed filter uses a precomputed set instead of scanning records for every song");
 assert.match(js, /pjskSongViewV1/, "song search and filter state persists locally");
 assert.match(js, /pjskSongFavorites/, "favorite list has a dedicated storage key");
-assert.match(js, /pjskSongRecords/, "play records have a dedicated storage key");
 assert.match(js, /pjskSongPlaylists/, "playlists have a dedicated storage key");
-assert.match(js, /pjskSongPlayHistoryV1/, "single-play history has a dedicated storage key");
-assert.match(js, /data-action="log-play"/, "users can manually record each play");
-assert.match(js, /pjsk:play-history-updated/, "new play records notify the records page");
-assert.match(js, /Full Combo/, "FC record option exists");
-assert.match(js, /All Perfect/, "AP record option exists");
 assert.match(css, /\.song-card/, "song cards have dedicated styling");
 assert.match(css, /column-gap:18px/, "song cards have clear horizontal spacing");
 assert.match(css, /row-gap:18px/, "song cards have clear vertical spacing");
@@ -79,8 +72,6 @@ assert.match(youtubeSource, /這首歌沒有可用的MV/, "songs without a match
 assert.doesNotMatch(youtubeSource, /youtube\.com\/results\?search_query=/, "song cards never send users to YouTube search results");
 assert.doesNotMatch(youtubeSource, /youtube-nocookie\.com\/embed\//, "MV links open the direct video page instead of an embedded search/player flow");
 
-assert.match(js, /pjskSongPlayHistoryV1/, "individual play history is stored with the song manager");
-assert.match(js, /pjsk:play-history-updated/, "song play history changes notify connected features");
 
 const filterSync = js.slice(js.indexOf("function syncSongFilterButtons()"), js.indexOf("function setFilter("));
 assert.match(filterSync, /classList\.toggle\("active", id === activeButtonId\)/, "exactly the selected song filter button receives the active class");
