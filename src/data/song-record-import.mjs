@@ -13,58 +13,94 @@ function difficultyName(value) {
   return DIFFICULTIES.includes(name) ? name : "";
 }
 
-function findMusicResults(value) {
-  if (Array.isArray(value)) return value;
-  const seen = new WeakSet();
-  const stack = [value];
-  while (stack.length) {
-    const current = stack.pop();
-    if (!current || typeof current !== "object" || seen.has(current)) continue;
-    seen.add(current);
-    if (Array.isArray(current.userMusicResults)) return current.userMusicResults;
-    for (const child of Object.values(current)) {
-      if (child && typeof child === "object") stack.push(child);
+function resultStatus(item) {
+  const name = String(item?.playResult ?? item?.play_result ?? "").toLowerCase();
+  if (flag(item?.fullPerfectFlg ?? item?.allPerfectFlg ?? item?.allPerfect ?? item?.all_perfect)
+    || ["full_perfect", "all_perfect", "ap"].includes(name)) return "ap";
+  if (flag(item?.fullComboFlg ?? item?.fullCombo ?? item?.full_combo)
+    || ["full_combo", "fc"].includes(name)) return "fc";
+  if (["clear", "c"].includes(name)) return "clear";
+  return "";
+}
+
+function collectResults(value, output = [], fallbackMusicId = null, fallbackDifficulty = "") {
+  if (!value || typeof value !== "object") return output;
+  if (Array.isArray(value)) {
+    for (const item of value) collectResults(item, output, fallbackMusicId, fallbackDifficulty);
+    return output;
+  }
+
+  const musicId = value.musicId ?? value.music_id ?? fallbackMusicId;
+  const difficulty = value.musicDifficultyType ?? value.musicDifficulty ?? value.music_difficulty ?? value.difficulty ?? fallbackDifficulty;
+
+  if (Array.isArray(value.userMusicResults)) {
+    for (const item of value.userMusicResults) {
+      if (item && typeof item === "object") output.push({
+        ...item,
+        musicId: item.musicId ?? item.music_id ?? musicId,
+        musicDifficultyType: item.musicDifficultyType ?? item.musicDifficulty ?? item.music_difficulty ?? item.difficulty ?? difficulty
+      });
     }
   }
-  return [];
+
+  if (Array.isArray(value.userMusicDifficultyStatuses)) {
+    for (const item of value.userMusicDifficultyStatuses) {
+      if (!item || typeof item !== "object") continue;
+      const statusItem = {
+        ...item,
+        musicId: item.musicId ?? item.music_id ?? musicId,
+        musicDifficultyType: item.musicDifficultyType ?? item.musicDifficulty ?? item.music_difficulty ?? item.difficulty ?? difficulty
+      };
+      output.push(statusItem);
+      collectResults(item, output, statusItem.musicId, statusItem.musicDifficultyType);
+    }
+  }
+
+  if (Array.isArray(value.userMusics)) {
+    for (const item of value.userMusics) collectResults(item, output);
+  }
+
+  for (const [key, child] of Object.entries(value)) {
+    if (key === "userMusicResults" || key === "userMusicDifficultyStatuses" || key === "userMusics") continue;
+    if (child && typeof child === "object") collectResults(child, output, fallbackMusicId, fallbackDifficulty);
+  }
+
+  return output;
 }
 
 export function importPublicMusicResults(profile, existing = {}, now = Date.now(), region = "") {
-  const source = findMusicResults(profile);
+  const source = Array.isArray(profile) ? profile : collectResults(profile);
   const records = { ...existing };
   let imported = 0;
   let skipped = 0;
+
   for (const item of source) {
     const musicId = Math.floor(Number(item?.musicId ?? item?.music_id));
-    const difficulty = difficultyName(item?.musicDifficulty ?? item?.music_difficulty ?? item?.difficulty);
-    if (!Number.isSafeInteger(musicId) || musicId < 1 || !difficulty) {
+    const difficulty = difficultyName(item?.musicDifficultyType ?? item?.musicDifficulty ?? item?.music_difficulty ?? item?.difficulty);
+    const status = resultStatus(item);
+
+    if (!Number.isSafeInteger(musicId) || musicId < 1 || !difficulty || !status) {
       skipped += 1;
       continue;
     }
+
     const playCount = Math.max(0, Math.floor(Number(item?.playCount ?? item?.play_count) || 0));
-    if (!playCount) {
-      skipped += 1;
-      continue;
-    }
-    const resultName = String(item?.playResult ?? item?.play_result ?? "").toLowerCase();
-    const status = flag(item?.allPerfectFlg ?? item?.allPerfect ?? item?.all_perfect) || resultName.includes("all_perfect") || resultName === "ap"
-      ? "ap"
-      : flag(item?.fullComboFlg ?? item?.fullCombo ?? item?.full_combo) || resultName.includes("full_combo") || resultName === "fc"
-        ? "fc" : "clear";
     const key = region ? region + ":" + musicId + ":" + difficulty : musicId + ":" + difficulty;
     const previous = records[key] || {};
     const previousRank = STATUS_RANK[previous.status] || 0;
     const nextRank = STATUS_RANK[status] || 0;
+
     records[key] = {
       ...previous,
       status: nextRank >= previousRank ? status : previous.status,
       score: Math.max(Number(previous.score) || 0, Number(item?.highScore ?? item?.high_score ?? item?.score) || 0),
       playCount: Math.max(Number(previous.playCount) || 0, playCount),
-      source: "Haruki public profile",
+      source: "Haruki public Suite",
       importedAt: now,
       updatedAt: now
     };
     imported += 1;
   }
+
   return { records, imported, skipped, available: source.length > 0 };
 }
