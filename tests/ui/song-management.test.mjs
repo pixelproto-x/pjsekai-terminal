@@ -37,7 +37,9 @@ assert.doesNotMatch(js, /cache:\s*"no-cache"/, "song catalogue does not force ne
 assert.match(js, /maxLevelBySong/, "chart maximum levels are indexed once instead of recalculated during sorting");
 assert.match(js, /pjskSongViewV1/, "song filter preferences persist locally");
 assert.doesNotMatch(js, /search:\s*\$\("#songSearch"\)\.value/, "temporary song search text is not saved");
-assert.match(js, /\$\("#songSearch"\)\.value = "";[\s\S]*?pjsekai:pagechange/, "song search is cleared when entering the song page");
+assert.match(js, /sessionStorage\.getItem\("pjskSongSearchSession"\)/, "song search is restored for the current tab after refresh");
+assert.match(js, /sessionStorage\.setItem\("pjskSongSearchSession", \$\("#songSearch"\)\.value\)/, "song search is saved only for the current tab");
+assert.doesNotMatch(js.slice(js.indexOf('window.addEventListener("pjsekai:pagechange"')), /songSearch.*value = ""/, "switching pages does not clear the current tab search");
 assert.match(js, /pjskSongFavorites/, "favorite list has a dedicated storage key");
 assert.match(js, /pjskSongPlaylists/, "playlists have a dedicated storage key");
 assert.match(css, /\.song-card/, "song cards have dedicated styling");
