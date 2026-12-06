@@ -106,7 +106,7 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 const chartScorePromises = new Map();
-const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-native-sus-chart-v4";
+const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-native-sus-chart-v5";
 
 async function fetchChartScore(musicId, difficulty, region) {
   const key = region + ":" + Number(musicId) + ":" + difficulty;
@@ -198,7 +198,7 @@ function mountChartSvg(svgText, target) {
         try {
           const url = new URL(value, location.href);
           if (url.protocol !== "https:" ||
-              !["asset3.pjsekai.moe", "storage.sekai.best"].includes(url.hostname)) {
+              !["asset3.pjsekai.moe", "storage.sekai.best", "charts-new.unipjsk.com"].includes(url.hostname)) {
             element.removeAttribute(attribute.name);
           }
         } catch {
