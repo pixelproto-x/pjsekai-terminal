@@ -11,13 +11,15 @@ test("uses the public Haruki endpoint for all five regions", () => {
   }
 });
 
-test("adds HiSekai only as a Taiwan fallback", () => {
-  assert.deepEqual(candidates("tw", "123", {}).map((item) => item.name), [
-    "HiSekai", "Haruki Public",
-  ]);
-  assert.deepEqual(candidates("jp", "123", {}).map((item) => item.name), [
-    "Haruki Public",
-  ]);
+test("uses the same Haruki Suite profile API for all five regions", () => {
+  for (const region of ["jp", "tw", "en", "kr", "cn"]) {
+    const list = candidates(region, "123", {});
+    assert.deepEqual(list.map((item) => item.name), ["Haruki Public"]);
+    assert.equal(
+      list[0].url,
+      `https://suite-api.haruki.seiunx.com/public/${region}/suite/123?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`,
+    );
+  }
 });
 
 test("uses optional provider credentials only when present", () => {
@@ -42,7 +44,7 @@ test("maps upstream statuses to useful public errors", () => {
 test("auto-detects a unique region when every other region returns not found", async () => {
   const workerFetch = async (url) => {
     const parsed = new URL(url);
-    const region = parsed.hostname === "api.hisekai.org" ? "tw" : parsed.pathname.split("/")[2];
+    const region = parsed.pathname.split("/")[3];
     if (region === "jp") {
       return Response.json({ userGamedata: { userName: "Test Player" } });
     }
@@ -61,7 +63,7 @@ test("auto-detects a unique region when every other region returns not found", a
 test("does not guess when the same UID exists in multiple regions", async () => {
   const workerFetch = async (url) => {
     const parsed = new URL(url);
-    const region = parsed.hostname === "api.hisekai.org" ? "tw" : parsed.pathname.split("/")[2];
+    const region = parsed.pathname.split("/")[3];
     if (region === "jp" || region === "tw") {
       return Response.json({ userGamedata: { userName: "Test Player" } });
     }
@@ -94,11 +96,7 @@ test("routes explicit profile requests to the selected region without cross-regi
     assert.equal(payload.region, region);
     assert.equal(payload.uid, "123456");
     assert.equal(payload.data.userGamedata.region, region);
-    if (region === "tw") {
-      assert.equal(requested[0], "https://api.hisekai.org/tw/user/123456/profile");
-    } else {
-      assert.equal(requested[0], `https://toolbox-api-direct.haruki.seiunx.com/public/${region}/suite/123456?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`);
-    }
+    assert.equal(requested[0], `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`);
     assert.equal(requested.length, 1);
   }
 });
@@ -106,7 +104,7 @@ test("routes explicit profile requests to the selected region without cross-regi
 test("auto detection refuses to guess when any other region has a transient upstream failure", async () => {
   const workerFetch = async (url) => {
     const parsed = new URL(url);
-    const region = parsed.hostname === "api.hisekai.org" ? "tw" : parsed.pathname.split("/")[2];
+    const region = parsed.pathname.split("/")[3];
     if (region === "jp") {
       return Response.json({ userGamedata: { userName: "Mock Player" } });
     }
