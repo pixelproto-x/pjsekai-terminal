@@ -71,6 +71,25 @@ test("chart proxy returns SUS text with the website CORS header", async () => {
   assert.match(await response.text(), /#BPM 120/);
 });
 
+test("chart proxy transparently falls back to JP when a regional chart file is missing", async () => {
+  const sus = "#TITLE Test\\n#BPM 120\\n#00002:0000";
+  const requested = [];
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0696/easy", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async (url) => {
+      requested.push(String(url));
+      if (String(url).includes("sekai-tw-assets")) return new Response("not found", { status: 404 });
+      assert.ok(String(url).includes("sekai-jp-assets/music/music_score/0696_01/easy.txt"));
+      return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(requested.map((url) => url.includes("sekai-tw-assets") ? "tw" : "jp"), ["tw", "jp"]);
+  assert.equal(response.headers.get("x-chart-source-region"), "jp");
+  assert.match(await response.text(), /#BPM 120/);
+});
+
 test("chart proxy rejects arbitrary origins before fetching upstream", async () => {
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", { headers: { Origin: "https://evil.example" } }), {
     FETCH: async () => { throw new Error("must not fetch"); },
