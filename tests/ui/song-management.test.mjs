@@ -72,7 +72,7 @@ assert.match(css, /position-try-fallbacks:none/, "native song selectors do not f
 
 const youtubeSource = await readFile(new URL("../../songs.js", import.meta.url), "utf8");
 assert.match(youtubeSource, /youtube\.com\/watch\?v=/, "matched MV versions link directly to their YouTube videos");
-assert.match(youtubeSource, /musicOriginals\\.json/, "selected server official master data supplies original MV links");
+assert.match(youtubeSource, /musicOriginals\.json/, "selected server official master data supplies original MV links");
 assert.match(youtubeSource, /official-master-data/, "official master data entries are merged into the MV index");
 assert.match(youtubeSource, /normalizeMvUrl/, "YouTube and NicoNico official video URLs are validated before rendering");
 assert.match(youtubeSource, /尚未找到可用的 MV 連結/, "missing links are not incorrectly described as songs with no MV");
