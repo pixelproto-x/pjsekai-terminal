@@ -122,7 +122,10 @@ async function api(method, body) {
   });
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401) {
-    clearGoogleSession();
+    clearGoogleSession("Google 登入憑證需要更新，正在嘗試自動恢復登入…");
+    window.setTimeout(() => {
+      if (!idToken && window.google?.accounts?.id) promptForGoogleAccount();
+    }, 250);
     const error = new Error("GOOGLE_AUTH_EXPIRED");
     error.status = 401;
     throw error;
@@ -276,14 +279,24 @@ async function onGoogleCredential(response) {
 window.addEventListener("storage", (event) => {
   if (SYNC_KEYS.includes(event.key)) scheduleSync();
 });
-window.addEventListener("focus", pullCloudChanges);
+window.addEventListener("focus", () => {
+  if (!idToken) promptForGoogleAccount();
+  else pullCloudChanges();
+});
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") pullCloudChanges();
+  if (document.visibilityState === "visible") {
+    if (!idToken) promptForGoogleAccount();
+    else pullCloudChanges();
+  }
 });
 
 function promptForGoogleAccount() {
   if (!window.google?.accounts?.id) return;
-  window.google.accounts.id.prompt();
+  window.google.accounts.id.prompt((notification) => {
+    if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
+      showStatus("Google 尚未自動恢復登入；按「使用 Google 登入」即可選擇原本帳號。");
+    }
+  });
 }
 
 async function initializeGoogleSignIn() {
@@ -303,6 +316,7 @@ async function initializeGoogleSignIn() {
       client_id: GOOGLE_CLIENT_ID,
       callback: onGoogleCredential,
       auto_select: true,
+      use_fedcm_for_prompt: true,
       cancel_on_tap_outside: false
     });
 
