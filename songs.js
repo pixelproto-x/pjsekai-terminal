@@ -228,7 +228,9 @@ function renderSongs() {
     const chartMarkup = charts.map((chart) => {
       const key = recordKey(song.id, chart.musicDifficulty);
       const status = state.records[key]?.status || "";
-      return '<span class="song-difficulty difficulty-' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + ' <strong>' + chart.playLevel + '</strong></span>';
+      const statusLabels = { clear: "Clear", fc: "Full Combo", ap: "All Perfect" };
+      const statusMarkup = statusLabels[status] ? '<small class="song-best-status status-' + status + '">' + statusLabels[status] + '</small>' : "";
+      return '<span class="song-difficulty difficulty-' + chart.musicDifficulty + '">' + difficultyNames[chart.musicDifficulty] + ' <strong>' + chart.playLevel + '</strong>' + statusMarkup + '</span>';
     }).join("");
     const firstChart = charts[0]?.musicDifficulty || "expert";
     const currentStatus = state.records[recordKey(song.id, firstChart)]?.status || "";
@@ -379,6 +381,10 @@ $("#songRegion").addEventListener("change", () => {
 state.favorites = new Set(readStorage(STORAGE.favorites, []));
 state.records = readStorage(STORAGE.records, {});
 state.playlists = readStorage(STORAGE.playlists, []);
+window.addEventListener("pjsk:song-records-imported", () => {
+  state.records = readStorage(STORAGE.records, {});
+  if (songsLoaded) renderSongs();
+});
 $("#songSearch").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
