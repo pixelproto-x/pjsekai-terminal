@@ -144,7 +144,7 @@ async function translateLyricsLines(lines, locale, sourceLocale) {
   }
 }
 
-function renderDocument(doc, entry) {
+function renderDocument(doc, entry, serverLocale) {
   const dialog = makeDialog();
   dialog.querySelector("#songLyricsTitle").textContent = entry?.title?.["zh-CN"] || entry?.title?.["ja-JP"] || "玩家歌詞翻譯";
   const renditions = renditionsOf(doc);
@@ -164,8 +164,7 @@ function renderDocument(doc, entry) {
     const nativeLocales = doc.version === 4
       ? (editionTranslations.some(t => String(t || "").trim()) ? ["zh-CN"] : [])
       : ["zh-CN", "en-US", "zh-TW", "ko-KR"].filter(locale => lines.some(line => String(line[locale] || "").trim()));
-    const locale = selection.locale === "ja-JP" || nativeLocales.includes(selection.locale) || ["zh-TW", "en-US", "ko-KR", "zh-CN"].includes(selection.locale)
-      ? selection.locale : (nativeLocales[0] || "ja-JP");
+    const locale = serverLocale || "zh-TW";
     const cacheKey = translationCacheKey(doc, rendition, version, locale, edition?.key || "");
     const generated = state.generated.get(cacheKey) || readMachineTranslationCache(cacheKey);
     const nativeLineTexts = doc.version === 4 ? (locale === "zh-CN" ? editionTranslations : []) : lines.map(line => line[locale] || "");
@@ -192,7 +191,7 @@ function renderDocument(doc, entry) {
     if (renditions.length > 1) controls.push('<label>演唱版本<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
     if (editions.length > 1) controls.push('<label>翻譯版本<select data-lyrics-control="edition">' + editions.map(e => '<option value="' + esc(e.key) + '"' + (e.key === edition?.key ? " selected" : "") + '>' + esc(e.label) + '</option>').join("") + '</select></label>');
     if (doc.version >= 3 && rendition?.full && rendition?.game) controls.push('<label>歌詞範圍<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
-    controls.push('<label>顯示語言<select data-lyrics-control="locale">' + Object.entries(LOCALE_LABELS).map(([key, label]) => '<option value="' + key + '"' + (key === locale ? " selected" : "") + '>' + esc(label) + (nativeLocales.includes(key) || key === "ja-JP" ? "" : "（機器翻譯）") + '</option>').join("") + '</select></label>');
+
 
     const credits = creditsOf(doc, rendition);
     const sourceHtml = credits.sources.map(source => '<a href="' + esc(source.revisionUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(source.title || "歌詞來源") + '</a>' + (source.licenseName ? ' <small>' + esc(source.licenseName) + '</small>' : '')).join("、");
@@ -235,7 +234,7 @@ function renderDocument(doc, entry) {
     }
   };
 
-  render({ rendition: first?.key || "", edition: defaultEdition?.key || "", version: initialVersion, locale: "zh-CN" });
+  render({ rendition: first?.key || "", edition: defaultEdition?.key || "", version: initialVersion, locale: serverLocale });
   if (!dialog.open) dialog.showModal();
 }
 async function openLyrics(id) {
@@ -255,7 +254,9 @@ async function openLyrics(id) {
       if (Number(doc.musicId) !== id || (!Array.isArray(doc.lines) && !Array.isArray(doc.renditions))) throw new Error("歌詞資料格式不正確");
       state.cache.set(id, doc);
     }
-    renderDocument(doc, entry);
+    const server = document.querySelector("#songRegion")?.value || "tw";
+    const serverLocale = ({ jp: "ja-JP", tw: "zh-TW", en: "en-US", kr: "ko-KR", cn: "zh-CN" })[server] || "zh-TW";
+    renderDocument(doc, entry, serverLocale);
   } catch (error) {
     dialog.querySelector("#songLyricsTitle").textContent = "歌詞載入失敗";
     dialog.querySelector("#songLyricsContent").textContent = error.message || "無法載入玩家歌詞資料";
