@@ -1,4 +1,3 @@
-import { createPlayHistoryStore } from "./src/data/play-history.mjs";
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
   jp: "sekai-master-db-diff",
@@ -17,7 +16,6 @@ const STORAGE = {
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
 const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
-const playHistoryStore = createPlayHistoryStore();
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
 function encodePlaylist(value){return btoa(unescape(encodeURIComponent(JSON.stringify(value))))}
