@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
-import { ALLOWED_ORIGIN, REGIONS, parseProfilePath } from "../src/routes.mjs";
+import { ALLOWED_ORIGIN, REGIONS, parseProfilePath, parseChartPath } from "../src/routes.mjs";
 
 test("allows only the published website origin", () => {
   assert.equal(ALLOWED_ORIGIN, "https://pixelproto-x.github.io");
@@ -47,4 +47,33 @@ test("health endpoint identifies the free Worker runtime and five supported regi
   assert.equal(payload.status, "ok");
   assert.equal(payload.runtime, "Cloudflare Workers Free");
   assert.deepEqual(payload.regions, ["jp", "tw", "en", "kr", "cn"]);
+});
+
+test("parses chart proxy paths only for supported regions, IDs, and difficulties", () => {
+  assert.deepEqual(parseChartPath("/api/chart/tw/0110/master"), { region: "tw", musicId: "0110", difficulty: "master" });
+  assert.deepEqual(parseChartPath("/api/chart/jp/1/easy"), { region: "jp", musicId: "0001", difficulty: "easy" });
+  assert.equal(parseChartPath("/api/chart/xx/0110/master"), null);
+  assert.equal(parseChartPath("/api/chart/tw/0/master"), null);
+  assert.equal(parseChartPath("/api/chart/tw/0110/unknown"), null);
+});
+
+test("chart proxy returns SUS text with the website CORS header", async () => {
+  const sus = "#TITLE Test\\n#BPM 120\\n#00002:0000";
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", { headers: { Origin: ALLOWED_ORIGIN } }), {
+    FETCH: async (url, options) => {
+      assert.match(String(url), /sekai-tw-assets\\/music\\/music_score\\/0110_01\\/master\\.txt$/);
+      assert.equal(options.headers.referer, "https://sekai.best/");
+      return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), ALLOWED_ORIGIN);
+  assert.match(await response.text(), /#BPM 120/);
+});
+
+test("chart proxy rejects arbitrary origins before fetching upstream", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", { headers: { Origin: "https://evil.example" } }), {
+    FETCH: async () => { throw new Error("must not fetch"); },
+  });
+  assert.equal(response.status, 403);
 });

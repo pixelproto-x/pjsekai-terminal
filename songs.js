@@ -117,8 +117,7 @@ async function fetchChartScore(musicId, difficulty, region) {
     const paddedMusicId = String(Number(musicId)).padStart(4, "0");
     const failures = [];
     for (const assetRegion of assetRegions) {
-      const url = "https://storage.sekai.best/sekai-" + assetRegion +
-        "-assets/music/music_score/" + paddedMusicId + "_01/" + difficulty + ".txt";
+      const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/" + assetRegion + "/" + paddedMusicId + "/" + difficulty;
       try {
         const response = await fetch(url, { cache: "force-cache" });
         if (!response.ok) {

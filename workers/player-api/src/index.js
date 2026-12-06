@@ -2,6 +2,7 @@ import { ALLOWED_ORIGIN, REGIONS, parseProfilePath } from "./routes.mjs";
 
 const UPSTREAM_TIMEOUT_MS = 8000;
 const CACHE_TTL_SECONDS = 300;
+const CHART_CACHE_TTL_SECONDS = 86400;
 const HANEOKA_REGIONS = new Set(["jp", "tw", "en", "kr"]);
 const PUBLIC_PROFILE_KEYS = [
   "userGamedata", "userDecks", "userCharacters", "userMusicResults",
@@ -480,6 +481,75 @@ async function handleCommunity(request, env, origin, url) {
   return json({ error: "NOT_FOUND" }, 404, origin);
 }
 
+async function handleChartScore(request, env, origin, chart) {
+  const cache = env.PROFILE_CACHE || globalThis.caches?.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return new Response(hit.body, {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "access-control-allow-origin": origin,
+          "vary": "Origin",
+          "cache-control": "public, max-age=86400, s-maxage=86400",
+          "x-content-type-options": "nosniff",
+          "x-chart-cache": "HIT",
+        },
+      });
+    } catch { /* Continue to upstream if cache is unavailable. */ }
+  }
+
+  const musicId = String(chart.musicId).padStart(4, "0");
+  const upstreamUrl = `https://storage.sekai.best/sekai-${chart.region}-assets/music/music_score/${musicId}_01/${chart.difficulty}.txt`;
+  let upstream;
+  try {
+    upstream = await (env.FETCH || fetch)(upstreamUrl, {
+      method: "GET",
+      headers: {
+        accept: "text/plain,*/*;q=0.8",
+        referer: "https://sekai.best/",
+        "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
+      },
+      cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
+    });
+  } catch {
+    return json({ error: "CHART_SOURCE_UNAVAILABLE", region: chart.region, musicId, difficulty: chart.difficulty }, 502, origin);
+  }
+  if (!upstream.ok) {
+    const status = upstream.status === 404 ? 404 : upstream.status === 429 ? 503 : 502;
+    return json({
+      error: upstream.status === 404 ? "CHART_NOT_FOUND" : "CHART_SOURCE_REJECTED",
+      upstreamStatus: upstream.status,
+      region: chart.region,
+      musicId,
+      difficulty: chart.difficulty,
+    }, status, origin, {
+      extraHeaders: upstream.status === 429 ? { "retry-after": upstream.headers.get("retry-after") || "60" } : {},
+    });
+  }
+  const susText = await upstream.text();
+  if (!susText || susText.length > 8_000_000 ||
+      (!susText.includes("#BPM") && !susText.includes("#00002"))) {
+    return json({ error: "CHART_DATA_INVALID", region: chart.region, musicId, difficulty: chart.difficulty }, 502, origin);
+  }
+  const response = new Response(susText, {
+    status: 200,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "access-control-allow-origin": origin,
+      "vary": "Origin",
+      "cache-control": "public, max-age=86400, s-maxage=86400",
+      "x-content-type-options": "nosniff",
+    },
+  });
+  if (cache) {
+    try { await cache.put(cacheKey, response.clone()); } catch { /* Best-effort edge cache. */ }
+  }
+  return response;
+}
+
 function originFor(request) {
   return request.headers.get("Origin") === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : "";
 }
@@ -516,6 +586,20 @@ export default {
         return await handleAccountData(request, env, origin);
       } catch {
         return json({ error: "ACCOUNT_DATA_OPERATION_FAILED" }, 500, origin);
+      }
+    }
+    const chartMatch = url.pathname.match(/^\\/api\\/chart\\/(jp|tw|en|kr|cn)\\/(\\d{1,6})\\/(easy|normal|hard|expert|master|append)$/);
+    if (chartMatch && request.method === "GET") {
+      const musicId = Number(chartMatch[2]);
+      if (musicId < 1) return json({ error: "INVALID_MUSIC_ID" }, 400, origin);
+      try {
+        return await handleChartScore(request, env, origin, {
+          region: chartMatch[1],
+          musicId,
+          difficulty: chartMatch[3],
+        });
+      } catch {
+        return json({ error: "CHART_OPERATION_FAILED" }, 502, origin);
       }
     }
     if (request.method !== "GET") {

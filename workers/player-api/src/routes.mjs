@@ -7,3 +7,9 @@ export function parseProfilePath(pathname) {
   return { region: match[1], uid: match[2] };
 }
 
+
+export function parseChartPath(pathname) {
+  const match = pathname.match(/^\\/api\\/chart\\/(jp|tw|en|kr|cn)\\/(\\d{1,6})\\/(easy|normal|hard|expert|master|append)$/);
+  if (!match || Number(match[2]) < 1) return null;
+  return { region: match[1], musicId: String(Number(match[2])).padStart(4, "0"), difficulty: match[3] };
+}
