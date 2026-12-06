@@ -715,7 +715,7 @@ jobs:
               noteImages: svg?.querySelectorAll('image').length || 0
             };
           });
-          const mobileNotesLoaded = mobileChartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
+          const mobileNotesLoaded = mobileChartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
             label: 'mobile-chart-modal-renders-and-fits-screen',
             result: mobileChartVisible && mobileChart.dialogWidth <= mobileChart.viewportWidth &&
