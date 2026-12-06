@@ -3,6 +3,7 @@ import { ALLOWED_ORIGIN, REGIONS, parseProfilePath, parseChartPath } from "./rou
 const UPSTREAM_TIMEOUT_MS = 8000;
 const CACHE_TTL_SECONDS = 300;
 const CHART_CACHE_TTL_SECONDS = 86400;
+const CHART_NOTE_ASSET_BASE = "https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new";
 const HANEOKA_REGIONS = new Set(["jp", "tw", "en", "kr"]);
 const PUBLIC_PROFILE_KEYS = [
   "userGamedata", "userDecks", "userCharacters", "userMusicResults",
@@ -587,6 +588,89 @@ async function handleChartScore(request, env, origin, chart) {
   return response;
 }
 
+
+async function handleChartSvg(request, env, origin, chart) {
+  const cache = env.PROFILE_CACHE || globalThis.caches?.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return new Response(hit.body, {
+        status: 200,
+        headers: {
+          "content-type": "image/svg+xml; charset=utf-8",
+          "access-control-allow-origin": origin,
+          "access-control-expose-headers": "x-chart-source-host, x-chart-source-type",
+          "vary": "Origin",
+          "cache-control": "public, max-age=86400, s-maxage=86400",
+          "x-content-type-options": "nosniff",
+          "x-chart-source-host": "pjsk.moe",
+          "x-chart-source-type": "svg",
+          "x-chart-cache": "HIT",
+        },
+      });
+    } catch { /* Continue to upstream if cache is unavailable. */ }
+  }
+
+  const musicId = String(Number(chart.musicId));
+  const upstreamUrl = `https://pjsk.moe/chart-svg/${musicId}/${chart.difficulty}.svg`;
+  const fetchImpl = env.FETCH || fetch;
+  let upstream;
+  try {
+    upstream = await fetchImpl(upstreamUrl, {
+      method: "GET",
+      headers: {
+        accept: "image/svg+xml,*/*;q=0.8",
+        referer: "https://pjsk.moe/",
+        "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
+      },
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (error) {
+    return json({ error: "CHART_SVG_SOURCE_UNAVAILABLE", detail: error?.message || "network error" }, 502, origin);
+  }
+  if (!upstream.ok) {
+    return json({ error: upstream.status === 404 ? "CHART_SVG_NOT_FOUND" : "CHART_SVG_SOURCE_UNAVAILABLE" }, upstream.status === 404 ? 404 : 502, origin);
+  }
+
+  let svg = await upstream.text();
+  if (!svg || svg.length > 12_000_000 || !/<svg\\b/i.test(svg)) {
+    return json({ error: "CHART_SVG_INVALID" }, 502, origin);
+  }
+
+  // Moesekai's SVG may use its local public path or the retired charts-new
+  // sprite host. Rewrite every note-sprite reference to the verified public
+  // PNG mirror so the SVG also works when served from this Worker.
+  svg = svg
+    .replaceAll("https://charts-new.unipjsk.com/moe/notes_new/", `${CHART_NOTE_ASSET_BASE}/`)
+    .replaceAll("https://pjsk.moe/notes_new/", `${CHART_NOTE_ASSET_BASE}/`)
+    .replaceAll('href="../../notes_new/', `href="${CHART_NOTE_ASSET_BASE}/`)
+    .replaceAll('href="../notes_new/', `href="${CHART_NOTE_ASSET_BASE}/`)
+    .replaceAll('href="/notes_new/', `href="${CHART_NOTE_ASSET_BASE}/`)
+    .replaceAll('href="notes_new/', `href="${CHART_NOTE_ASSET_BASE}/`)
+    .replace(/\\bwidth="-\\d+(?:\\.\\d+)?"/g, 'width="0"')
+    .replace(/\\bheight="-\\d+(?:\\.\\d+)?"/g, 'height="0"')
+    .replace(/(<symbol\\b[^>]*\\bid=["']notes-\\d+-middle["'][^>]*>\\s*<image\\b)(?![^>]*preserveAspectRatio)/g, '$1 preserveAspectRatio="none"');
+
+  const response = new Response(svg, {
+    status: 200,
+    headers: {
+      "content-type": "image/svg+xml; charset=utf-8",
+      "access-control-allow-origin": origin,
+      "access-control-expose-headers": "x-chart-source-host, x-chart-source-type",
+      "vary": "Origin",
+      "cache-control": "public, max-age=86400, s-maxage=86400",
+      "x-content-type-options": "nosniff",
+      "x-chart-source-host": "pjsk.moe",
+      "x-chart-source-type": "svg",
+    },
+  });
+  if (cache) {
+    try { await cache.put(cacheKey, response.clone()); } catch { /* Best-effort edge cache. */ }
+  }
+  return response;
+}
+
 function originFor(request) {
   return request.headers.get("Origin") === ALLOWED_ORIGIN ? ALLOWED_ORIGIN : "";
 }
@@ -595,8 +679,12 @@ export default {
   async fetch(request, env = {}, ctx = {}) {
     const url = new URL(request.url);
     const chartPath = request.method === "GET" ? parseChartPath(url.pathname) : null;
+    const chartSvgMatch = request.method === "GET"
+      ? url.pathname.match(/^\\/api\\/chart-svg\\/(\\d{1,6})\\/(easy|normal|hard|expert|master|append)$/)
+      : null;
+    const chartSvgPath = chartSvgMatch ? { musicId: chartSvgMatch[1], difficulty: chartSvgMatch[2] } : null;
     const requestOrigin = request.headers.get("Origin");
-    const origin = requestOrigin ? originFor(request) : (chartPath ? ALLOWED_ORIGIN : "");
+    const origin = requestOrigin ? originFor(request) : (chartPath || chartSvgPath ? ALLOWED_ORIGIN : "");
     if (!origin) {
       return json({ error: "ORIGIN_NOT_ALLOWED" }, 403, "null");
     }
@@ -632,6 +720,13 @@ export default {
         return await handleChartScore(request, env, origin, chartPath);
       } catch {
         return json({ error: "CHART_OPERATION_FAILED" }, 502, origin);
+      }
+    }
+    if (chartSvgPath) {
+      try {
+        return await handleChartSvg(request, env, origin, chartSvgPath);
+      } catch {
+        return json({ error: "CHART_SVG_OPERATION_FAILED" }, 502, origin);
       }
     }
     if (request.method !== "GET") {
