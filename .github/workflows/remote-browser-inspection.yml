@@ -497,6 +497,7 @@ jobs:
             chartWorkerResponses,
             chartAssetResponses
           });
+          if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-sus-modal.png', fullPage: false });
           if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPickerForFallback.locator('.server-picker-trigger').click();
@@ -532,6 +533,7 @@ jobs:
             chartSvgWorkerResponses,
             chartAssetResponses
           });
+          if (fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-svg-fallback-modal.png', fullPage: false });
           if (!fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-fallback-failure.png' });
           await songsPage.locator('[data-chart-close]').click();
           await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.includes('chart') || item.label.includes('moe')) }, null, 2));
