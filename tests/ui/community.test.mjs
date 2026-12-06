@@ -32,4 +32,4 @@ for (const table of ["community_posts", "community_comments", "community_likes",
 assert.match(css, /@media\(max-width:900px\)/);
 console.log("Community feed UI and moderation smoke tests passed.");
 
-assert.match(html, /id="community-hidden-until-needed"[\\s\\S]*?\.page\\[data-page="community"\\]\\{display:none!important\\}/, "community remains implemented but hidden");
+assert.ok(html.includes('id="community-hidden-until-needed"') && html.includes('.page[data-page="community"]{display:none!important}'), "community remains implemented but hidden");
