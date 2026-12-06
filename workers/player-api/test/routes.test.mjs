@@ -80,12 +80,12 @@ test("chart proxy transparently falls back to JP when a regional chart file is m
     FETCH: async (url) => {
       requested.push(String(url));
       if (String(url).includes("sekai-tw-assets")) return new Response("not found", { status: 404 });
-      assert.ok(String(url).includes("sekai-jp-assets/music/music_score/0696_01/easy.txt"));
-      return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
+      if (String(url).includes("sekai-jp-assets")) return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
+      return new Response("not found", { status: 404 });
     },
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(requested.map((url) => url.includes("sekai-tw-assets") ? "tw" : "jp"), ["tw", "jp"]);
+  assert.deepEqual(requested.map((url) => url.includes("sekai-tw-assets") ? "tw" : "jp"), ["tw", "tw", "tw", "jp"]);
   assert.equal(response.headers.get("x-chart-source-region"), "jp");
   assert.match(await response.text(), /#BPM 120/);
 });
@@ -95,4 +95,26 @@ test("chart proxy rejects arbitrary origins before fetching upstream", async () 
     FETCH: async () => { throw new Error("must not fetch"); },
   });
   assert.equal(response.status, 403);
+});
+
+
+test("chart proxy tries the backup mirror before falling back to JP", async () => {
+  const sus = "#TITLE Regional Mirror Test\\n#BPM 128\\n#00002:0000";
+  const requested = [];
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async (url) => {
+      const value = String(url);
+      requested.push(value);
+      if (value.startsWith("https://storage.sekai.best/")) return new Response("not found", { status: 404 });
+      if (value.startsWith("https://storage.pjsk.moe/")) return new Response(sus, { status: 200 });
+      throw new Error("Unexpected mirror request: " + value);
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-chart-source-region"), "tw");
+  assert.equal(response.headers.get("x-chart-source-host"), "storage.pjsk.moe");
+  assert.equal(requested.length, 2);
+  assert.match(await response.text(), /#BPM 128/);
 });
