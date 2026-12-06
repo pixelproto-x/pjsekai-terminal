@@ -249,11 +249,12 @@ jobs:
 
           const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
           await mobile.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
-          await mobile.waitForSelector('#gtCharacter', { timeout: 90000 });
+          await mobile.waitForSelector('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-trigger', { timeout: 90000 });
           await mobile.waitForSelector('#gtPanel .gt-count', { timeout: 90000 });
-          const mobileFilter = mobile.locator('#gtCharacter');
+          const mobileFilter = mobile.locator('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-trigger');
+          const mobileNativeFilter = mobile.locator('#gtCharacter');
           const mobileBefore = await mobileFilter.boundingBox();
-          await mobileFilter.selectOption('1');
+          await mobileNativeFilter.selectOption('1');
           await mobile.waitForTimeout(150);
           const mobileCount = await mobile.locator('#gtPanel .gt-count').innerText();
           await mobile.evaluate(() => window.scrollBy(0, 500));
