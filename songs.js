@@ -134,7 +134,14 @@ async function fetchChartScore(musicId, difficulty, region) {
     const selectedAssetRegion = SCORE_ASSET_REGIONS[region] || "jp";
     const paddedMusicId = String(Number(musicId)).padStart(4, "0");
     const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/" + selectedAssetRegion + "/" + paddedMusicId + "/" + difficulty;
-    const response = await fetch(url, { cache: "force-cache" });
+    let response;
+    try {
+      response = await fetch(url, { cache: "force-cache" });
+    } catch {
+      const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
+      if (fallback) return fallback;
+      throw new Error("SUS 譜面來源連線失敗，而且 SVG 備援也無法取得");
+    }
     if (!response.ok) {
       const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
       if (fallback) return fallback;
