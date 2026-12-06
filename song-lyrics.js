@@ -213,7 +213,8 @@ function renderDocument(doc, entry) {
     });
 
     if (needsMachineTranslation && !machineLines && !generated?.error) {
-      const sourceLocale = locale === "zh-TW" && doc.version !== 4 && lines.some(line => String(line["zh-CN"] || "").trim()) ? "zh-CN" : "ja-JP";
+      const useChineseSource = locale === "zh-TW" && (doc.version === 4 ? editionTranslations.length > 0 : lines.some(line => String(line["zh-CN"] || "").trim()));
+      const sourceLocale = useChineseSource ? "zh-CN" : "ja-JP";
       const sourceLines = locale === "zh-TW" && doc.version === 4 && editionTranslations.length
         ? lines.map((line, i) => ({ ...line, "zh-CN": editionTranslations[i] || "" }))
         : lines;
