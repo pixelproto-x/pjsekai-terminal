@@ -240,6 +240,7 @@ async function loadMvDatabase(region = $("#songRegion").value) {
       state.mvDataLoaded = false;
       if (songsLoaded) $("#songDataStatus").textContent += "；MV 資料暫時無法載入";
     }
+    mvLoadPromises.delete(region);
     return null;
   });
   mvLoadPromises.set(region, task);
