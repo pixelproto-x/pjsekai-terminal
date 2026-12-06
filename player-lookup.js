@@ -250,9 +250,8 @@ function renderProfile(result) {
     try {
       let existing = {};
       try { existing = JSON.parse(localStorage.getItem("pjskSongRecords") || "{}") || {}; } catch {}
-      const endpoint = "https://suite-api.haruki.seiunx.com/public/" +
-        encodeURIComponent(result.region) + "/suite/" + encodeURIComponent(result.uid) +
-        "?key=userMusicResults,userMusics,upload_time";
+      const endpoint = "https://pjsekai-player-api.a0983439343.workers.dev/api/" +
+        encodeURIComponent(result.region) + "/user/" + encodeURIComponent(result.uid) + "/music-results";
       let response;
       try {
         response = await fetch(endpoint, {
@@ -262,26 +261,35 @@ function renderProfile(result) {
           signal: controller.signal
         });
       } catch (error) {
-        if (error?.name === "AbortError") throw new Error("Haruki 公開 API 連線逾時，請稍後再試");
-        throw new Error("無法連線到 Haruki 公開 API，可能是網路、CORS 或上游連線問題：" + (error?.message || "未知錯誤"));
+        if (error?.name === "AbortError") throw new Error("歌曲成績代理 API 連線逾時，請稍後再試");
+        throw new Error("無法連線到網站歌曲成績 API：" + (error?.message || "未知錯誤"));
       }
-      if (response.status === 401) throw new Error("Haruki 拒絕這次公開 API 請求（401）");
-      if (response.status === 403) throw new Error("這個帳號尚未在 Haruki 開啟 Suite 公開 API");
-      if (response.status === 404) throw new Error("Haruki 找不到這個玩家的公開 Suite 資料，請確認已上傳資料並開啟公開 API");
-      if (response.status === 429) throw new Error("Haruki 查詢次數過多，請稍後再試");
-      if (!response.ok) throw new Error("Haruki 公開 API 回應錯誤：" + response.status);
       let payload;
       try {
         payload = await response.json();
       } catch {
-        throw new Error("Haruki 回傳的內容不是有效 JSON");
+        throw new Error("歌曲成績 API 回傳的內容不是有效 JSON");
       }
-      let imported = importPublicMusicResults(payload, existing, Date.now(), result.region);
+      if (!response.ok && response.status !== 404) {
+        if (response.status === 403) throw new Error("Haruki 暫時拒絕公開歌曲成績請求");
+        if (response.status === 429) throw new Error("Haruki 查詢次數過多，請稍後再試");
+        if (response.status >= 500) throw new Error("歌曲成績上游服務暫時無法使用（" + response.status + "）");
+        throw new Error("歌曲成績 API 回應錯誤：" + response.status);
+      }
+      let imported = response.ok
+        ? importPublicMusicResults(payload, existing, Date.now(), result.region)
+        : { records: existing, imported: 0, skipped: 0, available: false };
       if (!imported.imported) {
         const profileFallback = importPublicMusicResults(result.data, existing, Date.now(), result.region);
         if (profileFallback.imported) imported = profileFallback;
       }
       if (!imported.imported) {
+        if (response.status === 404 && payload?.error === "MUSIC_RESULTS_NOT_AVAILABLE") {
+          throw new Error("Haruki 沒有提供這個玩家的公開歌曲成績；請確認已上傳遊戲資料並開啟 Suite 公開 API");
+        }
+        if (response.status === 404) {
+          throw new Error("Haruki 找不到這個玩家的公開歌曲成績資料");
+        }
         throw new Error(imported.available
           ? "Haruki 有回傳資料，但其中沒有可辨識的 Clear、Full Combo 或 All Perfect 成績"
           : "目前取得的資料沒有歌曲成績；請先將遊戲資料上傳至 Haruki，並開啟 Suite 公開 API");
