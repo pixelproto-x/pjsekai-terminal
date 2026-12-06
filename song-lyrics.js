@@ -155,6 +155,7 @@ function renderDocument(doc, entry) {
   let renderGeneration = 0;
 
   const render = selection => {
+    renderGeneration += 1;
     const rendition = renditions.find(r => r.key === selection.rendition) || first;
     const version = doc.version >= 3 ? (rendition?.[selection.version] ? selection.version : (rendition?.full ? "full" : "game")) : "full";
     const edition = editions.find(e => e.key === selection.edition) || defaultEdition;
@@ -191,8 +192,8 @@ function renderDocument(doc, entry) {
       control.addEventListener("change", () => render({ ...selection, [control.dataset.lyricsControl]: control.value }));
     });
     if (needsMachineTranslation && !machineLines && !generated?.error) {
-      const generation = ++renderGeneration;
-      const sourceLocale = locale === "zh-TW" && lines.some(line => String(line["zh-CN"] || "").trim()) ? "zh-CN" : "ja-JP";
+      const generation = renderGeneration;
+      const sourceLocale = locale === "zh-TW" && doc.version !== 4 && lines.some(line => String(line["zh-CN"] || "").trim()) ? "zh-CN" : "ja-JP";
       translateLyricsLines(lines, locale, sourceLocale).then(translated => {
         if (generation !== renderGeneration || !dialog.open) return;
         const result = { lines: translated, generatedAt: new Date().toISOString() };
