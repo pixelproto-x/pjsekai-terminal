@@ -51,9 +51,12 @@ function collectPrimary(value, output, fallbackMusicId = null, fallbackDifficult
   seen.add(value);
   if (Array.isArray(value)) {
     for (const item of value) {
-      if (isObject(item) && resultStatus(item)
-        && (item.musicId != null || item.music_id != null)
-        && (item.musicDifficultyType != null || item.musicDifficulty != null || item.music_difficulty != null || item.difficulty != null)) {
+      if (isObject(item) && (
+        item.musicId != null || item.music_id != null
+        || item.musicDifficultyType != null || item.musicDifficulty != null || item.music_difficulty != null || item.difficulty != null
+        || item.playResult != null || item.play_result != null
+        || item.fullPerfectFlg != null || item.fullComboFlg != null
+      )) {
         appendResult(output, item, fallbackMusicId, fallbackDifficulty);
       } else {
         collectPrimary(item, output, fallbackMusicId, fallbackDifficulty, seen);
