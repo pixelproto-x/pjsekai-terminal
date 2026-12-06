@@ -471,8 +471,8 @@ select:not(.server-picker-native):not(.song-playlist-target){
 .song-chart-header small{color:var(--muted);font-size:11px}
 .song-chart-close{flex:0 0 auto;width:36px;height:36px;border:1px solid var(--line);border-radius:11px;background:var(--surface,rgba(255,255,255,.08));color:var(--ink);font-size:17px;cursor:pointer}
 .song-chart-content-wrap{position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:#f7f8fb;padding:14px}
-.song-chart-content{width:min(100%,820px);margin:0 auto;background:#fff;box-shadow:0 4px 22px rgba(20,30,50,.12)}
-.song-chart-content svg{display:block;width:100%;height:auto;max-width:100%}
+.song-chart-content{width:max-content;min-width:100%;margin:0 auto;background:#fff;box-shadow:0 4px 22px rgba(20,30,50,.12)}
+.song-chart-content svg{display:block;width:auto;height:auto;max-width:none}
 .song-chart-loading{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:24px;background:#080b12;color:#fff;font-size:13px;text-align:center}
 .song-chart-loading[hidden],.song-chart-content[hidden]{display:none}
 .song-chart-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:10px}
