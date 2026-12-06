@@ -99,7 +99,10 @@ test("routes explicit profile requests to the selected region without cross-regi
     assert.equal(payload.region, region);
     assert.equal(payload.uid, "123456");
     assert.equal(payload.data.userGamedata.region, region);
-    assert.equal(requested[0], `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`);
+    const expectedUrl = region === "tw"
+      ? "https://api.hisekai.org/tw/user/123456/profile"
+      : `https://suite-api.haruki.seiunx.com/public/${region}/suite/123456?key=userGamedata,userDecks,userCharacters,userMusicResults,userChallengeLiveSoloStages,userChallengeLiveSoloResults,userChallengeLiveSoloHighScoreRewards,userBonds,userMaterials,userAreas,userMysekaiFixtureGameCharacterPerformanceBonuses,userMysekaiGates,upload_time`;
+    assert.equal(requested[0], expectedUrl);
     assert.equal(requested.length, 1);
   }
 });
