@@ -155,46 +155,69 @@ function renderDocument(doc, entry) {
   let renderGeneration = 0;
 
   const render = selection => {
-    renderGeneration += 1;
+    const generation = ++renderGeneration;
     const rendition = renditions.find(r => r.key === selection.rendition) || first;
     const version = doc.version >= 3 ? (rendition?.[selection.version] ? selection.version : (rendition?.full ? "full" : "game")) : "full";
     const edition = editions.find(e => e.key === selection.edition) || defaultEdition;
     const lines = doc.version <= 2 ? (doc.lines || []) : (rendition?.[version]?.lines || []);
-    let locales = [];
-    if (doc.version === 4) {
-      const translated = edition?.renditions?.find(r => r.renditionKey === rendition?.key)?.[version]?.translations || [];
-      if (translated.some(t => String(t || "").trim())) locales.push("zh-CN");
-    } else {
-      for (const locale of ["zh-CN","en-US"]) if (lines.some(line => String(line[locale] || "").trim())) locales.push(locale);
-    }
-    const locale = locales.includes(selection.locale) ? selection.locale : "ja-JP";
-    const lineHtml = lines.map((line,i) => {
-      const translated = locale === "ja-JP" ? "" : doc.version === 4
-        ? (edition?.renditions?.find(r => r.renditionKey === rendition?.key)?.[version]?.translations?.[i] || "")
+    const editionTranslations = edition?.renditions?.find(r => r.renditionKey === rendition?.key)?.[version]?.translations || [];
+    const nativeLocales = doc.version === 4
+      ? (editionTranslations.some(t => String(t || "").trim()) ? ["zh-CN"] : [])
+      : ["zh-CN", "en-US", "zh-TW", "ko-KR"].filter(locale => lines.some(line => String(line[locale] || "").trim()));
+    const locale = selection.locale === "ja-JP" || nativeLocales.includes(selection.locale) || ["zh-TW", "en-US", "ko-KR", "zh-CN"].includes(selection.locale)
+      ? selection.locale : (nativeLocales[0] || "ja-JP");
+    const cacheKey = translationCacheKey(doc, rendition, version, locale);
+    const generated = state.generated.get(cacheKey) || readMachineTranslationCache(cacheKey);
+    const needsMachineTranslation = locale !== "ja-JP" && !nativeLocales.includes(locale);
+    const machineLines = Array.isArray(generated?.lines) ? generated.lines : null;
+    const lineHtml = lines.map((line, i) => {
+      const nativeText = locale === "ja-JP" ? "" : doc.version === 4
+        ? (editionTranslations[i] || "")
         : (line[locale] || "");
-      return '<div class="song-lyrics-line' + (line.stanzaBreakBefore ? ' is-stanza' : '') + '"><p class="song-lyrics-japanese">' + esc(line.japanese) + '</p>' + (translated ? '<p class="song-lyrics-translation">' + esc(translated) + '</p>' : '') + '</div>';
+      const translated = nativeText || machineLines?.[i] || "";
+      const pending = needsMachineTranslation && !machineLines && !generated?.error;
+      const failed = needsMachineTranslation && !machineLines && generated?.error;
+      const translationMarkup = translated
+        ? '<p class="song-lyrics-translation">' + esc(translated) + '</p>'
+        : pending
+          ? '<p class="song-lyrics-translation song-lyrics-pending">正在產生翻譯……</p>'
+          : failed
+            ? '<p class="song-lyrics-translation song-lyrics-pending">翻譯暫時失敗 <button type="button" data-lyrics-retry>重試</button></p>'
+            : '';
+      return '<div class="song-lyrics-line' + (line.stanzaBreakBefore ? ' is-stanza' : '') + '"><p class="song-lyrics-japanese">' + esc(line.japanese) + '</p>' + translationMarkup + '</div>';
     }).join("");
+
     const controls = [];
     if (renditions.length > 1) controls.push('<label>演唱版本<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
     if (editions.length > 1) controls.push('<label>翻譯版本<select data-lyrics-control="edition">' + editions.map(e => '<option value="' + esc(e.key) + '"' + (e.key === edition?.key ? " selected" : "") + '>' + esc(e.label) + '</option>').join("") + '</select></label>');
     if (doc.version >= 3 && rendition?.full && rendition?.game) controls.push('<label>歌詞範圍<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
-    controls.push('<label>顯示語言<select data-lyrics-control="locale">' + Object.entries(LOCALE_LABELS).map(([key,label]) => '<option value="' + key + '"' + (key === locale ? " selected" : "") + '>' + esc(label) + (nativeLocales.includes(key) || key === "ja-JP" ? "" : "（機器翻譯）") + '</option>').join("") + '</select></label>');
+    controls.push('<label>顯示語言<select data-lyrics-control="locale">' + Object.entries(LOCALE_LABELS).map(([key, label]) => '<option value="' + key + '"' + (key === locale ? " selected" : "") + '>' + esc(label) + (nativeLocales.includes(key) || key === "ja-JP" ? "" : "（機器翻譯）") + '</option>').join("") + '</select></label>');
+
     const credits = creditsOf(doc, rendition);
-    const sourceHtml = credits.sources.map(s => '<a href="' + esc(s.revisionUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title || "歌詞來源") + '</a>' + (s.licenseName ? ' <small>' + esc(s.licenseName) + '</small>' : '')).join("、");
+    const sourceHtml = credits.sources.map(source => '<a href="' + esc(source.revisionUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(source.title || "歌詞來源") + '</a>' + (source.licenseName ? ' <small>' + esc(source.licenseName) + '</small>' : '')).join("、");
     const translator = [credits.translator && "翻譯：" + esc(credits.translator), credits.proofreader && "校對：" + esc(credits.proofreader)].filter(Boolean).join("　");
     dialog.querySelector("#songLyricsContent").innerHTML =
       '<div class="song-lyrics-controls">' + controls.join("") + '</div>' +
       (lineHtml || '<p class="song-lyrics-empty">這個版本沒有可顯示的歌詞。</p>') +
       '<footer class="song-lyrics-attribution"><div>資料來源：' + (sourceHtml || "玩家整理資料庫") + '</div>' +
       (translator ? '<div>' + translator + '</div>' : '') +
-      '<div>玩家社群整理的歌詞與翻譯，並非遊戲官方翻譯。</div></footer>';
+      (needsMachineTranslation ? '<div>此語言缺少已收錄的官方／玩家譯文，使用 Google 翻譯自動補足；非官方翻譯，僅供參考。</div>' : '<div>玩家社群整理的歌詞與翻譯，並非遊戲官方翻譯。</div>') +
+      '</footer>';
+
     dialog.querySelectorAll("[data-lyrics-control]").forEach(control => {
       control.addEventListener("change", () => render({ ...selection, [control.dataset.lyricsControl]: control.value }));
     });
+    dialog.querySelector("[data-lyrics-retry]")?.addEventListener("click", () => {
+      state.generated.delete(cacheKey);
+      render(selection);
+    });
+
     if (needsMachineTranslation && !machineLines && !generated?.error) {
-      const generation = renderGeneration;
       const sourceLocale = locale === "zh-TW" && doc.version !== 4 && lines.some(line => String(line["zh-CN"] || "").trim()) ? "zh-CN" : "ja-JP";
-      translateLyricsLines(lines, locale, sourceLocale).then(translated => {
+      const sourceLines = locale === "zh-TW" && doc.version === 4 && editionTranslations.length
+        ? lines.map((line, i) => ({ ...line, "zh-CN": editionTranslations[i] || "" }))
+        : lines;
+      translateLyricsLines(sourceLines, locale, sourceLocale).then(translated => {
         if (generation !== renderGeneration || !dialog.open) return;
         const result = { lines: translated, generatedAt: new Date().toISOString() };
         state.generated.set(cacheKey, result);
@@ -202,12 +225,12 @@ function renderDocument(doc, entry) {
         render(selection);
       }).catch(error => {
         if (generation !== renderGeneration || !dialog.open) return;
-        const result = { error: error.message || "translation failed" };
-        state.generated.set(cacheKey, result);
+        state.generated.set(cacheKey, { error: error.message || "translation failed" });
         render(selection);
       });
     }
   };
+
   render({ rendition: first?.key || "", edition: defaultEdition?.key || "", version: initialVersion, locale: "zh-CN" });
   if (!dialog.open) dialog.showModal();
 }
