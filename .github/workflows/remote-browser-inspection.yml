@@ -674,6 +674,56 @@ jobs:
           await mobileSongsPage.locator('.songs-mobile-tabs [data-song-panel="library"]').click();
           const mobileSongListVisible = await mobileSongsPage.locator('#songList .song-card').first().isVisible();
           interactions.push({ label: 'mobile-song-panels', result: mobilePlaylistTabVisible && mobilePlaylistFormVisible && mobileSongListVisible ? 'passed' : 'failed', mobilePlaylistTabVisible, mobilePlaylistFormVisible, mobileSongListVisible });
+          const mobileChartAssetResponses = [];
+          mobileSongsPage.on('response', response => {
+            if (response.url().includes('raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/')) {
+              mobileChartAssetResponses.push({ url: response.url(), status: response.status() });
+            }
+          });
+          await mobileSongsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**', async route => {
+            const upstream = await fetch(route.request().url(), {
+              headers: { Origin: publishedOrigin },
+              signal: AbortSignal.timeout(30000)
+            });
+            const body = await upstream.text();
+            await route.fulfill({
+              status: upstream.status,
+              contentType: upstream.headers.get('content-type') || 'text/plain; charset=utf-8',
+              headers: { 'access-control-allow-origin': 'http://127.0.0.1:4173', 'vary': 'Origin' },
+              body
+            });
+          });
+          await mobileSongsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="expert"]').click();
+          let mobileChartVisible = false;
+          try {
+            await mobileSongsPage.waitForSelector('#songChartContent svg', { timeout: 20000 });
+            mobileChartVisible = true;
+          } catch {}
+          await mobileSongsPage.waitForTimeout(800);
+          const mobileChart = await mobileSongsPage.evaluate(() => {
+            const dialog = document.querySelector('.song-chart-dialog');
+            const svg = document.querySelector('#songChartContent svg');
+            const rect = dialog?.getBoundingClientRect();
+            return {
+              exists: !!svg,
+              dialogWidth: rect?.width || 0,
+              dialogHeight: rect?.height || 0,
+              viewportWidth: window.innerWidth,
+              viewportHeight: window.innerHeight,
+              svgWidth: Number(svg?.getAttribute('width')) || 0,
+              svgHeight: Number(svg?.getAttribute('height')) || 0,
+              noteImages: svg?.querySelectorAll('image').length || 0
+            };
+          });
+          const mobileNotesLoaded = mobileChartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\\.png$/.test(item.url));
+          interactions.push({
+            label: 'mobile-chart-modal-renders-and-fits-screen',
+            result: mobileChartVisible && mobileChart.dialogWidth <= mobileChart.viewportWidth &&
+              mobileChart.dialogHeight <= mobileChart.viewportHeight && mobileChart.noteImages > 0 && mobileNotesLoaded ? 'passed' : 'failed',
+            mobileChart,
+            mobileChartAssetResponses
+          });
+          if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal.png' });
           await mobileSongsPage.close();
 
           const profilePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
