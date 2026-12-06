@@ -178,6 +178,24 @@ async function loadMvDatabase() {
         }
         grouped.set(songId, existing);
       }
+      // Curated creator-uploaded original MV mappings that are missing from the
+      // upstream playlist snapshot. What's up? Pop! is music ID 315.
+      const verifiedOriginalVideos = [
+        { songId: 315, videoId: "pS31mdpYuh4", title: "What's up? Pop! / Capchii feat. 初音ミク" },
+      ];
+      for (const item of verifiedOriginalVideos) {
+        const existing = grouped.get(item.songId) || [];
+        if (!existing.some((video) => video.videoId === item.videoId)) {
+          existing.push({
+            type: "original_mv",
+            variant: "creator_original_mv",
+            version: { label: "原曲 MV" },
+            videoId: item.videoId,
+            title: item.title,
+          });
+        }
+        grouped.set(item.songId, existing);
+      }
       state.mvBySong = grouped;
       state.mvDataLoaded = true;
       if (songsLoaded) renderSongs();
