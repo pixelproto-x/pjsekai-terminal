@@ -1,4 +1,4 @@
-const WASM_BASE = "https://cdn.jsdelivr.net/gh/watagashi-uni/Uni-PJSK-Viewer-Frontend@d6a179fdbd927a873fe442a5404a45db02448873/public/wasm/pjsekai-scores-rs/";
+const WASM_BASE = new URL("./vendor/pjsekai-scores-rs/", import.meta.url);
 let rendererModulePromise = null;
 
 const CHART_STYLE = `
@@ -14,9 +14,11 @@ const CHART_STYLE = `
 
 async function loadRendererModule() {
   if (!rendererModulePromise) {
-    rendererModulePromise = import(/* @vite-ignore */ WASM_BASE + "pjsekai_scores_rs.js")
+    const moduleUrl = new URL("pjsekai_scores_rs.js", WASM_BASE).href;
+    const wasmUrl = new URL("pjsekai_scores_rs_bg.wasm", WASM_BASE).href;
+    rendererModulePromise = import(/* @vite-ignore */ moduleUrl)
       .then(async (module) => {
-        await module.default(WASM_BASE + "pjsekai_scores_rs_bg.wasm");
+        await module.default(wasmUrl);
         return module;
       })
       .catch((error) => {
