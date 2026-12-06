@@ -2,7 +2,8 @@ import init, { Drawing, Score } from "./vendor/pjsekai-scores-rs/pjsekai_scores_
 
 const WASM_URL = new URL("./vendor/pjsekai-scores-rs/pjsekai_scores_rs_bg.wasm", import.meta.url);
 // Public note sprites mirrored by Moesekai; unlike the retired charts-new host,
-// these exact PNG assets are versioned in a public repository.\nconst NOTE_ASSET_HOST = "https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01";
+// these exact PNG assets are versioned in a public repository.
+const NOTE_ASSET_HOST = "https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01";
 
 let initialized = null;
 
