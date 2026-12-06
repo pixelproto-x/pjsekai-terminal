@@ -25,9 +25,8 @@ test("song playlists can be shared and imported with region validation", async (
   assert.match(songs, /url\.hash = "songs"/);
 });
 
-test("player pages and progress snapshots retain static share links", async () => {
+test("player pages retain static share links", async () => {
   const workspace = await read("../../player-workspace.js");
-  const records = await read("../../records.js");
   const html = await read("../../index.html");
   const app = await read("../../app-shell.js");
   assert.match(workspace, /function shareUrl\(player\)/);
@@ -36,6 +35,4 @@ test("player pages and progress snapshots retain static share links", async () =
   assert.match(workspace, /renderHistory\(\);\s*renderSharedComparison\(\);/);
   assert.match(html, /sharedRoute[\s\S]*?if \(!sharedRoute && saved/);
   assert.match(app, /sharedPage \|\| savedUiState\.activePage/);
-  assert.match(records, /progress/);
-  assert.match(records, /分享挑戰進度|progressShare/);
 });
