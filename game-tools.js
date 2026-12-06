@@ -55,7 +55,7 @@ function totalCardBonus(c,id){const deck=bonus(c,id),rarity=rarityBonus(c);retur
 const cardUnitName=c=>units[cardUnit(c,s.gameCharacterUnits)]||"團體資料未提供";
 const characterUnitName=id=>characterUnits(id,s.gameCharacterUnits).map(unit=>units[unit]||unit).join(" / ")||"團體資料未提供";
 function setStatus(t){const n=$("#gtStatus");if(n)n.textContent=t}
-function tabs(){return [["cards","卡片資料庫"],["collection","持有圖鑑"],["characters","角色資料庫"],["honors","稱號查詢"],["events","活動資料庫"],["team","隊伍編輯器"],["calculator","活動加成"],["score","分數估算"],["compare","隊伍比較"],["favorites","我的收藏"],["player-honors","玩家稱號"],["records","遊玩紀錄"]]}
+function tabs(){return [["cards","卡片資料庫"],["collection","持有圖鑑"],["characters","角色資料庫"],["honors","稱號查詢"],["events","活動資料庫"],["team","隊伍編輯器"],["calculator","活動加成"],["score","分數估算"],["compare","隊伍比較"],["favorites","我的收藏"],["player-honors","玩家稱號"]]}
 
 function render(){
  const root=$("#gameToolsRoot");
