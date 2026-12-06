@@ -14,6 +14,10 @@ on:
       - account-sync.js
       - player-workspace.js
       - songs.js
+      - songs.css
+      - redesign-6th.css
+      - chart-renderer.js
+      - vendor/pjsekai-scores-rs/**
       - songs-mobile.js
       - records.js
       - records.css
