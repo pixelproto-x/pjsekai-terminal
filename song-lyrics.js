@@ -168,11 +168,12 @@ function renderDocument(doc, entry) {
       ? selection.locale : (nativeLocales[0] || "ja-JP");
     const cacheKey = translationCacheKey(doc, rendition, version, locale);
     const generated = state.generated.get(cacheKey) || readMachineTranslationCache(cacheKey);
-    const needsMachineTranslation = locale !== "ja-JP" && !nativeLocales.includes(locale);
+    const nativeLineTexts = doc.version === 4 ? (locale === "zh-CN" ? editionTranslations : []) : lines.map(line => line[locale] || "");
+    const needsMachineTranslation = locale !== "ja-JP" && (nativeLineTexts.length !== lines.length || nativeLineTexts.some(value => !String(value || "").trim()));
     const machineLines = Array.isArray(generated?.lines) ? generated.lines : null;
     const lineHtml = lines.map((line, i) => {
       const nativeText = locale === "ja-JP" ? "" : doc.version === 4
-        ? (editionTranslations[i] || "")
+        ? (locale === "zh-CN" ? (editionTranslations[i] || "") : "")
         : (line[locale] || "");
       const translated = nativeText || machineLines?.[i] || "";
       const pending = needsMachineTranslation && !machineLines && !generated?.error;
@@ -213,7 +214,9 @@ function renderDocument(doc, entry) {
     });
 
     if (needsMachineTranslation && !machineLines && !generated?.error) {
-      const useChineseSource = locale === "zh-TW" && (doc.version === 4 ? editionTranslations.length > 0 : lines.some(line => String(line["zh-CN"] || "").trim()));
+      const useChineseSource = locale === "zh-TW" && (doc.version === 4
+        ? editionTranslations.length === lines.length && editionTranslations.every(value => String(value || "").trim())
+        : lines.every(line => String(line["zh-CN"] || "").trim()));
       const sourceLocale = useChineseSource ? "zh-CN" : "ja-JP";
       const sourceLines = locale === "zh-TW" && doc.version === 4 && editionTranslations.length
         ? lines.map((line, i) => ({ ...line, "zh-CN": editionTranslations[i] || "" }))
