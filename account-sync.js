@@ -8,7 +8,7 @@ const SYNC_KEYS = [
   "pjskSongFavorites", "pjskSongRecords", "pjskSongPlaylists", "pjskSongPlayHistoryV1",
   "pjskSongRegion", "pjskSongViewV1", "pjskUiStateV1",
   "pjskLastPlayerLookup", "pjskSavedPlayersV2", "pjskPlayerHistoryV1", "pjskProgressCenterV1",
-  "pjskGameToolsV2", "pjskNextStaminaRecoveryV1",
+  "pjskGameToolsV2", "pjskDojoSettingsV1", "pjskApOffsetV1", "pjskNextStaminaRecoveryV1",
   "pjskCommunityNickname"
 ];
 
