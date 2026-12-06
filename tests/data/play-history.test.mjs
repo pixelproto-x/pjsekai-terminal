@@ -41,6 +41,8 @@ test("play history updates and deletes individual records", () => {
   assert.equal(updated.ok, true);
   assert.equal(store.read()[0].result, "ap");
   assert.equal(store.read()[0].difficulty, "master");
+  store.update("record-1", { level: null });
+  assert.equal(store.read()[0].level, null);
   assert.equal(store.remove("record-1").ok, true);
   assert.deepEqual(store.read(), []);
 });
