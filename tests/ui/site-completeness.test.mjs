@@ -50,7 +50,7 @@ test("player workspace supports saved players, search, filters, history and comp
 
 test("song manager supports five servers, filtering, records, favorites and playlists", () => {
   for (const region of ["jp", "tw", "en", "kr", "cn"]) assert.ok(songs.includes(region));
-  for (const key of ["songSearch", "songDifficulty", "songLevel", "songSort", "songRandom", "pjskSongFavorites", "pjskSongRecords", "pjskSongPlaylists"]) {
+  for (const key of ["songSearch", "songDifficulty", "songLevel", "songSort", "songRandom", "pjskSongFavorites", "pjskSongPlaylists"]) {
     assert.ok(songs.includes(key), key + " is wired");
   }
   assert.match(songs, /data-playlist-action="share"/);
@@ -75,12 +75,10 @@ test("settings expose six themes, language selection and opacity controls", () =
   assert.match(html, /data-opacity="48"/);
 });
 
-test("player honors are integrated into the game tools and play records are integrated into songs", () => {
+test("player honors remain available and per-song FC/AP records are removed", () => {
   assert.match(gameTools, /player-honors/);
   assert.match(gameTools, /遊戲稱號與羈絆稱號/);
-  assert.match(songs, /data-action="log-play"/);
-  assert.match(songs, /Full Combo/);
-  assert.match(songs, /All Perfect/);
+  assert.doesNotMatch(songs, /pjskSongRecords|Full Combo|All Perfect|record-status|record-difficulty/);
   assert.match(html, /data-page="game-tools"/);
   assert.match(html, /data-page="songs"/);
 });
