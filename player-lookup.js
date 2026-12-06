@@ -248,7 +248,7 @@ function renderProfile(result) {
     try {
       let existing = {};
       try { existing = JSON.parse(localStorage.getItem("pjskSongRecords") || "{}") || {}; } catch {}
-      let imported = importPublicMusicResults(result.data, existing);
+      let imported = importPublicMusicResults(result.data, existing, Date.now(), result.region);
       if (!imported.available || !imported.imported) {
         const endpoint = "https://pjsekai-player-api.a0983439343.workers.dev/api/" +
           encodeURIComponent(result.region) + "/user/" + encodeURIComponent(result.uid) + "/music-results";
@@ -258,7 +258,7 @@ function renderProfile(result) {
         if (!Array.isArray(payload.data) || !payload.data.length) {
           throw new Error("公開玩家資料沒有提供可匯入的歌曲成績");
         }
-        imported = importPublicMusicResults(payload.data, existing);
+        imported = importPublicMusicResults(payload.data, existing, Date.now(), result.region);
       }
       if (!imported.available || !imported.imported) {
         throw new Error("公開資料中沒有可辨識的歌曲最佳成績");
