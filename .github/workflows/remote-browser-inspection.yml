@@ -240,7 +240,7 @@ jobs:
           await page.locator('[data-load-team="0"]:visible').first().click();
           const restoredTeamValue = await page.locator('#gtPanel [data-slot-input="0"]:visible').first().inputValue();
           interactions.push({ label: 'team-save-load', result: teamSelectionPassed && savedTeamCount === 1 && restoredTeamValue.includes(firstCardId) ? 'passed' : 'failed', selectedTeamValue, savedTeamCount, restoredTeamValue });
-          const masterRankSelect = page.locator('#gtPanel [data-master-rank="0"]:visible').first();
+          const masterRankSelect = page.locator('#gtPanel [data-master-rank="0"]').first();
           const masterRankDropdown = masterRankSelect.locator('xpath=..');
           await masterRankDropdown.locator('.styled-select-trigger:visible').first().click();
           await masterRankDropdown.locator('.styled-select-option:visible').filter({ hasText: /^Rank 5$/ }).first().evaluate(option => option.click());
