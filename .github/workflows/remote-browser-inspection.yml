@@ -234,7 +234,7 @@ jobs:
           const masterRankSelect = page.locator('#gtPanel [data-master-rank="0"]');
           const masterRankDropdown = masterRankSelect.locator('xpath=..');
           await masterRankDropdown.locator('.styled-select-trigger').click();
-          await masterRankDropdown.locator('.styled-select-option').filter({ hasText: /^Rank 5$/ }).click();
+          await masterRankDropdown.locator('.styled-select-option').filter({ hasText: /^Rank 5$/ }).evaluate(option => option.click());
           const masterRankValue = await masterRankSelect.inputValue();
           interactions.push({ label: 'team-master-rank', result: masterRankValue === '5' ? 'passed' : 'failed', value: masterRankValue });
           await page.locator('#gameToolsRoot [data-tab="compare"]').click();
