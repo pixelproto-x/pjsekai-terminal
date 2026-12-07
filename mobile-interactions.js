@@ -47,8 +47,7 @@
   let lockedScrollY = 0;
 
   function closeMore() {
-    if (overlay.hidden) return;
-    overlay.hidden = true;
+    if (overlay.hidden || overlay.classList.contains("is-closing")) return;
     moreButton.setAttribute("aria-expanded", "false");
     document.documentElement.classList.remove("mobile-sheet-locked");
     document.body.classList.remove("mobile-sheet-open");
@@ -59,6 +58,22 @@
     document.body.style.width = "";
     window.scrollTo({ top: lockedScrollY, left: 0, behavior: "instant" });
     if (lastFocused?.isConnected) lastFocused.focus();
+
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const lowPerformance = document.documentElement.classList.contains("low-performance");
+    if (reduceMotion || lowPerformance) {
+      overlay.hidden = true;
+      return;
+    }
+
+    overlay.classList.add("is-closing");
+    const finishClose = event => {
+      if (event.target !== overlay || event.animationName !== "ui-backdrop-out") return;
+      overlay.removeEventListener("animationend", finishClose);
+      overlay.hidden = true;
+      overlay.classList.remove("is-closing");
+    };
+    overlay.addEventListener("animationend", finishClose);
   }
 
   function openMore() {
@@ -72,6 +87,7 @@
     document.body.style.left = "0";
     document.body.style.right = "0";
     document.body.style.width = "100%";
+    overlay.classList.remove("is-closing");
     overlay.hidden = false;
     moreButton.setAttribute("aria-expanded", "true");
     closeButton.focus();
