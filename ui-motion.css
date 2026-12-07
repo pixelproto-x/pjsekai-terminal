@@ -134,6 +134,7 @@ dialog[open]::backdrop {
 /* Homepage/catalog accordions and any details/summary disclosure. */
 .accordion-panel,
 .home-accordion-panel {
+  transform: none !important;
   transform-origin: top center;
 }
 .accordion-panel:not(.closing),
@@ -230,10 +231,11 @@ details > summary {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes ui-expand-in {
-  /* Avoid clip-path/scaleY layer promotion: Chromium can flash when the
-     animation layer is discarded on the final frame, especially on mobile. */
-  from { opacity: 0; transform: translate3d(0, -8px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  /* Keep disclosure panels on the normal layout layer. Transform animations
+     on these grid/flex children can flash when Chromium drops the animation
+     compositing layer at the final frame. */
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes ui-sheet-in {
   from { opacity: .72; transform: translateY(28px); }
@@ -317,8 +319,15 @@ details > summary {
   to { opacity: 0; transform: translateY(-8px) scale(.975); }
 }
 @keyframes ui-expand-out {
-  from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(0, -6px, 0); }
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* The legacy item stagger also used transform:none at its final frame.
+   Fade-only keeps each child from switching compositing layers on completion. */
+@keyframes panelItemIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes ui-dialog-out {
   from { opacity: 1; transform: translateY(0) scale(1); }
