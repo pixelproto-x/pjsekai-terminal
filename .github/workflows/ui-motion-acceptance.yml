@@ -1,0 +1,41 @@
+name: UI motion acceptance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ui-motion.css'
+      - 'ui-motion-runtime.js'
+      - 'language.js'
+      - 'mobile-interactions.js'
+      - 'mobile-interactions.css'
+      - 'songs.js'
+      - 'community.js'
+      - 'tests/ui/ui-motion-acceptance.mjs'
+      - '.github/workflows/ui-motion-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Run desktop and mobile motion checks
+        run: |
+          python3 -m http.server 4173 --directory . >/tmp/pjsekai-motion-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:4173/ >/dev/null && break
+            sleep 1
+          done
+          node tests/ui/ui-motion-acceptance.mjs
