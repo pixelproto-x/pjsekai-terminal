@@ -135,7 +135,6 @@ dialog[open]::backdrop {
 .accordion-panel,
 .home-accordion-panel {
   transform-origin: top center;
-  will-change: opacity, transform;
 }
 .accordion-panel:not(.closing),
 .home-accordion-panel:not(.closing) {
@@ -231,8 +230,10 @@ details > summary {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes ui-expand-in {
-  from { opacity: 0; transform: translateY(-10px) scaleY(.96); clip-path: inset(0 0 100% 0); }
-  to { opacity: 1; transform: translateY(0) scaleY(1); clip-path: inset(0 0 0 0); }
+  /* Avoid clip-path/scaleY layer promotion: Chromium can flash when the
+     animation layer is discarded on the final frame, especially on mobile. */
+  from { opacity: 0; transform: translate3d(0, -8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes ui-sheet-in {
   from { opacity: .72; transform: translateY(28px); }
@@ -316,8 +317,8 @@ details > summary {
   to { opacity: 0; transform: translateY(-8px) scale(.975); }
 }
 @keyframes ui-expand-out {
-  from { opacity: 1; transform: translateY(0) scaleY(1); clip-path: inset(0 0 0 0); }
-  to { opacity: 0; transform: translateY(-8px) scaleY(.96); clip-path: inset(0 0 100% 0); }
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(0, -6px, 0); }
 }
 @keyframes ui-dialog-out {
   from { opacity: 1; transform: translateY(0) scale(1); }
