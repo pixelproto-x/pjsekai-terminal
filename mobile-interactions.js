@@ -60,8 +60,7 @@
     if (lastFocused?.isConnected) lastFocused.focus();
 
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const lowPerformance = document.documentElement.classList.contains("low-performance");
-    if (reduceMotion || lowPerformance) {
+    if (reduceMotion) {
       overlay.hidden = true;
       return;
     }
