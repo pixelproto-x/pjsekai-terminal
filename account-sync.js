@@ -292,11 +292,9 @@ document.addEventListener("visibilitychange", () => {
 
 function promptForGoogleAccount() {
   if (!window.google?.accounts?.id) return;
-  window.google.accounts.id.prompt((notification) => {
-    if (notification?.isNotDisplayed?.() || notification?.isSkippedMoment?.()) {
-      showStatus("Google 尚未自動恢復登入；按「使用 Google 登入」即可選擇原本帳號。");
-    }
-  });
+  // FedCM does not support One Tap display-moment status notifications.
+  // Call prompt without a moment listener; credential delivery remains in onGoogleCredential.
+  window.google.accounts.id.prompt();
 }
 
 async function initializeGoogleSignIn() {
