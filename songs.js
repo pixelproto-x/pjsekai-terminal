@@ -217,6 +217,7 @@ function closeChartViewer() {
     finish();
     return;
   }
+  chartViewerModal.classList.remove("is-opening");
   chartViewerModal.classList.add("is-closing");
   chartViewerModal.addEventListener("animationend", onEnd);
 }
@@ -270,9 +271,16 @@ async function openChartViewer(song, chart) {
   content.replaceChildren();
   loading.hidden = false;
   loading.textContent = "正在取得官方譜面資料…";
-  modal.classList.remove("is-closing");
+  modal.classList.remove("is-closing", "is-opening");
   modal.hidden = false;
   document.body.classList.add("song-chart-open");
+  if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    void modal.offsetWidth;
+    modal.classList.add("is-opening");
+    modal.addEventListener("animationend", event => {
+      if (event.target === modal && event.animationName === "ui-backdrop-in") modal.classList.remove("is-opening");
+    }, { once: true });
+  }
   try {
     const region = $("#songRegion").value;
     const score = await fetchChartScore(song.id, difficulty, region);
