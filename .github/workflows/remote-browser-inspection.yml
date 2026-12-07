@@ -231,14 +231,14 @@ jobs:
           await page.locator('#gameToolsRoot [data-tab="cards"]').click();
           await page.locator(`#gtPanel [data-add="${firstCardId}"]`).click();
           await page.locator('#gameToolsRoot [data-tab="team"]').click();
-          const selectedTeamValue = await page.locator('#gtPanel [data-slot-input="0"]').inputValue();
+          const selectedTeamValue = await page.locator('#gtPanel [data-slot-input="0"]:visible').first().inputValue();
           const teamSelectionPassed = selectedTeamValue.includes(firstCardId);
           await page.locator('#gtTeamName').fill('CI 測試隊伍');
           await page.locator('[data-save-team]').click();
           const savedTeamCount = await page.locator('.gt-saved-teams article').count();
           await page.locator('[data-clear]').click();
           await page.locator('[data-load-team="0"]:visible').first().click();
-          const restoredTeamValue = await page.locator('#gtPanel [data-slot-input="0"]').inputValue();
+          const restoredTeamValue = await page.locator('#gtPanel [data-slot-input="0"]:visible').first().inputValue();
           interactions.push({ label: 'team-save-load', result: teamSelectionPassed && savedTeamCount === 1 && restoredTeamValue.includes(firstCardId) ? 'passed' : 'failed', selectedTeamValue, savedTeamCount, restoredTeamValue });
           const masterRankSelect = page.locator('#gtPanel [data-master-rank="0"]');
           const masterRankDropdown = masterRankSelect.locator('xpath=..');
@@ -308,8 +308,8 @@ jobs:
           const teamSharePage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
           await teamSharePage.addInitScript(() => localStorage.setItem('pjskUiStateV1', JSON.stringify({ activePage: 'home', controls: {} })));
           await teamSharePage.goto('http://127.0.0.1:4173/?team=' + encodeURIComponent(teamPayload) + '#game-tools', { waitUntil: 'domcontentloaded' });
-          await teamSharePage.waitForSelector('#gtPanel [data-slot-input="0"]', { timeout: 90000 });
-          const sharedTeamValue = await teamSharePage.locator('#gtPanel [data-slot-input="0"]').inputValue();
+          await teamSharePage.waitForSelector('#gtPanel [data-slot-input="0"]:visible', { timeout: 90000 });
+          const sharedTeamValue = await teamSharePage.locator('#gtPanel [data-slot-input="0"]:visible').first().inputValue();
           const sharedTeamName = await teamSharePage.locator('#gtTeamName').inputValue();
           const sharedTeamRoute = await teamSharePage.locator('.page.active').getAttribute('data-page');
           interactions.push({ label: 'shared-team-import', result: sharedTeamValue.includes('#4') && sharedTeamName === 'CI 分享隊伍' && sharedTeamRoute === 'game-tools' ? 'passed' : 'failed', value: sharedTeamValue, name: sharedTeamName, route: sharedTeamRoute });
