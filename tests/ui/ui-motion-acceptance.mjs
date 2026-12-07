@@ -110,6 +110,8 @@ async function runCommunityDisclosure() {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await page.goto('http://127.0.0.1:4173/#community', { waitUntil: 'domcontentloaded' });
+  // Community is intentionally hidden in the shipped UI; reveal only in this isolated test.
+  await page.evaluate(() => document.getElementById('community-hidden-until-needed')?.remove());
   const commentsButton = page.locator('.community-post .community-action').filter({ hasText: '留言' }).first();
   await commentsButton.waitFor({ state: 'visible', timeout: 15000 });
   await commentsButton.click();
