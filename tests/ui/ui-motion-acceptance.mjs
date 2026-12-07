@@ -187,6 +187,7 @@ async function runCommunityDisclosure() {
   // Community is intentionally hidden in the shipped UI; reveal only in this isolated test.
   await page.evaluate(() => {
     document.getElementById('community-hidden-until-needed')?.remove();
+    document.querySelectorAll('.page').forEach(section => section.classList.toggle('active', section.dataset.page === 'community'));
     window.dispatchEvent(new CustomEvent('pjsekai:pagechange', { detail: { page: 'community' } }));
   });
   const commentsButton = page.locator('.community-post .community-action').filter({ hasText: '留言' }).first();
