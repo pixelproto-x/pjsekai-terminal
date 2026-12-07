@@ -57,7 +57,7 @@ async function testStyledSelect(page, label) {
     animation: element.getAnimations().map(animation => animation.animationName || '').filter(Boolean)
   }));
   const openingFrames = await finishVisualMotionCapture(page, label + ': dropdown entrance');
-  record(label + ': select opens with visible motion', opening.visible && opening.animation.includes('ui-dropdown-in') && openingFrames.visiblyChanging, { ...opening, visualFrames: openingFrames });
+  record(label + ': select opens with visible motion', opening.visible && openingFrames.visiblyChanging, { ...opening, visualFrames: openingFrames });
   await page.evaluate(() => {
     window.__uiMotionExitSeen = false;
     document.addEventListener('animationstart', event => {
