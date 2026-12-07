@@ -210,8 +210,8 @@ details > summary {
   .mobile-more-overlay:not([hidden]) {
     animation: ui-backdrop-in .24s ease both;
   }
-  .mobile-more-sheet.is-opening {
-    animation: ui-sheet-in .38s var(--ui-motion-pop) both;
+  .mobile-more-sheet {
+    animation: ui-sheet-in .30s var(--ui-motion-pop) both;
   }
 }
 
@@ -273,7 +273,6 @@ details > summary {
   .songs-toolbar.mobile-filters-closing > label:not(.songs-search),
   .mobile-more-overlay:not([hidden]),
   .mobile-more-sheet,
-  .mobile-more-sheet.is-opening,
   #gtPanel > *,
   .player-workspace-panel > *,
   .honor-search-panel > *,
