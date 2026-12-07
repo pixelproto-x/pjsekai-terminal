@@ -90,7 +90,9 @@ dialog[open]::backdrop {
 .song-chart-modal:not([hidden]) {
   opacity: 1;
   visibility: visible;
-  animation: ui-backdrop-in .24s ease both;
+}
+.song-chart-modal.is-opening {
+  animation: ui-backdrop-in .34s ease both;
 }
 .song-chart-modal .song-chart-dialog {
   transform: translateY(10px) scale(.985);
@@ -98,7 +100,9 @@ dialog[open]::backdrop {
 }
 .song-chart-modal:not([hidden]) .song-chart-dialog {
   transform: translateY(0) scale(1);
-  animation: ui-dialog-in .30s var(--ui-motion-pop) both;
+}
+.song-chart-modal.is-opening .song-chart-dialog {
+  animation: ui-dialog-in .34s var(--ui-motion-pop) both;
 }
 
 /* Every native popover and custom select menu. */
@@ -249,8 +253,10 @@ details > summary {
   .search-overlay.open .search-dialog,
   .song-chart-modal,
   .song-chart-modal:not([hidden]),
+  .song-chart-modal.is-opening,
   .song-chart-modal .song-chart-dialog,
   .song-chart-modal:not([hidden]) .song-chart-dialog,
+  .song-chart-modal.is-opening .song-chart-dialog,
   [popover],
   [popover]:popover-open,
   .styled-select-menu:popover-open,
