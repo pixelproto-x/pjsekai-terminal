@@ -1,0 +1,80 @@
+/* Shared, restrained motion for menus, accordions and modal surfaces. */
+:root {
+  --ui-motion-ease: cubic-bezier(.22,.78,.24,1);
+  --ui-motion-pop: cubic-bezier(.2,.82,.25,1);
+}
+
+/* Native dialogs and the chart viewer. */
+dialog[open] {
+  animation: ui-dialog-in .24s var(--ui-motion-pop) both;
+}
+dialog[open]::backdrop {
+  animation: ui-backdrop-in .22s ease both;
+}
+.song-chart-modal:not([hidden]) {
+  animation: ui-backdrop-in .2s ease both;
+}
+.song-chart-dialog {
+  transform-origin: center;
+}
+.song-chart-modal:not([hidden]) .song-chart-dialog {
+  animation: ui-dialog-in .26s var(--ui-motion-pop) both;
+}
+.song-lyrics-dialog[open] {
+  animation: ui-dialog-in .24s var(--ui-motion-pop) both;
+}
+
+/* Custom popovers and dropdown menus. */
+:is([popover]:popover-open, .styled-select-menu:not([hidden]), .server-picker-menu:popover-open) {
+  transform-origin: top center;
+  animation: ui-dropdown-in .19s var(--ui-motion-pop) both;
+}
+.styled-select-menu[hidden],
+.server-picker-menu:not(:popover-open) {
+  pointer-events: none;
+}
+
+/* Expanded content and collapsible filter groups. */
+.accordion-panel:not(.closing),
+.home-accordion-panel:not(.closing) {
+  transform-origin: top center;
+}
+.songs-toolbar.mobile-filters-open > label:not(.songs-search) {
+  animation: ui-dropdown-in .2s var(--ui-motion-ease) both;
+}
+.songs-toolbar.mobile-filters-open > label:nth-of-type(2) { animation-delay: .015s; }
+.songs-toolbar.mobile-filters-open > label:nth-of-type(3) { animation-delay: .03s; }
+.songs-toolbar.mobile-filters-open > label:nth-of-type(4) { animation-delay: .045s; }
+
+/* The mobile More backdrop fades while its sheet keeps its own upward motion. */
+@media (max-width: 640px) {
+  .mobile-more-overlay:not([hidden]) {
+    animation: ui-backdrop-in .18s ease both;
+  }
+}
+
+@keyframes ui-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-dialog-in {
+  from { opacity: 0; transform: translateY(9px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ui-dropdown-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[open],
+  dialog[open]::backdrop,
+  .song-chart-modal:not([hidden]),
+  .song-chart-modal:not([hidden]) .song-chart-dialog,
+  .song-lyrics-dialog[open],
+  :is([popover]:popover-open, .styled-select-menu:not([hidden]), .server-picker-menu:popover-open),
+  .songs-toolbar.mobile-filters-open > label:not(.songs-search),
+  .mobile-more-overlay:not([hidden]) {
+    animation: none !important;
+  }
+}
