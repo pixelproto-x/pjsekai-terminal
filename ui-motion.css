@@ -137,9 +137,28 @@ dialog[open]::backdrop {
 .home-accordion-panel:not(.closing) {
   animation: ui-expand-in .24s var(--ui-motion-pop) both;
 }
-details[open] > :not(summary) {
-  transform-origin: top center;
-  animation: ui-expand-in .22s var(--ui-motion-pop) both;
+/* Native details content transitions animate in both directions on supporting browsers. */
+details::details-content {
+  display: block;
+  height: 0;
+  opacity: 0;
+  overflow: clip;
+  content-visibility: hidden;
+  transition:
+    height 240ms var(--ui-motion-ease),
+    opacity 180ms ease,
+    content-visibility 240ms allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+  opacity: 1;
+  content-visibility: visible;
+}
+@supports not selector(details::details-content) {
+  details[open] > :not(summary) {
+    transform-origin: top center;
+    animation: ui-expand-in .22s var(--ui-motion-pop) both;
+  }
 }
 details > summary {
   cursor: pointer;
@@ -243,7 +262,7 @@ details > summary {
   .home-accordion-panel,
   .accordion-panel:not(.closing),
   .home-accordion-panel:not(.closing),
-  details[open] > :not(summary),
+  details::details-content,\n  details[open]::details-content,\n  details[open] > :not(summary),
   .songs-toolbar > label:not(.songs-search),
   .songs-toolbar.mobile-filters-open > label:not(.songs-search),
   .mobile-more-overlay:not([hidden]),
@@ -256,116 +275,4 @@ details > summary {
     transition: none !important;
     transform: none !important;
   }
-}
-html.low-performance dialog,
-html.low-performance .search-overlay,
-html.low-performance .song-chart-modal,
-html.low-performance [popover],
-html.low-performance .accordion-panel,
-html.low-performance .home-accordion-panel,
-html.low-performance #gtPanel > *,
-html.low-performance .player-workspace-panel > * {
-  animation: none !important;
-  transition: none !important;
-}
-
-/* Additional page-specific disclosures and result lists found in the live UI. */
-.community-comments {
-  display: grid;
-  opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity var(--ui-motion-normal) ease,
-    transform var(--ui-motion-normal) var(--ui-motion-ease),
-    display var(--ui-motion-normal) allow-discrete;
-}
-.community-comments[hidden] {
-  display: none;
-  opacity: 0;
-  transform: translateY(-6px);
-}
-@starting-style {
-  .community-comments:not([hidden]) {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-#honorSearchResults > *,
-.honor-search-list > *,
-.saved-player-list > *,
-.player-history-list > *,
-#playerCompareResult > *,
-.community-feed > *,
-.community-comments > *,
-#gtPanel .gt-cards > *,
-#gtPanel .gt-saved-teams > article,
-#songPlaylistList > * {
-  animation: ui-content-in .22s var(--ui-motion-ease) both;
-}
-#honorSearchResults > *:nth-child(2),
-.saved-player-list > *:nth-child(2),
-.community-feed > *:nth-child(2),
-#songPlaylistList > *:nth-child(2) {
-  animation-delay: 18ms;
-}
-#honorSearchResults > *:nth-child(3),
-.saved-player-list > *:nth-child(3),
-.community-feed > *:nth-child(3),
-#songPlaylistList > *:nth-child(3) {
-  animation-delay: 36ms;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .community-comments,
-  .community-comments[hidden],
-  .community-comments:not([hidden]),
-  #honorSearchResults > *,
-  .honor-search-list > *,
-  .saved-player-list > *,
-  .player-history-list > *,
-  #playerCompareResult > *,
-  .community-feed > *,
-  .community-comments > *,
-  #gtPanel .gt-cards > *,
-  #gtPanel .gt-saved-teams > article,
-  #songPlaylistList > * {
-    animation: none !important;
-    transition: none !important;
-    transform: none !important;
-  }
-}
-html.low-performance .community-comments,
-html.low-performance #honorSearchResults > *,
-html.low-performance .saved-player-list > *,
-html.low-performance .community-feed > *,
-html.low-performance #songPlaylistList > * {
-  animation: none !important;
-  transition: none !important;
-}
-
-@media (max-width: 640px) {
-  .mobile-more-overlay.is-closing {
-    animation: ui-backdrop-out .22s ease both;
-  }
-  .mobile-more-overlay.is-closing .mobile-more-sheet {
-    animation: ui-sheet-out .2s var(--ui-motion-pop) both;
-  }
-}
-@keyframes ui-backdrop-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-@keyframes ui-sheet-out {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(18px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mobile-more-overlay.is-closing,
-  .mobile-more-overlay.is-closing .mobile-more-sheet {
-    animation: none !important;
-  }
-}
-html.low-performance .mobile-more-overlay.is-closing,
-html.low-performance .mobile-more-overlay.is-closing .mobile-more-sheet {
-  animation: none !important;
 }
