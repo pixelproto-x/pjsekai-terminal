@@ -9,6 +9,21 @@ const record = (name, passed, details = {}) => {
   if (!passed) failures.push(item);
 };
 
+async function sampleVisualMotion(element, label) {
+  const samples = [];
+  for (let index = 0; index < 5; index += 1) {
+    samples.push(await element.evaluate(node => {
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      return { opacity: Number(style.opacity), transform: style.transform, clipPath: style.clipPath, height: Math.round(rect.height * 100) / 100 };
+    }));
+    await element.page().waitForTimeout(30);
+  }
+  const distinct = new Set(samples.map(sample => [sample.opacity.toFixed(3), sample.transform, sample.clipPath, sample.height].join('|'))).size;
+  const intermediateOpacity = samples.some(sample => sample.opacity > 0.02 && sample.opacity < 0.98);
+  return { label, samples, distinct, intermediateOpacity, visiblyChanging: distinct >= 2 };
+}
+
 async function testStyledSelect(page, label) {
   const trigger = page.locator('.styled-select-trigger:visible').first();
   await trigger.waitFor({ state: 'visible', timeout: 15000 });
@@ -22,7 +37,8 @@ async function testStyledSelect(page, label) {
     visible: !element.hidden && getComputedStyle(element).display !== 'none',
     animation: element.getAnimations().map(animation => animation.animationName || '').filter(Boolean)
   }));
-  record(label + ': select opens with motion', opening.visible && opening.animation.includes('ui-dropdown-in'), opening);
+  const openingFrames = await sampleVisualMotion(menu, label + ': dropdown entrance');
+  record(label + ': select opens with visible motion', opening.visible && opening.animation.includes('ui-dropdown-in') && openingFrames.visiblyChanging && openingFrames.intermediateOpacity, { ...opening, visualFrames: openingFrames });
   await page.evaluate(() => {
     window.__uiMotionExitSeen = false;
     document.addEventListener('animationstart', event => {
@@ -62,15 +78,18 @@ async function runMobile() {
   await page.waitForSelector('.mobile-nav-more', { timeout: 15000 });
   await testStyledSelect(page, 'mobile');
   const filterButton = page.locator('.mobile-filter-toggle');
+  const filterElement = page.locator('.songs-toolbar > label:not(.songs-search)').first();
+  const filterBefore = await filterElement.evaluate(element => ({ opacity: Number(getComputedStyle(element).opacity), height: element.getBoundingClientRect().height }));
   await filterButton.click();
   await page.waitForFunction(() => document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
-  await page.waitForTimeout(80);
-  const filterOpen = await page.locator('.songs-toolbar > label:not(.songs-search)').first().evaluate(element => {
+  const filterFrames = await sampleVisualMotion(filterElement, 'mobile filters expand');
+  const filterOpen = await filterElement.evaluate(element => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
     return { visible: style.visibility === 'visible' && rect.height > 0, opacity: Number(style.opacity), height: rect.height, display: style.display, expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded') };
   });
-  record('mobile: filters expand', filterOpen.visible && filterOpen.opacity > 0 && filterOpen.display !== 'none', filterOpen);
+  const filterIntermediate = filterFrames.samples.some(sample => sample.opacity > 0.02 && sample.opacity < 0.98 && sample.height > 0);
+  record('mobile: filters expand with visible interpolation', filterOpen.visible && filterOpen.display !== 'none' && filterFrames.visiblyChanging && (filterIntermediate || filterBefore.opacity === 0), { ...filterOpen, filterBefore, visualFrames: filterFrames });
   await filterButton.click();
   await page.waitForFunction(() => !document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
   await page.waitForTimeout(300);
@@ -90,7 +109,8 @@ async function runMobile() {
     visible: element.getBoundingClientRect().height > 0,
     animation: element.getAnimations().map(animation => animation.animationName || '').filter(Boolean)
   }));
-  record('mobile: more sheet opens with motion', sheetOpen.visible && sheetOpen.animation.includes('ui-sheet-in'), sheetOpen);
+  const sheetFrames = await sampleVisualMotion(page.locator('.mobile-more-sheet'), 'mobile more sheet entrance');
+  record('mobile: more sheet opens with visible motion', sheetOpen.visible && sheetOpen.animation.includes('ui-sheet-in') && sheetFrames.visiblyChanging && sheetFrames.intermediateOpacity, { ...sheetOpen, visualFrames: sheetFrames });
   await page.locator('.mobile-sheet-close').click();
   const sheetExit = await page.waitForFunction(() => {
     const overlay = document.querySelector('.mobile-more-overlay.is-closing');
@@ -124,7 +144,8 @@ async function runCommunityDisclosure() {
     return panel && !panel.hidden;
   });
   const opening = await panel.evaluate(element => element.getAnimations().map(animation => animation.animationName || '').filter(Boolean));
-  record('desktop: community comments expand', opening.includes('ui-expand-in'), { animation: opening });
+  const openingFrames = await sampleVisualMotion(panel, 'community comments entrance');
+  record('desktop: community comments expand with visible motion', opening.includes('ui-expand-in') && openingFrames.visiblyChanging && openingFrames.intermediateOpacity, { animation: opening, visualFrames: openingFrames });
   await commentsButton.click();
   const exit = await page.waitForFunction(() => {
     const panel = document.querySelector('.community-comments.is-closing');
