@@ -200,11 +200,26 @@ function ensureChartViewerModal() {
 }
 
 function closeChartViewer() {
-  if (!chartViewerModal) return;
+  if (!chartViewerModal || chartViewerModal.hidden || chartViewerModal.classList.contains("is-closing")) return;
   chartRenderRequest += 1;
-  chartViewerModal.hidden = true;
-  $("#songChartContent", chartViewerModal).replaceChildren();
   document.body.classList.remove("song-chart-open");
+  const finish = () => {
+    chartViewerModal?.removeEventListener("animationend", onEnd);
+    if (!chartViewerModal) return;
+    chartViewerModal.hidden = true;
+    chartViewerModal.classList.remove("is-closing");
+    $("#songChartContent", chartViewerModal).replaceChildren();
+  };
+  const onEnd = event => {
+    if (event.target === chartViewerModal && event.animationName === "ui-backdrop-out") finish();
+  };
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    finish();
+    return;
+  }
+  chartViewerModal.classList.add("is-closing");
+  chartViewerModal.addEventListener("animationend", onEnd);
+  window.setTimeout(finish, 240);
 }
 
 function mountChartSvg(svgText, target) {
@@ -256,6 +271,7 @@ async function openChartViewer(song, chart) {
   content.replaceChildren();
   loading.hidden = false;
   loading.textContent = "正在取得官方譜面資料…";
+  modal.classList.remove("is-closing");
   modal.hidden = false;
   document.body.classList.add("song-chart-open");
   try {
