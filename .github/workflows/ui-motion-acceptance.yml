@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'ui-motion.css'
+      - 'index.html'
       - 'ui-motion-runtime.js'
       - 'language.js'
       - 'mobile-interactions.js'
