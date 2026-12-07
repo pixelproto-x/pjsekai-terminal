@@ -60,18 +60,23 @@ async function runMobile() {
   await testStyledSelect(page, 'mobile');
   const filterButton = page.locator('.mobile-filter-toggle');
   await filterButton.click();
+  await page.waitForFunction(() => document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
+  await page.waitForTimeout(80);
   const filterOpen = await page.locator('.songs-toolbar > label:not(.songs-search)').first().evaluate(element => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
-    return { visible: style.visibility === 'visible' && rect.height > 0, opacity: Number(style.opacity), height: rect.height };
+    return { visible: style.visibility === 'visible' && rect.height > 0, opacity: Number(style.opacity), height: rect.height, display: style.display, expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded') };
   });
-  record('mobile: filters expand', filterOpen.visible && filterOpen.opacity > 0, filterOpen);
+  record('mobile: filters expand', filterOpen.visible && filterOpen.opacity > 0 && filterOpen.display !== 'none', filterOpen);
   await filterButton.click();
+  await page.waitForFunction(() => !document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
+  await page.waitForTimeout(300);
   const filterClose = await page.locator('.songs-toolbar > label:not(.songs-search)').first().evaluate(element => {
     const style = getComputedStyle(element);
-    return { opacity: Number(style.opacity), maxHeight: style.maxHeight, visibility: style.visibility };
+    const rect = element.getBoundingClientRect();
+    return { opacity: Number(style.opacity), maxHeight: style.maxHeight, visibility: style.visibility, height: rect.height, display: style.display, expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded') };
   });
-  record('mobile: filters collapse', filterClose.visibility === 'hidden' || filterClose.maxHeight === '0px', filterClose);
+  record('mobile: filters collapse', filterClose.opacity < 0.05 && filterClose.maxHeight === '0px' && filterClose.height === 0, filterClose);
 
   await page.locator('.mobile-nav-more').click();
   await page.waitForFunction(() => {
