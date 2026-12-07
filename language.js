@@ -106,11 +106,27 @@
     select.setAttribute("aria-hidden", "true");
 
     const close = (restoreFocus = false) => {
-      menu.hidden = true;
+      if (menu.hidden || menu.classList.contains("is-closing")) return;
       trigger.setAttribute("aria-expanded", "false");
       wrapper.classList.remove("is-open");
-      if (menu.parentNode !== wrapper) wrapper.append(menu);
       if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
+      const finish = () => {
+        menu.removeEventListener("animationend", onEnd);
+        menu.hidden = true;
+        menu.classList.remove("is-closing");
+        if (menu.parentNode !== wrapper) wrapper.append(menu);
+      };
+      const onEnd = event => {
+        if (event.target === menu && event.animationName === "ui-dropdown-out") finish();
+      };
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        finish();
+        return;
+      }
+      menu.classList.add("is-closing");
+      menu.addEventListener("animationend", onEnd);
+      // Avoid leaving a menu visible if CSS animations are unavailable or overridden.
+      window.setTimeout(finish, 240);
     };
 
     const refresh = () => {
@@ -143,6 +159,7 @@
       document.querySelectorAll(".styled-select.is-open").forEach((other) => other._closeStyledSelect?.());
       if (!opening) return;
       refresh();
+      menu.classList.remove("is-closing");
       menu.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       wrapper.classList.add("is-open");
