@@ -342,3 +342,30 @@ html.low-performance #songPlaylistList > * {
   animation: none !important;
   transition: none !important;
 }
+
+@media (max-width: 640px) {
+  .mobile-more-overlay.is-closing {
+    animation: ui-backdrop-out .22s ease both;
+  }
+  .mobile-more-overlay.is-closing .mobile-more-sheet {
+    animation: ui-sheet-out .2s var(--ui-motion-pop) both;
+  }
+}
+@keyframes ui-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes ui-sheet-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(18px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-more-overlay.is-closing,
+  .mobile-more-overlay.is-closing .mobile-more-sheet {
+    animation: none !important;
+  }
+}
+html.low-performance .mobile-more-overlay.is-closing,
+html.low-performance .mobile-more-overlay.is-closing .mobile-more-sheet {
+  animation: none !important;
+}
