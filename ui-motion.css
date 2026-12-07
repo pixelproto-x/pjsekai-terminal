@@ -360,3 +360,61 @@ details > summary {
     transform: none !important;
   }
 }
+
+
+/* Mobile disclosure stability: avoid combining Web Animations transforms
+   with CSS layout transitions on iOS/WebKit. */
+@media (max-width: 640px) {
+  .accordion-panel:not(.closing),
+  .home-accordion-panel:not(.closing) {
+    animation: ui-expand-in 260ms ease both !important;
+    transform: none !important;
+    clip-path: none !important;
+    filter: none !important;
+    will-change: opacity;
+  }
+  .accordion-item,
+  .home-accordion-item {
+    animation: panelItemIn 220ms ease both !important;
+    transform: none !important;
+    clip-path: none !important;
+    filter: none !important;
+    will-change: opacity;
+  }
+  .accordion-panel.closing,
+  .home-accordion-panel.closing {
+    animation: ui-expand-out 180ms ease both !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .songs-toolbar > label:not(.songs-search) {
+    display: flex !important;
+    opacity: 0;
+    visibility: hidden;
+    max-height: 0;
+    overflow: hidden;
+    transform: none !important;
+    clip-path: none !important;
+    filter: none !important;
+    transition:
+      opacity 220ms ease,
+      max-height 300ms cubic-bezier(.22,.78,.24,1),
+      margin 300ms cubic-bezier(.22,.78,.24,1),
+      visibility 220ms ease;
+    will-change: opacity, max-height;
+  }
+  .songs-toolbar.mobile-filters-open > label:not(.songs-search) {
+    opacity: 1;
+    visibility: visible;
+    max-height: 90px;
+    transform: none !important;
+    animation: ui-expand-in 260ms ease both !important;
+  }
+  .songs-toolbar.mobile-filters-closing > label:not(.songs-search) {
+    opacity: 1;
+    visibility: visible;
+    max-height: 90px;
+    animation: ui-expand-out 220ms ease both !important;
+    pointer-events: none;
+  }
+}
