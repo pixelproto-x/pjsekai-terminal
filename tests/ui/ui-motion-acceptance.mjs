@@ -99,8 +99,40 @@ async function runMobile() {
   await page.close();
 }
 
+
+async function runCommunityDisclosure() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.route('https://pjsekai-player-api.a0983439343.workers.dev/api/community/**', async route => {
+    const url = route.request().url();
+    const body = url.includes('/comments')
+      ? { comments: [] }
+      : { posts: [{ id: 'motion-check', nickname: 'CI 測試', category: 'general', content: '留言展開動畫測試', created_at: new Date().toISOString(), like_count: 0, comment_count: 0 }], nextCursor: null };
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('http://127.0.0.1:4173/#community', { waitUntil: 'domcontentloaded' });
+  const commentsButton = page.locator('.community-post .community-action').filter({ hasText: '留言' }).first();
+  await commentsButton.waitFor({ state: 'visible', timeout: 15000 });
+  await commentsButton.click();
+  const panel = page.locator('.community-comments').first();
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('.community-comments');
+    return panel && !panel.hidden;
+  });
+  const opening = await panel.evaluate(element => element.getAnimations().map(animation => animation.animationName || '').filter(Boolean));
+  record('desktop: community comments expand', opening.includes('ui-expand-in'), { animation: opening });
+  await commentsButton.click();
+  const exit = await page.waitForFunction(() => {
+    const panel = document.querySelector('.community-comments.is-closing');
+    return panel?.getAnimations().some(animation => animation.animationName === 'ui-expand-out') || false;
+  }, null, { timeout: 2000 }).then(() => true).catch(() => false);
+  await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === true, null, { timeout: 3000 });
+  record('desktop: community comments collapse', exit);
+  await page.close();
+}
+
 try {
   await runDesktop();
+  await runCommunityDisclosure();
   await runMobile();
   console.log(JSON.stringify({ results, failures }, null, 2));
   if (failures.length) process.exitCode = 1;
