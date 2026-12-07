@@ -7,6 +7,7 @@
   // the optional animation module cannot be reached (e.g. offline/CDN blocked).
   try {
     const { autoAnimate } = await import("https://cdn.jsdelivr.net/npm/@formkit/auto-animate@0.11.0/index.mjs");
+    window.__uiMotionAutoAnimateLoaded = typeof autoAnimate === "function";
     const targets = [
       "#gtPanel", ".player-workspace-panel", ".honor-search-panel",
       "#playerLookupResults", "#honorSearchResults", ".honor-search-list",
@@ -35,6 +36,7 @@
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
   } catch (error) {
+    window.__uiMotionAutoAnimateLoaded = false;
     console.warn("[ui-motion] AutoAnimate unavailable; native CSS motion remains active.", error);
   }
 })();
