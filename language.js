@@ -109,6 +109,7 @@
       if (menu.hidden || menu.classList.contains("is-closing")) return;
       trigger.setAttribute("aria-expanded", "false");
       wrapper.classList.remove("is-open");
+      menu.classList.remove("is-entering");
       if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
       const finish = () => {
         menu.removeEventListener("animationend", onEnd);
@@ -163,6 +164,14 @@
       trigger.setAttribute("aria-expanded", "true");
       wrapper.classList.add("is-open");
       wrapper.append(menu);
+      menu.classList.remove("is-entering");
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        void menu.offsetWidth;
+        menu.classList.add("is-entering");
+        menu.addEventListener("animationend", event => {
+          if (event.target === menu && event.animationName === "ui-dropdown-in") menu.classList.remove("is-entering");
+        }, { once: true });
+      }
     });
 
     document.addEventListener("click", (event) => {
