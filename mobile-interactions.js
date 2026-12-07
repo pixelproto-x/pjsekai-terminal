@@ -164,10 +164,24 @@
     const search = toolbar.querySelector(".songs-search");
     if (search) search.insertAdjacentElement("afterend", toggle);
     else toolbar.prepend(toggle);
+    let closingTimer = 0;
     toggle.addEventListener("click", () => {
-      const expanded = toolbar.classList.toggle("mobile-filters-open");
-      toggle.setAttribute("aria-expanded", String(expanded));
-      toggle.querySelector("span:nth-child(2)").textContent = expanded ? "收起篩選" : "篩選與排序";
+      const expanded = toggle.getAttribute("aria-expanded") === "true";
+      if (expanded) {
+        toolbar.classList.add("mobile-filters-closing");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.querySelector("span:nth-child(2)").textContent = "篩選與排序";
+        window.clearTimeout(closingTimer);
+        closingTimer = window.setTimeout(() => {
+          toolbar.classList.remove("mobile-filters-open", "mobile-filters-closing");
+        }, 320);
+      } else {
+        window.clearTimeout(closingTimer);
+        toolbar.classList.remove("mobile-filters-closing");
+        toolbar.classList.add("mobile-filters-open");
+        toggle.setAttribute("aria-expanded", "true");
+        toggle.querySelector("span:nth-child(2)").textContent = "收起篩選";
+      }
     });
   }
 })();
