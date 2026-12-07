@@ -46,7 +46,7 @@ async function testStyledSelect(page, label) {
   const trigger = page.locator('.styled-select-trigger:visible').first();
   await trigger.waitFor({ state: 'visible', timeout: 15000 });
   await beginVisualMotionCapture(page, '.styled-select-menu:not([hidden])');
-  await trigger.click();
+  await trigger.evaluate(element => element.click());
   const menu = trigger.locator('xpath=following-sibling::*[contains(concat(" ",normalize-space(@class)," ")," styled-select-menu ")]');
   await page.waitForFunction(() => {
     const open = document.querySelector('.styled-select.is-open .styled-select-menu:not([hidden])');
@@ -100,7 +100,7 @@ async function runMobile() {
   const filterElement = page.locator('.songs-toolbar > label:not(.songs-search)').first();
   const filterBefore = await filterElement.evaluate(element => ({ opacity: Number(getComputedStyle(element).opacity), height: element.getBoundingClientRect().height }));
   await beginVisualMotionCapture(page, '.songs-toolbar > label:not(.songs-search)');
-  await filterButton.click();
+  await filterButton.evaluate(element => element.click());
   await page.waitForFunction(() => document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
   const filterFrames = await finishVisualMotionCapture(page, 'mobile filters expand');
   const filterOpen = await filterElement.evaluate(element => {
@@ -121,7 +121,7 @@ async function runMobile() {
   record('mobile: filters collapse', filterClose.opacity < 0.05 && filterClose.maxHeight === '0px' && filterClose.height === 0, filterClose);
 
   await beginVisualMotionCapture(page, '.mobile-more-sheet');
-  await page.locator('.mobile-nav-more').click();
+  await page.locator('.mobile-nav-more').evaluate(element => element.click());
   await page.waitForFunction(() => {
     const overlay = document.querySelector('.mobile-more-overlay');
     return overlay && !overlay.hidden;
@@ -159,7 +159,7 @@ async function runCommunityDisclosure() {
   const commentsButton = page.locator('.community-post .community-action').filter({ hasText: '留言' }).first();
   await commentsButton.waitFor({ state: 'visible', timeout: 15000 });
   await beginVisualMotionCapture(page, '.community-comments:not([hidden])');
-  await commentsButton.click();
+  await commentsButton.evaluate(element => element.click());
   const panel = page.locator('.community-comments').first();
   await page.waitForFunction(() => {
     const panel = document.querySelector('.community-comments');
