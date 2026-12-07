@@ -154,7 +154,7 @@ async function runMobile() {
 
   const chartButton = page.locator('#songList [data-action="chart"]').first();
   await chartButton.waitFor({ state: 'visible', timeout: 30000 });
-  await beginVisualMotionCapture(page, '.song-chart-modal:not([hidden])');
+  await beginVisualMotionCapture(page, '.song-chart-modal.is-opening .song-chart-dialog');
   await chartButton.evaluate(element => element.click());
   await page.waitForFunction(() => {
     const modal = document.querySelector('.song-chart-modal');
