@@ -65,7 +65,6 @@
       return;
     }
 
-    overlay.querySelector(".mobile-more-sheet")?.classList.remove("is-opening");
     overlay.classList.add("is-closing");
     const finishClose = event => {
       if (event.target !== overlay || event.animationName !== "ui-backdrop-out") return;
@@ -89,15 +88,6 @@
     document.body.style.width = "100%";
     overlay.classList.remove("is-closing");
     overlay.hidden = false;
-    const sheet = overlay.querySelector(".mobile-more-sheet");
-    sheet.classList.remove("is-opening");
-    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      void sheet.offsetWidth;
-      sheet.classList.add("is-opening");
-      sheet.addEventListener("animationend", event => {
-        if (event.target === sheet && event.animationName === "ui-sheet-in") sheet.classList.remove("is-opening");
-      }, { once: true });
-    }
     moreButton.setAttribute("aria-expanded", "true");
     closeButton.focus();
   }
