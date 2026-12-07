@@ -107,11 +107,15 @@
     }
   });
 
-  // Prevent touch scrolling from leaking through the dimmed backdrop.
-  // Touch gestures inside the sheet remain available for its own overflow.
-  overlay.addEventListener("touchmove", event => {
-    if (!event.target.closest(".mobile-more-sheet")) event.preventDefault();
-  }, { passive: false });
+  // The More panel currently contains only a few links, so no inner scrolling is needed.
+  // Cancel every scroll gesture while it is open; iOS Safari can otherwise scroll the
+  // document even when body is fixed and the backdrop has overscroll-behavior.
+  document.addEventListener("touchmove", event => {
+    if (!overlay.hidden) event.preventDefault();
+  }, { passive: false, capture: true });
+  document.addEventListener("wheel", event => {
+    if (!overlay.hidden) event.preventDefault();
+  }, { passive: false, capture: true });
 
   overlay.addEventListener("click", event => {
     if (event.target === overlay || event.target.closest(".mobile-sheet-close")) {
