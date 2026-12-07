@@ -199,10 +199,7 @@ function buildPost(post) {
       comments.classList.remove("is-closing");
       comments.hidden = false;
       commentsButton.setAttribute("aria-expanded", "true");
-      if (!comments.dataset.loaded) {
-        await showComments(post, comments);
-        comments.dataset.loaded = "true";
-      }
+      await showComments(post, comments);
       return;
     }
     commentsButton.setAttribute("aria-expanded", "false");
