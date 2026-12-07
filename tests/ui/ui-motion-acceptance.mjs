@@ -122,6 +122,29 @@ async function runMobile() {
   });
   const filterIntermediate = filterFrames.samples.some(sample => sample.opacity > 0.02 && sample.opacity < 0.98 && sample.height > 0);
   record('mobile: filters expand with visible interpolation', filterOpen.visible && filterOpen.display !== 'none' && filterFrames.visiblyChanging && filterFrames.samples.some(sample => sample.opacity > 0.02 && sample.opacity < 0.98), { ...filterOpen, filterBefore, visualFrames: filterFrames });
+  await page.waitForTimeout(420);
+  const filterSettled = await filterElement.evaluate(element => {
+    const style = getComputedStyle(element);
+    const animations = element.getAnimations().map(animation => ({
+      name: animation.animationName || '',
+      playState: animation.playState,
+      currentTime: animation.currentTime
+    }));
+    return {
+      opacity: Number(style.opacity),
+      transform: style.transform,
+      clipPath: style.clipPath,
+      height: element.getBoundingClientRect().height,
+      animations
+    };
+  });
+  record('mobile: filter list settles without transform or clip-path flash',
+    filterSettled.opacity > 0.98 &&
+    filterSettled.transform === 'none' &&
+    filterSettled.clipPath === 'none' &&
+    filterSettled.height > 0 &&
+    filterSettled.animations.every(animation => animation.name === 'ui-expand-in'),
+    filterSettled);
   await filterButton.click();
   await page.waitForFunction(() => !document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
   await page.waitForTimeout(300);
