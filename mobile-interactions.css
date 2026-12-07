@@ -80,9 +80,7 @@
     background: var(--panel-solid, #fff);
     color: var(--ink, #20232d);
     box-shadow: 0 20px 60px rgba(0,0,0,.24);
-    animation: mobile-sheet-in .22s cubic-bezier(.2,.8,.2,1);
   }
-  @keyframes mobile-sheet-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
   .mobile-sheet-handle { width: 38px; height: 4px; margin: 0 auto 13px; border-radius: 9px; background: rgba(120,125,140,.35); }
   .mobile-sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .mobile-sheet-heading span { color: var(--muted); font-size: 9px; font-weight: 900; letter-spacing: .12em; }
