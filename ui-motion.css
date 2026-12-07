@@ -7,8 +7,8 @@
 :root {
   --ui-motion-ease: cubic-bezier(.22,.78,.24,1);
   --ui-motion-pop: cubic-bezier(.2,.82,.25,1);
-  --ui-motion-fast: 180ms;
-  --ui-motion-normal: 240ms;
+  --ui-motion-fast: 220ms;
+  --ui-motion-normal: 300ms;
 }
 
 /* Native modal dialogs: open and close, including the backdrop. */
@@ -77,7 +77,7 @@ dialog[open]::backdrop {
   transform-origin: top center;
 }
 .search-overlay.open .search-dialog {
-  animation: ui-dialog-in .25s var(--ui-motion-pop) both;
+  animation: ui-dialog-in .30s var(--ui-motion-pop) both;
 }
 .song-chart-modal {
   opacity: 0;
@@ -90,7 +90,7 @@ dialog[open]::backdrop {
 .song-chart-modal:not([hidden]) {
   opacity: 1;
   visibility: visible;
-  animation: ui-backdrop-in .2s ease both;
+  animation: ui-backdrop-in .24s ease both;
 }
 .song-chart-modal .song-chart-dialog {
   transform: translateY(10px) scale(.985);
@@ -98,7 +98,7 @@ dialog[open]::backdrop {
 }
 .song-chart-modal:not([hidden]) .song-chart-dialog {
   transform: translateY(0) scale(1);
-  animation: ui-dialog-in .26s var(--ui-motion-pop) both;
+  animation: ui-dialog-in .30s var(--ui-motion-pop) both;
 }
 
 /* Every native popover and custom select menu. */
@@ -135,7 +135,7 @@ dialog[open]::backdrop {
 }
 .accordion-panel:not(.closing),
 .home-accordion-panel:not(.closing) {
-  animation: ui-expand-in .24s var(--ui-motion-pop) both;
+  animation: ui-expand-in .30s var(--ui-motion-pop) both;
 }
 /* Native details content transitions animate in both directions on supporting browsers. */
 details::details-content {
@@ -157,7 +157,7 @@ details[open]::details-content {
 @supports not selector(details::details-content) {
   details[open] > :not(summary) {
     transform-origin: top center;
-    animation: ui-expand-in .22s var(--ui-motion-pop) both;
+    animation: ui-expand-in .30s var(--ui-motion-pop) both;
   }
 }
 details > summary {
@@ -197,10 +197,10 @@ details > summary {
   .songs-toolbar.mobile-filters-open > label:nth-of-type(4) { transition-delay: 45ms; }
 
   .mobile-more-overlay:not([hidden]) {
-    animation: ui-backdrop-in .2s ease both;
+    animation: ui-backdrop-in .24s ease both;
   }
   .mobile-more-sheet {
-    animation: ui-sheet-in .24s var(--ui-motion-pop) both;
+    animation: ui-sheet-in .30s var(--ui-motion-pop) both;
   }
 }
 
@@ -212,19 +212,19 @@ details > summary {
   to { opacity: 1; }
 }
 @keyframes ui-dialog-in {
-  from { opacity: 0; transform: translateY(9px) scale(.985); }
+  from { opacity: 0; transform: translateY(16px) scale(.975); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes ui-dropdown-in {
-  from { opacity: 0; transform: translateY(-6px) scale(.99); }
+  from { opacity: 0; transform: translateY(-10px) scale(.975); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes ui-expand-in {
-  from { opacity: 0; transform: translateY(-5px) scaleY(.985); }
-  to { opacity: 1; transform: translateY(0) scaleY(1); }
+  from { opacity: 0; transform: translateY(-10px) scaleY(.96); clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); clip-path: inset(0 0 0 0); }
 }
 @keyframes ui-sheet-in {
-  from { opacity: .75; transform: translateY(18px); }
+  from { opacity: .72; transform: translateY(28px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes ui-content-in {
@@ -283,15 +283,15 @@ details > summary {
   transform-origin: top center;
 }
 .community-comments.is-closing {
-  animation: ui-expand-out .17s var(--ui-motion-ease) both;
+  animation: ui-expand-out .22s var(--ui-motion-ease) both;
   pointer-events: none;
 }
 .song-chart-modal.is-closing {
-  animation: ui-backdrop-out .18s ease both;
+  animation: ui-backdrop-out .22s ease both;
   pointer-events: none;
 }
 .song-chart-modal.is-closing .song-chart-dialog {
-  animation: ui-dialog-out .18s var(--ui-motion-ease) both;
+  animation: ui-dialog-out .22s var(--ui-motion-ease) both;
 }
 @keyframes ui-backdrop-out {
   from { opacity: 1; }
@@ -299,11 +299,11 @@ details > summary {
 }
 @keyframes ui-dropdown-out {
   from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(-5px) scale(.99); }
+  to { opacity: 0; transform: translateY(-8px) scale(.975); }
 }
 @keyframes ui-expand-out {
-  from { opacity: 1; transform: translateY(0) scaleY(1); }
-  to { opacity: 0; transform: translateY(-4px) scaleY(.985); }
+  from { opacity: 1; transform: translateY(0) scaleY(1); clip-path: inset(0 0 0 0); }
+  to { opacity: 0; transform: translateY(-8px) scaleY(.96); clip-path: inset(0 0 100% 0); }
 }
 @keyframes ui-dialog-out {
   from { opacity: 1; transform: translateY(0) scale(1); }
@@ -315,12 +315,12 @@ details > summary {
     pointer-events: none;
   }
   .mobile-more-overlay.is-closing .mobile-more-sheet {
-    animation: ui-sheet-out .18s var(--ui-motion-ease) both;
+    animation: ui-sheet-out .22s var(--ui-motion-ease) both;
   }
 }
 @keyframes ui-sheet-out {
   from { opacity: 1; transform: translateY(0); }
-  to { opacity: .7; transform: translateY(18px); }
+  to { opacity: .65; transform: translateY(28px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .styled-select-menu:not([hidden]),
