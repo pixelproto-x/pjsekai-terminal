@@ -148,17 +148,28 @@ async function runMobile() {
     const bodyTop = document.body.style.top;
     const touchMove = new Event('touchmove', { bubbles: true, cancelable: true });
     document.dispatchEvent(touchMove);
+    const backgroundWheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 });
+    document.body.dispatchEvent(backgroundWheel);
+    const sheet = document.querySelector('.mobile-more-sheet');
+    sheet.style.maxHeight = '110px';
+    const sheetWheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 });
+    sheet.dispatchEvent(sheetWheel);
+    const sheetCanScroll = sheet.scrollHeight > sheet.clientHeight;
     return {
       rootLocked: document.documentElement.classList.contains('mobile-sheet-locked'),
       bodyLocked: document.body.classList.contains('mobile-sheet-open'),
       bodyPosition: getComputedStyle(document.body).position,
       bodyTop,
-      touchMovePrevented: touchMove.defaultPrevented
+      touchMovePrevented: touchMove.defaultPrevented,
+      backgroundWheelPrevented: backgroundWheel.defaultPrevented,
+      sheetCanScroll,
+      sheetWheelAllowed: !sheetWheel.defaultPrevented
     };
   });
-  record('mobile: more sheet locks background scrolling',
+  record('mobile: more sheet locks background and preserves inner scrolling',
     scrollLock.rootLocked && scrollLock.bodyLocked && scrollLock.bodyPosition === 'fixed' &&
-    scrollLock.bodyTop.startsWith('-') && scrollLock.touchMovePrevented,
+    scrollLock.bodyTop.startsWith('-') && scrollLock.touchMovePrevented &&
+    scrollLock.backgroundWheelPrevented && scrollLock.sheetCanScroll && scrollLock.sheetWheelAllowed,
     scrollLock);
   await page.locator('.mobile-sheet-close').click();
   const sheetExit = await page.waitForFunction(() => {
