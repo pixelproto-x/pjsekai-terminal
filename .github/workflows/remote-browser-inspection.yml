@@ -160,10 +160,10 @@ jobs:
               for (const selector of ['#gtCharacter', '#gtUnit', '#gtAttr', '#gtRarity']) {
                 await selectStyledOption(page, selector, '');
               }
-              const before = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
+              const before = await page.locator('#gtPanel .gt-count:visible').first().innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
               const wrapper = await selectStyledOption(page, item.selector, item.value);
               await page.waitForTimeout(250);
-              const after = await page.locator('#gtPanel .gt-count').innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
+              const after = await page.locator('#gtPanel .gt-count:visible').first().innerText().then(text => Number(text.replace(/[^0-9]/g, '')));
               const state = await wrapper.evaluate(element => {
                 const native = element.querySelector('select');
                 const trigger = element.querySelector('.styled-select-trigger');
@@ -269,7 +269,7 @@ jobs:
           const search = page.locator('#gtQuery');
           await search.fill('這個名稱不可能存在的卡片');
           await page.waitForTimeout(100);
-          const emptySearch = await page.locator('#gtPanel .gt-count').innerText();
+          const emptySearch = await page.locator('#gtPanel .gt-count:visible').first().innerText();
           interactions.push({ label: 'card-search', result: /0 張卡片/.test(emptySearch) ? 'passed' : 'failed', count: emptySearch });
           await search.fill('');
           await page.waitForSelector('#gameToolsRoot .gt-card-image');
@@ -280,7 +280,7 @@ jobs:
           const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
           await mobile.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
           await mobile.waitForSelector('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-trigger', { timeout: 90000 });
-          await mobile.waitForSelector('#gtPanel .gt-count', { timeout: 90000 });
+          await mobile.waitForSelector('#gtPanel .gt-count:visible', { timeout: 90000 });
           const mobileFilter = mobile.locator('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-trigger');
           const mobileBefore = await mobileFilter.boundingBox();
           await mobileFilter.click();
@@ -292,7 +292,7 @@ jobs:
           }, null, { timeout: 5000 });
           await mobile.locator('.styled-select[data-styled-select-for="gtCharacter"] .styled-select-option').nth(1).evaluate(option => option.click());
           await mobile.waitForTimeout(150);
-          const mobileCount = await mobile.locator('#gtPanel .gt-count').innerText();
+          const mobileCount = await mobile.locator('#gtPanel .gt-count:visible').first().innerText();
           await mobile.evaluate(() => window.scrollBy(0, 500));
           const mobileAfter = await mobileFilter.boundingBox();
           const mobileTotal = Number(mobileCount.replace(/[^0-9]/g, ''));
