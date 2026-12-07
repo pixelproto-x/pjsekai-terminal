@@ -175,20 +175,44 @@
     if (search) search.insertAdjacentElement("afterend", toggle);
     else toolbar.prepend(toggle);
     let closingTimer = 0;
+    const filterLabels = [...toolbar.querySelectorAll(":scope > label:not(.songs-search)")];
+    const animateFilters = opening => {
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      const frames = opening
+        ? [
+            { opacity: 0, transform: "translateY(-10px) scaleY(.96)", clipPath: "inset(0 0 100% 0)" },
+            { opacity: 1, transform: "translateY(0) scaleY(1)", clipPath: "inset(0 0 0 0)" }
+          ]
+        : [
+            { opacity: 1, transform: "translateY(0) scaleY(1)", clipPath: "inset(0 0 0 0)" },
+            { opacity: 0, transform: "translateY(-8px) scaleY(.96)", clipPath: "inset(0 0 100% 0)" }
+          ];
+      filterLabels.forEach((label, index) => {
+        label.getAnimations().forEach(animation => animation.cancel());
+        label.animate(frames, {
+          duration: 340,
+          delay: index * 35,
+          easing: "cubic-bezier(.2,.82,.25,1)",
+          fill: "both"
+        });
+      });
+    };
     toggle.addEventListener("click", () => {
       const expanded = toggle.getAttribute("aria-expanded") === "true";
       if (expanded) {
         toolbar.classList.add("mobile-filters-closing");
         toggle.setAttribute("aria-expanded", "false");
         toggle.querySelector("span:nth-child(2)").textContent = "篩選與排序";
+        animateFilters(false);
         window.clearTimeout(closingTimer);
         closingTimer = window.setTimeout(() => {
           toolbar.classList.remove("mobile-filters-open", "mobile-filters-closing");
-        }, 320);
+        }, 500);
       } else {
         window.clearTimeout(closingTimer);
         toolbar.classList.remove("mobile-filters-closing");
         toolbar.classList.add("mobile-filters-open");
+        animateFilters(true);
         toggle.setAttribute("aria-expanded", "true");
         toggle.querySelector("span:nth-child(2)").textContent = "收起篩選";
       }
