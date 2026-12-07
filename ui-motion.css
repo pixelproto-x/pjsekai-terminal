@@ -314,3 +314,31 @@ html.low-performance .player-workspace-panel > * {
 #songPlaylistList > *:nth-child(3) {
   animation-delay: 36ms;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .community-comments,
+  .community-comments[hidden],
+  .community-comments:not([hidden]),
+  #honorSearchResults > *,
+  .honor-search-list > *,
+  .saved-player-list > *,
+  .player-history-list > *,
+  #playerCompareResult > *,
+  .community-feed > *,
+  .community-comments > *,
+  #gtPanel .gt-cards > *,
+  #gtPanel .gt-saved-teams > article,
+  #songPlaylistList > * {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+html.low-performance .community-comments,
+html.low-performance #honorSearchResults > *,
+html.low-performance .saved-player-list > *,
+html.low-performance .community-feed > *,
+html.low-performance #songPlaylistList > * {
+  animation: none !important;
+  transition: none !important;
+}
