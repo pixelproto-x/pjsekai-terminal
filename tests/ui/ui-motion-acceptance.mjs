@@ -23,12 +23,15 @@ async function testStyledSelect(page, label) {
     animation: element.getAnimations().map(animation => animation.animationName || '').filter(Boolean)
   }));
   record(label + ': select opens with motion', opening.visible && opening.animation.includes('ui-dropdown-in'), opening);
+  await page.evaluate(() => {
+    window.__uiMotionExitSeen = false;
+    document.addEventListener('animationstart', event => {
+      if (event.animationName === 'ui-dropdown-out') window.__uiMotionExitSeen = true;
+    });
+  });
   await page.locator('body').click({ position: { x: 8, y: 8 } });
-  const closing = await page.waitForFunction(() => {
-    const menu = document.querySelector('.styled-select-menu.is-closing');
-    return menu ? menu.getAnimations().some(animation => animation.animationName === 'ui-dropdown-out') : false;
-  }, null, { timeout: 2000 }).then(() => true).catch(() => false);
   await page.waitForFunction(() => [...document.querySelectorAll('.styled-select-menu')].every(menu => menu.hidden), null, { timeout: 3000 });
+  const closing = await page.evaluate(() => window.__uiMotionExitSeen === true);
   record(label + ': select closes after exit motion', closing);
 }
 
