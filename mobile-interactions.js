@@ -1,0 +1,132 @@
+/* Touch-first navigation and compact controls for phone layouts. */
+(() => {
+  const mobile = window.matchMedia("(max-width: 640px)");
+  const routes = [
+    { id: "home", label: "首頁", icon: "⌂" },
+    { id: "songs", label: "歌曲", icon: "♫" },
+    { id: "dojo", label: "練習室", icon: "◉" },
+    { id: "profile", label: "玩家", icon: "⌕" }
+  ];
+  const moreRoutes = [
+    { id: "game-tools", label: "遊戲工具", icon: "✦", description: "卡片、稱號與隊伍工具" },
+    { id: "settings", label: "設定", icon: "⚙", description: "主題、語言與介面外觀" }
+  ];
+
+  const nav = document.createElement("nav");
+  nav.className = "mobile-nav";
+  nav.setAttribute("aria-label", "手機主要導覽");
+  nav.innerHTML = routes.map(item =>
+    '<button class="mobile-nav-item" type="button" data-mobile-go="' + item.id +
+    '" aria-label="' + item.label + '"><span class="mobile-nav-icon" aria-hidden="true">' +
+    item.icon + '</span><span>' + item.label + '</span></button>'
+  ).join("") +
+  '<button class="mobile-nav-item mobile-nav-more" type="button" aria-expanded="false" aria-controls="mobileMoreSheet">' +
+  '<span class="mobile-nav-icon" aria-hidden="true">•••</span><span>更多</span></button>';
+
+  const overlay = document.createElement("div");
+  overlay.className = "mobile-more-overlay";
+  overlay.hidden = true;
+  overlay.innerHTML =
+    '<section class="mobile-more-sheet" id="mobileMoreSheet" role="dialog" aria-modal="true" aria-labelledby="mobileMoreTitle">' +
+    '<div class="mobile-sheet-handle" aria-hidden="true"></div>' +
+    '<div class="mobile-sheet-heading"><div><span>SEKAI MENU</span><h2 id="mobileMoreTitle">更多功能</h2></div>' +
+    '<button type="button" class="mobile-sheet-close" aria-label="關閉選單">×</button></div>' +
+    '<div class="mobile-more-links">' +
+    moreRoutes.map(item =>
+      '<button type="button" class="mobile-more-link" data-mobile-go="' + item.id + '">' +
+      '<span class="mobile-more-link-icon" aria-hidden="true">' + item.icon + '</span>' +
+      '<span><strong>' + item.label + '</strong><small>' + item.description + '</small></span><span aria-hidden="true">›</span></button>'
+    ).join("") +
+    '</div></section>';
+
+  document.body.append(nav, overlay);
+
+  const moreButton = nav.querySelector(".mobile-nav-more");
+  const closeButton = overlay.querySelector(".mobile-sheet-close");
+  let lastFocused = null;
+
+  function closeMore() {
+    if (overlay.hidden) return;
+    overlay.hidden = true;
+    moreButton.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("mobile-sheet-open");
+    if (lastFocused?.isConnected) lastFocused.focus();
+  }
+
+  function openMore() {
+    lastFocused = document.activeElement;
+    overlay.hidden = false;
+    moreButton.setAttribute("aria-expanded", "true");
+    document.body.classList.add("mobile-sheet-open");
+    closeButton.focus();
+  }
+
+  function syncNavigation(route = document.querySelector(".page.active")?.dataset.page || "home") {
+    nav.querySelectorAll("[data-mobile-go]").forEach(button => {
+      const active = button.dataset.mobileGo === route;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+    const inMore = moreRoutes.some(item => item.id === route);
+    moreButton.classList.toggle("active", inMore);
+    moreButton.setAttribute("aria-expanded", String(!overlay.hidden));
+    overlay.querySelectorAll("[data-mobile-go]").forEach(button => {
+      const active = button.dataset.mobileGo === route;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+  }
+
+  nav.addEventListener("click", event => {
+    const button = event.target.closest("[data-mobile-go]");
+    if (button) {
+      window.PJSEKAI?.go(button.dataset.mobileGo);
+      closeMore();
+      syncNavigation(button.dataset.mobileGo);
+    } else if (event.target.closest(".mobile-nav-more")) {
+      if (overlay.hidden) openMore();
+      else closeMore();
+    }
+  });
+
+  overlay.addEventListener("click", event => {
+    if (event.target === overlay || event.target.closest(".mobile-sheet-close")) {
+      closeMore();
+      return;
+    }
+    const button = event.target.closest("[data-mobile-go]");
+    if (button) {
+      window.PJSEKAI?.go(button.dataset.mobileGo);
+      closeMore();
+      syncNavigation(button.dataset.mobileGo);
+    }
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeMore();
+  });
+  window.addEventListener("pjsekai:pagechange", event => syncNavigation(event.detail?.page));
+  window.addEventListener("hashchange", () => syncNavigation(location.hash.slice(1)));
+  mobile.addEventListener?.("change", () => closeMore());
+  syncNavigation();
+
+  // Keep search immediately available; put secondary song controls behind one clear action.
+  const toolbar = document.querySelector(".songs-toolbar");
+  if (toolbar && !toolbar.querySelector(".mobile-filter-toggle")) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "mobile-filter-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.innerHTML = '<span aria-hidden="true">☷</span><span>篩選與排序</span><span class="mobile-filter-chevron" aria-hidden="true">⌄</span>';
+    const search = toolbar.querySelector(".songs-search");
+    if (search) search.insertAdjacentElement("afterend", toggle);
+    else toolbar.prepend(toggle);
+    toggle.addEventListener("click", () => {
+      const expanded = toolbar.classList.toggle("mobile-filters-open");
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.querySelector("span:nth-child(2)").textContent = expanded ? "收起篩選" : "篩選與排序";
+    });
+  }
+})();
