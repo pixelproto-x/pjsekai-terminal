@@ -1,0 +1,104 @@
+import { chromium } from 'playwright';
+
+const browser = await chromium.launch({ headless: true });
+const results = [];
+const failures = [];
+const record = (name, passed, details = {}) => {
+  const item = { name, result: passed ? 'passed' : 'failed', ...details };
+  results.push(item);
+  if (!passed) failures.push(item);
+};
+
+async function testStyledSelect(page, label) {
+  const trigger = page.locator('.styled-select-trigger:visible').first();
+  await trigger.waitFor({ state: 'visible', timeout: 15000 });
+  await trigger.click();
+  const menu = trigger.locator('xpath=following-sibling::*[contains(concat(" ",normalize-space(@class)," ")," styled-select-menu ")]');
+  await page.waitForFunction(() => {
+    const open = document.querySelector('.styled-select.is-open .styled-select-menu:not([hidden])');
+    return Boolean(open);
+  });
+  const opening = await menu.evaluate(element => ({
+    visible: !element.hidden && getComputedStyle(element).display !== 'none',
+    animation: element.getAnimations().map(animation => animation.animationName || '').filter(Boolean)
+  }));
+  record(label + ': select opens with motion', opening.visible && opening.animation.includes('ui-dropdown-in'), opening);
+  await page.locator('body').click({ position: { x: 8, y: 8 } });
+  const closing = await page.waitForFunction(() => {
+    const menu = document.querySelector('.styled-select-menu.is-closing');
+    return menu ? menu.getAnimations().some(animation => animation.animationName === 'ui-dropdown-out') : false;
+  }, null, { timeout: 2000 }).then(() => true).catch(() => false);
+  await page.waitForFunction(() => [...document.querySelectorAll('.styled-select-menu')].every(menu => menu.hidden), null, { timeout: 3000 });
+  record(label + ': select closes after exit motion', closing);
+}
+
+async function runDesktop() {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  page.on('pageerror', error => failures.push({ name: 'desktop page error', result: 'failed', error: error.message }));
+  await page.goto('http://127.0.0.1:4173/#settings', { waitUntil: 'domcontentloaded' });
+  await testStyledSelect(page, 'desktop');
+  const dialogState = await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.innerHTML = '<p>Motion check</p>';
+    document.body.append(dialog);
+    dialog.showModal();
+    const opening = dialog.getAnimations().some(animation => animation.animationName === 'ui-dialog-in' || animation.transitionProperty === 'opacity');
+    dialog.close();
+    const closing = dialog.getAnimations().length > 0;
+    dialog.remove();
+    return { opening, closing };
+  });
+  record('desktop: native dialog transition support', dialogState.opening && dialogState.closing, dialogState);
+  await page.close();
+}
+
+async function runMobile() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  page.on('pageerror', error => failures.push({ name: 'mobile page error', result: 'failed', error: error.message }));
+  await page.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.mobile-nav-more', { timeout: 15000 });
+  await testStyledSelect(page, 'mobile');
+  const filterButton = page.locator('.mobile-filter-toggle');
+  await filterButton.click();
+  const filterOpen = await page.locator('.songs-toolbar > label:not(.songs-search)').first().evaluate(element => {
+    const style = getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return { visible: style.visibility === 'visible' && rect.height > 0, opacity: Number(style.opacity), height: rect.height };
+  });
+  record('mobile: filters expand', filterOpen.visible && filterOpen.opacity > 0, filterOpen);
+  await filterButton.click();
+  const filterClose = await page.locator('.songs-toolbar > label:not(.songs-search)').first().evaluate(element => {
+    const style = getComputedStyle(element);
+    return { opacity: Number(style.opacity), maxHeight: style.maxHeight, visibility: style.visibility };
+  });
+  record('mobile: filters collapse', filterClose.visibility === 'hidden' || filterClose.maxHeight === '0px', filterClose);
+
+  await page.locator('.mobile-nav-more').click();
+  await page.waitForFunction(() => {
+    const overlay = document.querySelector('.mobile-more-overlay');
+    return overlay && !overlay.hidden;
+  });
+  const sheetOpen = await page.locator('.mobile-more-sheet').evaluate(element => ({
+    visible: element.getBoundingClientRect().height > 0,
+    animation: element.getAnimations().map(animation => animation.animationName || '').filter(Boolean)
+  }));
+  record('mobile: more sheet opens with motion', sheetOpen.visible && sheetOpen.animation.includes('ui-sheet-in'), sheetOpen);
+  await page.locator('.mobile-sheet-close').click();
+  const sheetExit = await page.waitForFunction(() => {
+    const overlay = document.querySelector('.mobile-more-overlay.is-closing');
+    return Boolean(overlay && overlay.getAnimations().some(animation => animation.animationName === 'ui-backdrop-out'));
+  }, null, { timeout: 2000 }).then(() => true).catch(() => false);
+  await page.waitForFunction(() => document.querySelector('.mobile-more-overlay')?.hidden === true, null, { timeout: 3000 });
+  record('mobile: more sheet exits before hiding', sheetExit);
+
+  await page.close();
+}
+
+try {
+  await runDesktop();
+  await runMobile();
+  console.log(JSON.stringify({ results, failures }, null, 2));
+  if (failures.length) process.exitCode = 1;
+} finally {
+  await browser.close();
+}
