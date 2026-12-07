@@ -152,6 +152,24 @@ async function runMobile() {
   await page.waitForFunction(() => document.querySelector('.mobile-more-overlay')?.hidden === true, null, { timeout: 3000 });
   record('mobile: more sheet exits before hiding', sheetExit);
 
+  const chartButton = page.locator('#songList [data-action="chart"]').first();
+  await chartButton.waitFor({ state: 'visible', timeout: 30000 });
+  await beginVisualMotionCapture(page, '.song-chart-modal:not([hidden])');
+  await chartButton.evaluate(element => element.click());
+  await page.waitForFunction(() => {
+    const modal = document.querySelector('.song-chart-modal');
+    return modal && !modal.hidden;
+  }, null, { timeout: 5000 });
+  const chartModal = page.locator('.song-chart-modal');
+  const chartOpeningFrames = await finishVisualMotionCapture(page, 'song chart modal entrance');
+  record('mobile: chart modal opens with visible motion', await chartModal.isVisible() && chartOpeningFrames.visiblyChanging, { visualFrames: chartOpeningFrames });
+
+  await beginVisualMotionCapture(page, '.song-chart-modal.is-closing');
+  await page.locator('.song-chart-close').click();
+  const chartClosingFrames = await finishVisualMotionCapture(page, 'song chart modal exit');
+  await page.waitForFunction(() => document.querySelector('.song-chart-modal')?.hidden === true, null, { timeout: 3000 });
+  record('mobile: chart modal exits before hiding', chartClosingFrames.visiblyChanging);
+
   await page.close();
 }
 
