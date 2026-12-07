@@ -268,3 +268,49 @@ html.low-performance .player-workspace-panel > * {
   animation: none !important;
   transition: none !important;
 }
+
+/* Additional page-specific disclosures and result lists found in the live UI. */
+.community-comments {
+  display: grid;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--ui-motion-normal) ease,
+    transform var(--ui-motion-normal) var(--ui-motion-ease),
+    display var(--ui-motion-normal) allow-discrete;
+}
+.community-comments[hidden] {
+  display: none;
+  opacity: 0;
+  transform: translateY(-6px);
+}
+@starting-style {
+  .community-comments:not([hidden]) {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+#honorSearchResults > *,
+.honor-search-list > *,
+.saved-player-list > *,
+.player-history-list > *,
+#playerCompareResult > *,
+.community-feed > *,
+.community-comments > *,
+#gtPanel .gt-cards > *,
+#gtPanel .gt-saved-teams > article,
+#songPlaylistList > * {
+  animation: ui-content-in .22s var(--ui-motion-ease) both;
+}
+#honorSearchResults > *:nth-child(2),
+.saved-player-list > *:nth-child(2),
+.community-feed > *:nth-child(2),
+#songPlaylistList > *:nth-child(2) {
+  animation-delay: 18ms;
+}
+#honorSearchResults > *:nth-child(3),
+.saved-player-list > *:nth-child(3),
+.community-feed > *:nth-child(3),
+#songPlaylistList > *:nth-child(3) {
+  animation-delay: 36ms;
+}
