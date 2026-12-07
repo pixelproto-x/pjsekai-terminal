@@ -144,6 +144,22 @@ async function runMobile() {
   }));
   const sheetFrames = await finishVisualMotionCapture(page, 'mobile more sheet entrance');
   record('mobile: more sheet opens with visible motion', sheetOpen.visible && sheetOpen.animation.includes('ui-sheet-in') && sheetFrames.visiblyChanging, { ...sheetOpen, visualFrames: sheetFrames });
+  const scrollLock = await page.evaluate(() => {
+    const bodyTop = document.body.style.top;
+    const touchMove = new Event('touchmove', { bubbles: true, cancelable: true });
+    document.dispatchEvent(touchMove);
+    return {
+      rootLocked: document.documentElement.classList.contains('mobile-sheet-locked'),
+      bodyLocked: document.body.classList.contains('mobile-sheet-open'),
+      bodyPosition: getComputedStyle(document.body).position,
+      bodyTop,
+      touchMovePrevented: touchMove.defaultPrevented
+    };
+  });
+  record('mobile: more sheet locks background scrolling',
+    scrollLock.rootLocked && scrollLock.bodyLocked && scrollLock.bodyPosition === 'fixed' &&
+    scrollLock.bodyTop.startsWith('-') && scrollLock.touchMovePrevented,
+    scrollLock);
   await page.locator('.mobile-sheet-close').click();
   const sheetExit = await page.waitForFunction(() => {
     const overlay = document.querySelector('.mobile-more-overlay.is-closing');
