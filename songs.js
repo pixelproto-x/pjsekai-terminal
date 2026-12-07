@@ -219,7 +219,6 @@ function closeChartViewer() {
   }
   chartViewerModal.classList.add("is-closing");
   chartViewerModal.addEventListener("animationend", onEnd);
-  window.setTimeout(finish, 240);
 }
 
 function mountChartSvg(svgText, target) {
