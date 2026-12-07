@@ -1,0 +1,165 @@
+/* Touch-first mobile interaction layer; desktop and tablet layouts remain unchanged. */
+.mobile-nav, .mobile-more-overlay, .mobile-filter-toggle { display: none; }
+
+@media (max-width: 640px) {
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  body.mobile-sheet-open { overflow: hidden; }
+
+  /* Replace the seven cramped desktop tabs with four frequent actions and a More sheet. */
+  .bottom-bar { display: none !important; }
+  .mobile-nav {
+    position: fixed;
+    z-index: 100;
+    left: 10px;
+    right: 10px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    min-height: 66px;
+    padding: 6px;
+    border: 1px solid rgba(255,255,255,.72);
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--panel-solid, #fff) 78%, transparent);
+    box-shadow: 0 10px 32px rgba(20,24,40,.2), inset 0 1px 0 rgba(255,255,255,.72);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+  }
+  .mobile-nav-item {
+    display: flex;
+    min-width: 0;
+    min-height: 52px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: 0;
+    border-radius: 15px;
+    background: transparent;
+    color: var(--muted, #777);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .mobile-nav-item.active {
+    color: var(--ink, #20232d);
+    background: rgba(145,121,245,.15);
+  }
+  .mobile-nav-icon { font-size: 20px; line-height: 1; font-weight: 900; }
+  .mobile-nav-item:active { transform: scale(.94); }
+
+  .mobile-more-overlay {
+    position: fixed;
+    z-index: 110;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px 10px calc(84px + env(safe-area-inset-bottom, 0px));
+    background: rgba(13,16,28,.42);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+  .mobile-more-overlay[hidden] { display: none !important; }
+  .mobile-more-sheet {
+    width: min(100%, 520px);
+    padding: 10px 17px 18px;
+    border: 1px solid rgba(255,255,255,.7);
+    border-radius: 25px;
+    background: var(--panel-solid, #fff);
+    color: var(--ink, #20232d);
+    box-shadow: 0 20px 60px rgba(0,0,0,.24);
+    animation: mobile-sheet-in .22s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes mobile-sheet-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+  .mobile-sheet-handle { width: 38px; height: 4px; margin: 0 auto 13px; border-radius: 9px; background: rgba(120,125,140,.35); }
+  .mobile-sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .mobile-sheet-heading span { color: var(--muted); font-size: 9px; font-weight: 900; letter-spacing: .12em; }
+  .mobile-sheet-heading h2 { margin: 3px 0 0; font-size: 21px; }
+  .mobile-sheet-close { width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(120,125,140,.12); color: inherit; font-size: 25px; }
+  .mobile-more-links { display: grid; gap: 8px; }
+  .mobile-more-link {
+    display: grid;
+    grid-template-columns: 44px minmax(0,1fr) 18px;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 66px;
+    padding: 9px 12px;
+    border: 1px solid var(--line, rgba(30,35,55,.1));
+    border-radius: 16px;
+    background: var(--panel, rgba(245,246,250,.8));
+    color: inherit;
+    text-align: left;
+  }
+  .mobile-more-link-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: rgba(145,121,245,.15); font-size: 20px; }
+  .mobile-more-link strong, .mobile-more-link small { display: block; }
+  .mobile-more-link strong { font-size: 13px; }
+  .mobile-more-link small { margin-top: 4px; color: var(--muted); font-size: 10px; }
+  .mobile-more-link.active { border-color: var(--violet, #9179f5); background: rgba(145,121,245,.12); }
+
+  /* Song search stays visible; less-used filters are grouped into a collapsible panel. */
+  .songs-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 9px;
+  }
+  .songs-toolbar .songs-search { grid-column: 1; }
+  .mobile-filter-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--line, rgba(30,35,55,.12));
+    border-radius: 13px;
+    background: var(--panel-solid, #fff);
+    color: var(--ink, #20232d);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .mobile-filter-chevron { margin-left: auto; font-size: 17px; transition: transform .2s ease; }
+  .mobile-filter-toggle[aria-expanded="true"] .mobile-filter-chevron { transform: rotate(180deg); }
+  .songs-toolbar > label:not(.songs-search) { display: none; }
+  .songs-toolbar.mobile-filters-open > label:not(.songs-search) { display: flex; }
+  .songs-toolbar > label:not(.songs-search) { min-width: 0; }
+  .songs-toolbar > label:not(.songs-search) select { width: 100%; min-height: 44px; }
+  .songs-region-row { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 12px; }
+  .songs-region-row select { min-height: 44px; width: 100%; }
+  .songs-filter-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  .songs-filter-chip { min-height: 42px; padding: 8px 5px; font-size: 10px; }
+
+  /* Large, reliable touch targets and no accidental horizontal overflow. */
+  .page button, .page select, .page input, .page textarea { scroll-margin-bottom: 92px; }
+  .page button { min-height: 40px; }
+  .page input, .page select, .page textarea { font-size: 16px; }
+  .back-btn { display: none !important; }
+  .anniversary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .anniversary-actions button { min-height: 48px; padding: 10px 8px; }
+  .hub-lookup-control { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .hub-lookup-control button { width: 100%; min-height: 48px; }
+  .community-search { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+  .community-search input { min-width: 0; }
+  .community-search button { min-height: 44px; }
+
+  /* Keep controls reachable above the fixed navigation. */
+  main { padding-bottom: 18px !important; }
+  .app-shell { padding-bottom: 20px !important; }
+  .footer { padding-bottom: 22px !important; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  #scrollTopBtn { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 640px) and (orientation: landscape) {
+  .mobile-nav { left: 12px; right: 12px; bottom: 6px; min-height: 54px; grid-template-columns: repeat(5,minmax(0,1fr)); padding: 3px 5px; border-radius: 17px; }
+  .mobile-nav-item { min-height: 44px; flex-direction: row; gap: 7px; font-size: 10px; }
+  .mobile-nav-icon { font-size: 17px; }
+  .mobile-more-overlay { padding-bottom: 68px; }
+  .mobile-more-sheet { max-height: min(70dvh, 360px); overflow-y: auto; }
+  body { padding-bottom: 64px; }
+}
