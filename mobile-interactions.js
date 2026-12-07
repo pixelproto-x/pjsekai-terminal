@@ -122,14 +122,39 @@
     }
   });
 
-  // The More panel currently contains only a few links, so no inner scrolling is needed.
-  // Cancel every scroll gesture while it is open; iOS Safari can otherwise scroll the
-  // document even when body is fixed and the backdrop has overscroll-behavior.
+  // Lock the page behind the sheet, but keep the sheet itself scrollable when
+  // its content exceeds the available height. Stop scroll chaining at its edges.
+  let lastTouchY = null;
+  document.addEventListener("touchstart", event => {
+    if (!overlay.hidden && event.touches.length) lastTouchY = event.touches[0].clientY;
+  }, { passive: true, capture: true });
   document.addEventListener("touchmove", event => {
-    if (!overlay.hidden) event.preventDefault();
+    if (overlay.hidden) return;
+    const sheet = event.target instanceof Element ? event.target.closest(".mobile-more-sheet") : null;
+    const touchY = event.touches[0]?.clientY;
+    const deltaY = Number.isFinite(touchY) && Number.isFinite(lastTouchY) ? lastTouchY - touchY : 0;
+    if (sheet && sheet.scrollHeight > sheet.clientHeight + 1) {
+      const atTop = sheet.scrollTop <= 0;
+      const atBottom = sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 1;
+      if (deltaY === 0 || (deltaY < 0 && !atTop) || (deltaY > 0 && !atBottom)) {
+        lastTouchY = touchY ?? lastTouchY;
+        return;
+      }
+    }
+    event.preventDefault();
+    if (Number.isFinite(touchY)) lastTouchY = touchY;
   }, { passive: false, capture: true });
+  document.addEventListener("touchend", () => { lastTouchY = null; }, { passive: true, capture: true });
+  document.addEventListener("touchcancel", () => { lastTouchY = null; }, { passive: true, capture: true });
   document.addEventListener("wheel", event => {
-    if (!overlay.hidden) event.preventDefault();
+    if (overlay.hidden) return;
+    const sheet = event.target instanceof Element ? event.target.closest(".mobile-more-sheet") : null;
+    if (sheet && sheet.scrollHeight > sheet.clientHeight + 1) {
+      const atTop = sheet.scrollTop <= 0;
+      const atBottom = sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 1;
+      if ((event.deltaY < 0 && !atTop) || (event.deltaY > 0 && !atBottom)) return;
+    }
+    event.preventDefault();
   }, { passive: false, capture: true });
 
   overlay.addEventListener("click", event => {
