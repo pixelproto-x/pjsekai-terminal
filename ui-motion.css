@@ -206,8 +206,8 @@ details > summary {
   .mobile-more-overlay:not([hidden]) {
     animation: ui-backdrop-in .24s ease both;
   }
-  .mobile-more-sheet {
-    animation: ui-sheet-in .30s var(--ui-motion-pop) both;
+  .mobile-more-sheet.is-opening {
+    animation: ui-sheet-in .38s var(--ui-motion-pop) both;
   }
 }
 
@@ -267,6 +267,7 @@ details > summary {
   .songs-toolbar.mobile-filters-closing > label:not(.songs-search),
   .mobile-more-overlay:not([hidden]),
   .mobile-more-sheet,
+  .mobile-more-sheet.is-opening,
   #gtPanel > *,
   .player-workspace-panel > *,
   .honor-search-panel > *,
@@ -279,8 +280,8 @@ details > summary {
 
 
 /* Reliable reversible motion for panels whose visibility is controlled by [hidden]. */
-.styled-select-menu:not([hidden]) {
-  animation: ui-dropdown-in .2s var(--ui-motion-pop) both;
+.styled-select-menu.is-entering {
+  animation: ui-dropdown-in .36s var(--ui-motion-pop) both;
 }
 .styled-select-menu.is-closing {
   animation: ui-dropdown-out .16s var(--ui-motion-ease) both;
@@ -331,7 +332,7 @@ details > summary {
   to { opacity: .65; transform: translateY(28px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .styled-select-menu:not([hidden]),
+  .styled-select-menu.is-entering,
   .styled-select-menu.is-closing,
   .community-comments:not([hidden]),
   .community-comments.is-closing,
