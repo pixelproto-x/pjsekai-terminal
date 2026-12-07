@@ -1,0 +1,210 @@
+/* pjsekai-terminal responsive refinement: phone portrait/landscape + tablet portrait/landscape.
+   Loaded after the existing page styles so this layer only adjusts layout, spacing and touch targets. */
+
+:root {
+  --responsive-safe-top: env(safe-area-inset-top, 0px);
+  --responsive-safe-right: env(safe-area-inset-right, 0px);
+  --responsive-safe-left: env(safe-area-inset-left, 0px);
+}
+
+img, video, canvas, iframe, svg {
+  max-width: 100%;
+}
+
+.page, .page > *, .app-shell, main {
+  min-width: 0;
+}
+
+button, input, select, textarea {
+  touch-action: manipulation;
+}
+
+@media (min-width: 641px) and (max-width: 1100px) {
+  :root {
+    --bottom-nav-height: 68px;
+    --bottom-nav-bottom: 12px;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 1100px;
+    padding: 22px clamp(18px, 3vw, 32px) 126px;
+  }
+
+  .topbar {
+    top: 10px;
+    gap: 10px;
+    padding: 9px 11px;
+  }
+
+  .brand {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .brand-text span { display: none; }
+  .top-actions { gap: 6px; }
+  .top-icon { width: 42px; height: 42px; }
+
+  .page { padding-inline: 3px; }
+  .page-head {
+    padding: clamp(38px, 6vw, 58px) 5px 24px;
+    gap: 16px;
+  }
+
+  .page-title { font-size: clamp(42px, 6vw, 68px); }
+  .page-subtitle { max-width: 58ch; }
+
+  .hero {
+    min-height: 300px;
+    padding: clamp(26px, 4vw, 40px);
+  }
+
+  .hero h1 { font-size: clamp(48px, 7vw, 76px); }
+  .home-grid { width: 100%; gap: 12px; }
+  .home-column { gap: 12px; }
+  .home-explore-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .bottom-bar {
+    width: min(820px, calc(100% - 36px));
+    height: 68px;
+    bottom: calc(10px + var(--safe-bottom));
+  }
+
+  .tab { min-height: 52px; font-size: 11px; }
+  .tab .tab-icon { font-size: 18px; }
+
+  .player-workspace-panel { padding: 20px; }
+  .player-workspace-tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .player-workspace-search,
+  .player-workspace-tools > button { grid-column: auto; }
+
+  .character-rank-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .profile-team-grid { grid-template-columns: repeat(5, minmax(82px, 1fr)); }
+  .team-card-art { height: clamp(76px, 10vw, 112px); }
+
+  .songs-toolbar { flex-wrap: wrap; }
+  .song-chart-dialog { width: min(100%, 1000px); }
+  .song-chart-content-wrap { overflow: auto; }
+
+  .dojo-panel, .strategy-card { min-width: 0; }
+  .dojo-stats, .dojo-stat-grid, .dojo-metric-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .footer { padding-inline: 22px; }
+}
+
+@media (min-width: 641px) and (max-width: 820px) {
+  .app-shell { padding-inline: 16px; }
+  .topbar { flex-wrap: wrap; }
+  .top-actions { margin-left: auto; }
+  .google-account-wrap { min-width: 0; margin-left: auto; }
+  .home-grid { width: 100%; }
+  .home-column { width: calc(50% - 6px) !important; flex-basis: calc(50% - 6px) !important; }
+  .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-team-grid { grid-template-columns: repeat(5, minmax(76px, 1fr)); }
+  .character-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dojo-layout, .dojo-shell, .dojo-hero { grid-template-columns: 1fr; }
+  .dojo-song-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dojo-tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strategy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  .dojo-layout, .dojo-shell, .dojo-hero {
+    grid-template-columns: minmax(0, 1.2fr) minmax(270px, .8fr);
+  }
+  .dojo-tools-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .strategy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --bottom-nav-height: 52px;
+    --bottom-nav-bottom: 6px;
+    --bottom-nav-clearance: calc(var(--bottom-nav-height) + var(--bottom-nav-bottom) + 16px + var(--safe-bottom));
+  }
+
+  .app-shell { padding-top: 8px; padding-bottom: 88px; }
+  .topbar { top: 5px; min-height: 48px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .top-icon { width: 38px; height: 38px; min-width: 38px; }
+  .page-head {
+    flex-direction: row;
+    align-items: center;
+    padding: 22px 4px 14px;
+  }
+  .page-title { font-size: clamp(30px, 6vw, 48px); }
+  .page-subtitle { font-size: 10px; line-height: 1.5; }
+  .hero {
+    min-height: min(62vh, 280px);
+    margin-top: 8px;
+    padding: 20px 24px;
+  }
+  .hero h1 { font-size: clamp(38px, 7vw, 58px); }
+  .hero p { max-width: 54ch; font-size: 10px; }
+  .home-grid {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 9px;
+  }
+  .home-column {
+    width: calc(50% - 5px) !important;
+    flex: 0 0 calc(50% - 5px) !important;
+    gap: 9px;
+  }
+  .bottom-bar {
+    width: min(760px, calc(100% - 24px));
+    height: 52px;
+    bottom: calc(6px + var(--safe-bottom));
+    padding: 4px;
+    border-radius: 17px;
+  }
+  .tab { min-height: 42px; padding: 3px 2px; gap: 1px; font-size: 9px; }
+  .tab .tab-icon { font-size: 14px; }
+  .tab-indicator { top: 4px; height: 42px; }
+  main { padding-bottom: var(--bottom-nav-clearance); }
+  .footer { padding-bottom: calc(var(--bottom-nav-clearance) + 10px); }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding-left: max(10px, var(--responsive-safe-left));
+    padding-right: max(10px, var(--responsive-safe-right));
+  }
+
+  .page, .page-head, .section-head, .player-workspace-panel,
+  .song-chart-dialog, .dojo-panel, .strategy-card {
+    min-width: 0;
+  }
+
+  .page-head { gap: 10px; }
+  .page-title { overflow-wrap: anywhere; }
+  .hero { padding-inline: clamp(17px, 5vw, 26px); }
+  .bottom-bar {
+    bottom: calc(8px + var(--safe-bottom));
+    width: calc(100% - 20px);
+  }
+
+  input, select, textarea { max-width: 100%; }
+  .song-chart-dialog { max-height: 100dvh; }
+  .song-chart-content-wrap {
+    min-height: 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-bar, .tab, .tab-indicator, .app-card, .catalog-card {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
