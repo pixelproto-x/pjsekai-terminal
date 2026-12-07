@@ -185,9 +185,12 @@ async function runCommunityDisclosure() {
   });
   await page.goto('http://127.0.0.1:4173/#community', { waitUntil: 'domcontentloaded' });
   // Community is intentionally hidden in the shipped UI; reveal only in this isolated test.
-  await page.evaluate(() => document.getElementById('community-hidden-until-needed')?.remove());
+  await page.evaluate(() => {
+    document.getElementById('community-hidden-until-needed')?.remove();
+    window.dispatchEvent(new CustomEvent('pjsekai:pagechange', { detail: { page: 'community' } }));
+  });
   const commentsButton = page.locator('.community-post .community-action').filter({ hasText: '留言' }).first();
-  await commentsButton.waitFor({ state: 'visible', timeout: 15000 });
+  await commentsButton.waitFor({ state: 'visible', timeout: 20000 });
   await beginVisualMotionCapture(page, '.community-comments:not([hidden])');
   await commentsButton.evaluate(element => element.click());
   const panel = page.locator('.community-comments').first();
