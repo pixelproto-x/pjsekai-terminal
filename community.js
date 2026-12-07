@@ -188,9 +188,34 @@ function buildPost(post) {
   }
   const comments = makeNode("section", "community-comments");
   comments.hidden = true;
+  let commentsCloseTimer = 0;
+  commentsButton.setAttribute("aria-expanded", "false");
   commentsButton.addEventListener("click", async () => {
-    comments.hidden = !comments.hidden;
-    if (!comments.hidden) await showComments(post, comments);
+    if (commentsCloseTimer) {
+      clearTimeout(commentsCloseTimer);
+      commentsCloseTimer = 0;
+    }
+    if (comments.hidden || comments.classList.contains("is-closing")) {
+      comments.classList.remove("is-closing");
+      comments.hidden = false;
+      commentsButton.setAttribute("aria-expanded", "true");
+      if (!comments.dataset.loaded) {
+        await showComments(post, comments);
+        comments.dataset.loaded = "true";
+      }
+      return;
+    }
+    commentsButton.setAttribute("aria-expanded", "false");
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      comments.hidden = true;
+      return;
+    }
+    comments.classList.add("is-closing");
+    commentsCloseTimer = window.setTimeout(() => {
+      comments.hidden = true;
+      comments.classList.remove("is-closing");
+      commentsCloseTimer = 0;
+    }, 190);
   });
   article.append(head, content, actions, comments);
   return article;
