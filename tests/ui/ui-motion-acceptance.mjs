@@ -33,6 +33,19 @@ async function beginVisualMotionCapture(page, selector) {
   }, selector);
 }
 
+async function sampleMotionDuringChange(element, label) {
+  const samples = [];
+  for (let index = 0; index < 6; index += 1) {
+    samples.push(await element.evaluate(node => {
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      return { opacity: Number(style.opacity), transform: style.transform, clipPath: style.clipPath, height: Math.round(rect.height * 100) / 100 };
+    }));
+    await element.page().waitForTimeout(25);
+  }
+  const distinct = new Set(samples.map(sample => [sample.opacity.toFixed(3), sample.transform, sample.clipPath, sample.height].join('|'))).size;
+  return { label, samples, distinct, visiblyChanging: distinct >= 2, intermediateOpacity: samples.some(sample => sample.opacity > 0.02 && sample.opacity < 0.98) };
+}
 async function finishVisualMotionCapture(page, label) {
   await page.waitForFunction(() => window.__uiMotionCapture?.done === true, null, { timeout: 1500 });
   return page.evaluate(label => {
@@ -99,10 +112,9 @@ async function runMobile() {
   const filterButton = page.locator('.mobile-filter-toggle');
   const filterElement = page.locator('.songs-toolbar > label:not(.songs-search)').first();
   const filterBefore = await filterElement.evaluate(element => ({ opacity: Number(getComputedStyle(element).opacity), height: element.getBoundingClientRect().height }));
-  await beginVisualMotionCapture(page, '.songs-toolbar > label:not(.songs-search)');
   await filterButton.evaluate(element => element.click());
   await page.waitForFunction(() => document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
-  const filterFrames = await finishVisualMotionCapture(page, 'mobile filters expand');
+  const filterFrames = await sampleMotionDuringChange(filterElement, 'mobile filters expand');
   const filterOpen = await filterElement.evaluate(element => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
