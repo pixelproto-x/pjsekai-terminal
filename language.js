@@ -126,7 +126,6 @@
       menu.classList.add("is-closing");
       menu.addEventListener("animationend", onEnd);
       // Avoid leaving a menu visible if CSS animations are unavailable or overridden.
-      window.setTimeout(finish, 240);
     };
 
     const refresh = () => {
