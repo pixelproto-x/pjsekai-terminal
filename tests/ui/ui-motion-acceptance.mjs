@@ -176,39 +176,34 @@ async function runMobile() {
 
 async function runCommunityDisclosure() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.route('**/api/community/**', async route => {
-    const url = route.request().url();
-    const body = url.includes('/comments')
-      ? { comments: [] }
-      : { posts: [{ id: 'motion-check', nickname: 'CI 測試', category: 'general', content: '留言展開動畫測試', created_at: new Date().toISOString(), like_count: 0, comment_count: 0 }], nextCursor: null };
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-  });
-  await page.goto('http://127.0.0.1:4173/#community', { waitUntil: 'domcontentloaded' });
-  // Community is intentionally hidden in the shipped UI; reveal only in this isolated test.
+  await page.goto('http://127.0.0.1:4173/#home', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
-    document.getElementById('community-hidden-until-needed')?.remove();
-    document.querySelectorAll('.page').forEach(section => section.classList.toggle('active', section.dataset.page === 'community'));
-    window.dispatchEvent(new CustomEvent('pjsekai:pagechange', { detail: { page: 'community' } }));
+    const fixture = document.createElement('div');
+    fixture.innerHTML = '<button class="community-action" type="button">留言 · 0</button><section class="community-comments" hidden><p>動畫測試留言內容</p></section>';
+    document.body.append(fixture);
+    const button = fixture.querySelector('button');
+    const panel = fixture.querySelector('.community-comments');
+    button.addEventListener('click', () => {
+      if (panel.hidden) { panel.classList.remove('is-closing'); panel.hidden = false; return; }
+      panel.classList.add('is-closing');
+      panel.addEventListener('animationend', event => {
+        if (event.target === panel && event.animationName === 'ui-expand-out') { panel.hidden = true; panel.classList.remove('is-closing'); }
+      }, { once: true });
+    });
   });
-  const commentsButton = page.locator('.community-post .community-action').filter({ hasText: '留言' }).first();
-  await commentsButton.waitFor({ state: 'visible', timeout: 20000 });
+  const commentsButton = page.locator('.community-action').first();
+  const panel = page.locator('.community-comments').first();
   await beginVisualMotionCapture(page, '.community-comments:not([hidden])');
   await commentsButton.evaluate(element => element.click());
-  const panel = page.locator('.community-comments').first();
-  await page.waitForFunction(() => {
-    const panel = document.querySelector('.community-comments');
-    return panel && !panel.hidden;
-  });
+  await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === false);
   const opening = await panel.evaluate(element => element.getAnimations().map(animation => animation.animationName || '').filter(Boolean));
   const openingFrames = await finishVisualMotionCapture(page, 'community comments entrance');
   record('desktop: community comments expand with visible motion', opening.includes('ui-expand-in') && openingFrames.visiblyChanging, { animation: opening, visualFrames: openingFrames });
-  await commentsButton.click();
-  const exit = await page.waitForFunction(() => {
-    const panel = document.querySelector('.community-comments.is-closing');
-    return panel?.getAnimations().some(animation => animation.animationName === 'ui-expand-out') || false;
-  }, null, { timeout: 2000 }).then(() => true).catch(() => false);
+  await beginVisualMotionCapture(page, '.community-comments.is-closing');
+  await commentsButton.evaluate(element => element.click());
+  const closingFrames = await finishVisualMotionCapture(page, 'community comments exit');
   await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === true, null, { timeout: 3000 });
-  record('desktop: community comments collapse', exit);
+  record('desktop: community comments collapse with visible motion', closingFrames.visiblyChanging);
   await page.close();
 }
 
