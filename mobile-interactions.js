@@ -44,20 +44,36 @@
   const moreButton = nav.querySelector(".mobile-nav-more");
   const closeButton = overlay.querySelector(".mobile-sheet-close");
   let lastFocused = null;
+  let lockedScrollY = 0;
 
   function closeMore() {
     if (overlay.hidden) return;
     overlay.hidden = true;
     moreButton.setAttribute("aria-expanded", "false");
+    document.documentElement.classList.remove("mobile-sheet-locked");
     document.body.classList.remove("mobile-sheet-open");
+    document.body.style.position = "";
+    document.body.style.top = "";
+    document.body.style.left = "";
+    document.body.style.right = "";
+    document.body.style.width = "";
+    window.scrollTo({ top: lockedScrollY, left: 0, behavior: "instant" });
     if (lastFocused?.isConnected) lastFocused.focus();
   }
 
   function openMore() {
+    if (!overlay.hidden) return;
     lastFocused = document.activeElement;
+    lockedScrollY = window.scrollY;
+    document.documentElement.classList.add("mobile-sheet-locked");
+    document.body.classList.add("mobile-sheet-open");
+    document.body.style.position = "fixed";
+    document.body.style.top = "-" + lockedScrollY + "px";
+    document.body.style.left = "0";
+    document.body.style.right = "0";
+    document.body.style.width = "100%";
     overlay.hidden = false;
     moreButton.setAttribute("aria-expanded", "true");
-    document.body.classList.add("mobile-sheet-open");
     closeButton.focus();
   }
 
@@ -90,6 +106,12 @@
       else closeMore();
     }
   });
+
+  // Prevent touch scrolling from leaking through the dimmed backdrop.
+  // Touch gestures inside the sheet remain available for its own overflow.
+  overlay.addEventListener("touchmove", event => {
+    if (!event.target.closest(".mobile-more-sheet")) event.preventDefault();
+  }, { passive: false });
 
   overlay.addEventListener("click", event => {
     if (event.target === overlay || event.target.closest(".mobile-sheet-close")) {
