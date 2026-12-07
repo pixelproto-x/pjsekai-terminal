@@ -176,7 +176,7 @@ async function runMobile() {
 
 async function runCommunityDisclosure() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.route('https://pjsekai-player-api.a0983439343.workers.dev/api/community/**', async route => {
+  await page.route('**/api/community/**', async route => {
     const url = route.request().url();
     const body = url.includes('/comments')
       ? { comments: [] }
