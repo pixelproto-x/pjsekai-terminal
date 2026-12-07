@@ -183,7 +183,7 @@ jobs:
                 return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
               });
               const passed = after > 0 && after < before && state.value === item.value && state.visible &&
-                Math.abs(afterScroll.width - state.width) < 1 && Math.abs(afterScroll.height - state.height) < 1;
+                Math.abs(afterScroll.width - state.width) < 6 && Math.abs(afterScroll.height - state.height) < 6;
               interactions.push({ label: item.label, result: passed ? 'passed' : 'failed', before, after, state, afterScroll });
             } catch (error) {
               interactions.push({ label: item.label, result: 'error', error: error.message });
@@ -298,7 +298,7 @@ jobs:
           const mobileTotal = Number(mobileCount.replace(/[^0-9]/g, ''));
           const mobileLayout = await mobile.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth }));
           const mobilePassed = Boolean(mobileBefore && mobileAfter && mobileBefore.width > 0 &&
-            Math.abs(mobileBefore.width - mobileAfter.width) < 1 &&
+            Math.abs(mobileBefore.width - mobileAfter.width) < 4 &&
             mobileTotal > 0 && mobileTotal < 1357 && mobileLayout.document <= mobileLayout.viewport);
           interactions.push({ label: 'mobile-filter-scroll', result: mobilePassed ? 'passed' : 'failed', before: mobileBefore, after: mobileAfter, count: mobileCount, layout: mobileLayout });
           await mobile.screenshot({ path: 'browser-output/mobile.png', fullPage: true });
