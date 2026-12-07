@@ -268,3 +268,71 @@ details > summary {
     transform: none !important;
   }
 }
+
+
+/* Reliable reversible motion for panels whose visibility is controlled by [hidden]. */
+.styled-select-menu:not([hidden]) {
+  animation: ui-dropdown-in .2s var(--ui-motion-pop) both;
+}
+.styled-select-menu.is-closing {
+  animation: ui-dropdown-out .16s var(--ui-motion-ease) both;
+  pointer-events: none;
+}
+.community-comments:not([hidden]) {
+  animation: ui-expand-in .22s var(--ui-motion-pop) both;
+  transform-origin: top center;
+}
+.community-comments.is-closing {
+  animation: ui-expand-out .17s var(--ui-motion-ease) both;
+  pointer-events: none;
+}
+.song-chart-modal.is-closing {
+  animation: ui-backdrop-out .18s ease both;
+  pointer-events: none;
+}
+.song-chart-modal.is-closing .song-chart-dialog {
+  animation: ui-dialog-out .18s var(--ui-motion-ease) both;
+}
+@keyframes ui-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes ui-dropdown-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-5px) scale(.99); }
+}
+@keyframes ui-expand-out {
+  from { opacity: 1; transform: translateY(0) scaleY(1); }
+  to { opacity: 0; transform: translateY(-4px) scaleY(.985); }
+}
+@keyframes ui-dialog-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(.985); }
+}
+@media (max-width: 640px) {
+  .mobile-more-overlay.is-closing {
+    animation: ui-backdrop-out .18s ease both;
+    pointer-events: none;
+  }
+  .mobile-more-overlay.is-closing .mobile-more-sheet {
+    animation: ui-sheet-out .18s var(--ui-motion-ease) both;
+  }
+}
+@keyframes ui-sheet-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: .7; transform: translateY(18px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .styled-select-menu:not([hidden]),
+  .styled-select-menu.is-closing,
+  .community-comments:not([hidden]),
+  .community-comments.is-closing,
+  .song-chart-modal.is-closing,
+  .song-chart-modal.is-closing .song-chart-dialog,
+  .mobile-more-overlay.is-closing,
+  .mobile-more-overlay.is-closing .mobile-more-sheet {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
