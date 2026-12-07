@@ -135,18 +135,18 @@ jobs:
           const interactions = [];
           const selectStyledOption = async (targetPage, selector, value) => {
             const selectId = selector.replace(/^#/, '');
-            const wrapper = targetPage.locator('.styled-select[data-styled-select-for="' + selectId + '"]');
+            const wrapper = targetPage.locator('.styled-select[data-styled-select-for="' + selectId + '"]:visible').first();
             const nativeSelect = wrapper.locator('select').first();
             const optionIndex = await nativeSelect.evaluate((element, wanted) => [...element.options].findIndex(option => option.value === wanted), value);
             if (optionIndex < 0) throw new Error('Missing option ' + value + ' for ' + selector);
-            await wrapper.locator('.styled-select-trigger').click();
+            await wrapper.locator('.styled-select-trigger:visible').first().click();
             await targetPage.waitForFunction(id => {
               const root = document.querySelector('.styled-select[data-styled-select-for="' + id + '"]');
               const trigger = root?.querySelector('.styled-select-trigger');
               const menu = root?.querySelector('.styled-select-menu');
               return trigger?.getAttribute('aria-expanded') === 'true' && menu && !menu.hidden;
             }, selectId, { timeout: 5000 });
-            await wrapper.locator('.styled-select-option').nth(optionIndex).evaluate(option => option.click());
+            await wrapper.locator('.styled-select-option:visible').nth(optionIndex).evaluate(option => option.click());
             return wrapper;
           };
           const filterCases = [
