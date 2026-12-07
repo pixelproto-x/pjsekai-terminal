@@ -228,7 +228,7 @@ jobs:
           await page.locator('[data-save-team]').click();
           const savedTeamCount = await page.locator('.gt-saved-teams article').count();
           await page.locator('[data-clear]').click();
-          await page.locator('[data-load-team="0"]').click();
+          await page.locator('[data-load-team="0']:visible').first().click();
           const restoredTeamValue = await page.locator('#gtPanel [data-slot-input="0"]').inputValue();
           interactions.push({ label: 'team-save-load', result: teamSelectionPassed && savedTeamCount === 1 && restoredTeamValue.includes(firstCardId) ? 'passed' : 'failed', selectedTeamValue, savedTeamCount, restoredTeamValue });
           const masterRankSelect = page.locator('#gtPanel [data-master-rank="0"]');
