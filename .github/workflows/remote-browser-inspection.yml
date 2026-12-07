@@ -667,6 +667,7 @@ jobs:
           await songsPage.locator('.song-playlist [data-playlist-action="view"]').click();
           const playlistViewCount = await songsPage.locator('#songList .song-card').count();
           await songsPage.locator('.song-playlist:visible [data-playlist-action="remove"]').first().click();
+          await songsPage.waitForTimeout(300);
           const playlistRemoved = await songsPage.locator('.song-playlist:visible').count() === 0;
           interactions.push({ label: 'song-playlist-create-add-view-remove', result: playlistText.includes('CI 歌單') && playlistViewCount > 0 && playlistRemoved ? 'passed' : 'failed', playlistText, playlistViewCount, playlistRemoved });
           await songsPage.close();
