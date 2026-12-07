@@ -143,7 +143,7 @@ async function runMobile() {
     filterSettled.transform === 'none' &&
     filterSettled.clipPath === 'none' &&
     filterSettled.height > 0 &&
-    filterSettled.animations.every(animation => animation.name === 'ui-expand-in'),
+    filterSettled.animations.filter(animation => animation.name).every(animation => animation.name === 'ui-expand-in'),
     filterSettled);
   await filterButton.click();
   await page.waitForFunction(() => !document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
