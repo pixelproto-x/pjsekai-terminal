@@ -565,6 +565,16 @@ jobs:
             chartAssetResponses
           });
           if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-primary-svg-modal.png', fullPage: false });
+          const desktopZoom = await songsPage.evaluate(() => {
+            const svg = document.querySelector('#songChartContent svg');
+            const initial = svg?.style.transform || '';
+            document.querySelector('[data-chart-zoom="in"]')?.click();
+            const zoomed = svg?.style.transform || '';
+            document.querySelector('[data-chart-zoom="fit"]')?.click();
+            const fitted = svg?.style.transform || '';
+            return { initial, zoomed, fitted, controls: !!document.querySelector('[data-chart-zoom="fit"]') };
+          });
+          interactions.push({ label: 'desktop-chart-zoom-and-fit-controls', result: !!desktopZoom.initial && desktopZoom.zoomed !== desktopZoom.initial && desktopZoom.fitted === desktopZoom.initial && desktopZoom.controls ? 'passed' : 'failed', desktopZoom });
           if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPickerForFallback.locator('.server-picker-trigger').click();
@@ -797,6 +807,16 @@ jobs:
             mobileChart,
             mobileChartAssetResponses
           });
+          const mobileZoom = await mobileSongsPage.evaluate(() => {
+            const svg = document.querySelector('#songChartContent svg');
+            const initial = svg?.style.transform || '';
+            document.querySelector('[data-chart-zoom="in"]')?.click();
+            const zoomed = svg?.style.transform || '';
+            document.querySelector('[data-chart-zoom="fit"]')?.click();
+            const fitted = svg?.style.transform || '';
+            return { initial, zoomed, fitted, controls: !!document.querySelector('[data-chart-zoom="fit"]') };
+          });
+          interactions.push({ label: 'mobile-chart-zoom-and-fit-controls', result: mobileChartVisible && !!mobileZoom.initial && mobileZoom.zoomed !== mobileZoom.initial && mobileZoom.fitted === mobileZoom.initial && mobileZoom.controls ? 'passed' : 'failed', mobileZoom });
           if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal.png' });
           await mobileSongsPage.close();
 
