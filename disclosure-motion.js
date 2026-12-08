@@ -44,7 +44,7 @@
     const animation = panel.animate([
       { height: fromHeight + "px", opacity: open ? 0 : 1 },
       { height: targetHeight + "px", opacity: open ? 1 : 0 }
-    ], { duration, easing, fill: "both" });
+    ], { duration: panel.classList.contains("community-comments") ? 170 : duration, easing, fill: "both" });
     active.set(panel, animation);
     animation.onfinish = () => finish(panel, animation, open, hideAfter);
     animation.oncancel = () => {};
@@ -93,8 +93,11 @@
           syncCatalogCard(node, before.split(/\\s+/).includes("expanded"));
         } else if (node.matches(".songs-toolbar")) {
           syncToolbar(node, before.split(/\\s+/).includes("mobile-filters-open"));
-        } else if (node.matches(".community-comments") && node.classList.contains("is-closing")) {
-          animatePanel(node, false, "block", true);
+        } else if (node.matches(".community-comments")) {
+          const wasClosing = before.split(/\\s+/).includes("is-closing");
+          const isClosing = node.classList.contains("is-closing");
+          if (isClosing && !wasClosing) animatePanel(node, false, "block", true);
+          else if (wasClosing && !isClosing && !node.hidden) animatePanel(node, true, "block");
         }
       }
       if (record.attributeName === "hidden" && node.matches(".community-comments")) {
