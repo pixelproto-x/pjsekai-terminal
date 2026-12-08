@@ -6,7 +6,8 @@ on:
     paths:
       - 'ui-motion.css'
       - 'index.html'
-      - 'ui-motion-runtime.js'
+      - 'disclosure-motion.js'
+      - 'disclosure-motion.css'
       - 'language.js'
       - 'mobile-interactions.js'
       - 'mobile-interactions.css'
