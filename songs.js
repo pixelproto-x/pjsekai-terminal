@@ -106,7 +106,7 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 const chartScorePromises = new Map();
-const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261206-local-rust-wasm-chart-v10";
+const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
 
 async function fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion) {
   const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/" + String(Number(musicId)) + "/" + difficulty;
@@ -283,19 +283,27 @@ async function openChartViewer(song, chart) {
   }
   try {
     const region = $("#songRegion").value;
-    const score = await fetchChartScore(song.id, difficulty, region);
+    // Prefer the published full SVG sheet: it preserves the complete note
+    // artwork and avoids the undersized tap-note symbols in the local WASM path.
+    let score = await fetchChartSvgFallback(song.id, difficulty, SCORE_ASSET_REGIONS[region] || "jp");
     if (requestId !== chartRenderRequest) return;
-    loading.textContent = score.svgText ? "正在載入備援譜面…" : "正在繪製完整譜面…";
-    let svgText = score.svgText;
-    if (!svgText) {
-      const renderer = await import(CHART_RENDERER_MODULE);
-      svgText = await renderer.renderProjectSekaiChart({
-        susText: score.susText,
-        title: song.title,
-        difficulty,
-        playLevel: chart.playLevel,
-        musicId: song.id,
-      });
+    let svgText = score?.svgText || "";
+    if (!score) {
+      loading.textContent = "正在取得官方 SUS 譜面…";
+      score = await fetchChartScore(song.id, difficulty, region);
+      if (requestId !== chartRenderRequest) return;
+      loading.textContent = "正在繪製備援譜面…";
+      svgText = score.svgText || "";
+      if (!svgText) {
+        const renderer = await import(CHART_RENDERER_MODULE);
+        svgText = await renderer.renderProjectSekaiChart({
+          susText: score.susText,
+          title: song.title,
+          difficulty,
+          playLevel: chart.playLevel,
+          musicId: song.id,
+        });
+      }
     }
     if (requestId !== chartRenderRequest) return;
     mountChartSvg(svgText, content);
