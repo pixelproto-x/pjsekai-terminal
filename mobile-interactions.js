@@ -207,4 +207,5 @@ import { ShuttersAccordion } from "./vendor/shutters-accordion.js";
       toggle.querySelector("span:nth-child(2)").textContent = "篩選與排序";
     });
   }
+  window.__shuttersDisclosureReady = true;
 })();
