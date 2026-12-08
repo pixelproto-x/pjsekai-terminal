@@ -112,6 +112,12 @@ async function runMobile() {
   const filterButton = page.locator('.mobile-filter-toggle');
   const filterElement = page.locator('.songs-toolbar > label:not(.songs-search)').first();
   const filterBefore = await filterElement.evaluate(element => ({ opacity: Number(getComputedStyle(element).opacity), height: element.getBoundingClientRect().height }));
+  await page.evaluate(() => {
+    const target = document.querySelector('.songs-toolbar > label:not(.songs-search)');
+    window.__filterMotionEvents = { animations: [], transitions: [] };
+    target.addEventListener('animationstart', event => window.__filterMotionEvents.animations.push(event.animationName));
+    target.addEventListener('transitionrun', event => window.__filterMotionEvents.transitions.push(event.propertyName));
+  });
   await filterButton.evaluate(element => element.click());
   await page.waitForFunction(() => document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
   const filterFrames = await sampleMotionDuringChange(filterElement, 'mobile filters expand');
@@ -138,13 +144,17 @@ async function runMobile() {
       animations
     };
   });
+  const filterMotionEvents = await page.evaluate(() => window.__filterMotionEvents);
   record('mobile: filter list settles without transform or clip-path flash',
     filterSettled.opacity > 0.98 &&
     filterSettled.transform === 'none' &&
     filterSettled.clipPath === 'none' &&
     filterSettled.height > 0 &&
-    filterSettled.animations.filter(animation => animation.name).every(animation => animation.name === 'ui-expand-in'),
-    filterSettled);
+    filterSettled.animations.filter(animation => animation.name).length === 0 &&
+    filterMotionEvents.animations.length === 0 &&
+    filterMotionEvents.transitions.includes('opacity') &&
+    filterMotionEvents.transitions.includes('max-height'),
+    { ...filterSettled, filterMotionEvents });
   await filterButton.click();
   await page.waitForFunction(() => !document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
   await page.waitForTimeout(300);
