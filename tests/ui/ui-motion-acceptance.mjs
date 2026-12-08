@@ -165,6 +165,29 @@ async function runMobile() {
   });
   record('mobile: filters collapse', filterClose.opacity < 0.05 && filterClose.maxHeight === '0px' && filterClose.height === 0, filterClose);
 
+  // Rapidly reverse the disclosure while the previous transition is in flight.
+  // The final state must be open, with no stale close timer hiding the controls.
+  await filterButton.evaluate(element => element.click());
+  await filterButton.evaluate(element => element.click());
+  await filterButton.evaluate(element => element.click());
+  await page.waitForTimeout(360);
+  const rapidReopen = await filterElement.evaluate(element => {
+    const style = getComputedStyle(element);
+    return {
+      expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded'),
+      openClass: document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'),
+      closingClass: document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-closing'),
+      visible: style.visibility === 'visible' && element.getBoundingClientRect().height > 0,
+      opacity: Number(style.opacity)
+    };
+  });
+  record('mobile: rapid disclosure reversal settles in one open state',
+    rapidReopen.expanded === 'true' && rapidReopen.openClass &&
+    !rapidReopen.closingClass && rapidReopen.visible && rapidReopen.opacity > 0.98,
+    rapidReopen);
+  await filterButton.evaluate(element => element.click());
+  await page.waitForTimeout(360);
+
   await beginVisualMotionCapture(page, '.mobile-more-sheet');
   await page.locator('.mobile-nav-more').evaluate(element => element.click());
   await page.waitForFunction(() => {
