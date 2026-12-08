@@ -202,7 +202,7 @@
         window.clearTimeout(closingTimer);
         closingTimer = window.setTimeout(() => {
           toolbar.classList.remove("mobile-filters-open", "mobile-filters-closing");
-        }, 500);
+        }, 260);
       } else {
         window.clearTimeout(closingTimer);
         toolbar.classList.remove("mobile-filters-closing");
