@@ -14,6 +14,8 @@ on:
       - account-sync.js
       - player-workspace.js
       - songs.js
+      - song-lyrics.js
+      - game-tools.js
       - songs.css
       - redesign-6th.css
       - chart-renderer.js
@@ -407,8 +409,45 @@ jobs:
             { musicId: 3, musicDifficulty: 'hard', playLevel: 18 },
             { musicId: 696, musicDifficulty: 'easy', playLevel: 5 }
           ]) }));
+          let mvIndexAttempts = 0;
+          let originalsIndexAttempts = 0;
+          await songsPage.route('https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/output/database_v2.json', route => {
+            mvIndexAttempts += 1;
+            return mvIndexAttempts === 1
+              ? route.fulfill({ status: 503, body: 'temporary failure' })
+              : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ songs: [{ sekaiMusicId: 1, title: 'CI Song Alpha', videos: [{ type: 'official_2dmv', url: 'https://youtu.be/abcdefghi', videoId: 'abcdefghi', version: { label: '2DMV' } }] }] }) });
+          });
+          await songsPage.route('https://sekai-world.github.io/**/musicOriginals.json', route => {
+            originalsIndexAttempts += 1;
+            return originalsIndexAttempts === 1
+              ? route.fulfill({ status: 503, body: 'temporary failure' })
+              : route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+          });
+          await songsPage.route('https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/fetch_youtube_playlist/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ videos: [] }) }));
+          await songsPage.route('https://translation.exmeaning.com/files/translation/lyrics/index.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ songs: [
+            { musicId: 1, state: 'complete', title: { 'zh-CN': 'CI Song Alpha', 'ja-JP': 'CI Song Alpha' } },
+            { musicId: 2, state: 'complete', title: { 'zh-CN': 'CI Song Beta', 'ja-JP': 'CI Song Beta' } }
+          ] }) }));
+          await songsPage.route('https://translation.exmeaning.com/files/translation/lyrics/music_1.json', async route => {
+            await new Promise(resolve => setTimeout(resolve, 450));
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 2, musicId: 1, lines: [{ japanese: 'Alpha lyric', 'zh-TW': 'Alpha translation' }], attributions: [] }) });
+          });
+          await songsPage.route('https://translation.exmeaning.com/files/translation/lyrics/music_2.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 2, musicId: 2, lines: [{ japanese: 'Beta lyric', 'zh-TW': 'Beta translation' }], attributions: [] }) }));
           await songsPage.goto('http://127.0.0.1:4173/#songs', { waitUntil: 'domcontentloaded' });
           await songsPage.waitForSelector('#songList .song-card[data-song-id="1"]', { timeout: 30000 });
+          await songsPage.waitForSelector('#songList .song-card[data-song-id="1"] [data-action="mv-retry"]', { timeout: 15000 });
+          await songsPage.locator('#songList .song-card[data-song-id="1"] [data-action="mv-retry"]').click();
+          await songsPage.waitForSelector('#songList .song-card[data-song-id="1"] .song-mv-version', { timeout: 15000 });
+          interactions.push({ label: 'mv-source-failure-retry-recovers', result: mvIndexAttempts >= 2 && originalsIndexAttempts >= 2 ? 'passed' : 'failed', mvIndexAttempts, originalsIndexAttempts });
+          await songsPage.waitForSelector('#songList [data-song-lyrics-open="1"]', { timeout: 15000 });
+          await songsPage.waitForSelector('#songList [data-song-lyrics-open="2"]', { timeout: 15000 });
+          await songsPage.locator('#songList [data-song-lyrics-open="1"]').click();
+          await songsPage.locator('#songList [data-song-lyrics-open="2"]').click();
+          await songsPage.waitForFunction(() => document.querySelector('#songLyricsTitle')?.textContent === 'CI Song Beta' && document.querySelector('.song-lyrics-japanese')?.textContent === 'Beta lyric', null, { timeout: 10000 });
+          await songsPage.waitForTimeout(550);
+          const lyricsRaceState = await songsPage.evaluate(() => ({ title: document.querySelector('#songLyricsTitle')?.textContent, lyric: document.querySelector('.song-lyrics-japanese')?.textContent }));
+          interactions.push({ label: 'lyrics-fast-song-switch-keeps-latest-song', result: lyricsRaceState.title === 'CI Song Beta' && lyricsRaceState.lyric === 'Beta lyric' ? 'passed' : 'failed', ...lyricsRaceState });
+          await songsPage.locator('#songLyricsDialog .song-lyrics-close').click();
 
           // Real chart acceptance: fetch the user's reported missing chart through the
           // deployed Worker, then render a known live JP chart in the actual modal.
@@ -581,6 +620,8 @@ jobs:
           await songDifficultyPicker.locator('.styled-select-option').nth(4).evaluate(option => option.click());
           const difficultyCount = await songsPage.locator('#songList .song-card').count();
           const firstSong = songsPage.locator('#songList .song-card[data-song-id="1"]');
+          const filteredDifficultyButtons = await firstSong.locator('[data-action="chart"]').evaluateAll(nodes => nodes.map(node => node.dataset.chartDifficulty));
+          interactions.push({ label: 'difficulty-filter-also-filters-card-chart-buttons', result: filteredDifficultyButtons.length === 1 && filteredDifficultyButtons[0] === 'expert' ? 'passed' : 'failed', filteredDifficultyButtons });
           await firstSong.locator('[data-action="favorite"]').click();
           await songsPage.locator('#songShowFavorites').click();
           const favoriteCount = await songsPage.locator('#songList .song-card').count();
@@ -666,11 +707,17 @@ jobs:
           const playlistText = await songsPage.locator('.song-playlist').first().innerText();
           await songsPage.locator('.song-playlist:visible [data-playlist-action="view"]:visible').first().click();
           const playlistViewCount = await songsPage.locator('#songList .song-card').count();
+          await songsPage.reload({ waitUntil: 'domcontentloaded' });
+          await songsPage.waitForSelector('#songList .song-card[data-song-id="1"]', { timeout: 30000 });
+          await songsPage.waitForFunction(() => document.querySelectorAll('#songList .song-card').length === 1 && JSON.parse(localStorage.getItem('pjskSongViewV1') || '{}').filter === 'playlist', null, { timeout: 15000 });
+          const playlistAfterRefresh = await songsPage.evaluate(() => ({ count: document.querySelectorAll('#songList .song-card').length, filter: JSON.parse(localStorage.getItem('pjskSongViewV1') || '{}').filter, allActive: document.getElementById('songShowAll')?.classList.contains('active') }));
+          interactions.push({ label: 'playlist-filter-restores-after-refresh', result: playlistAfterRefresh.count === 1 && playlistAfterRefresh.filter === 'playlist' && !playlistAfterRefresh.allActive ? 'passed' : 'failed', ...playlistAfterRefresh });
           await songsPage.locator('.song-playlist:visible [data-playlist-action="remove"]').first().click();
           await songsPage.waitForFunction(() => !JSON.parse(localStorage.getItem('pjskSongPlaylists') || '[]').some(item => item.name === 'CI 歌單'), null, { timeout: 5000 });
           const playlistRemoved = !JSON.parse(await songsPage.evaluate(() => localStorage.getItem('pjskSongPlaylists') || '[]')).some(item => item.name === 'CI 歌單');
           interactions.push({ label: 'song-playlist-create-add-view-remove', result: playlistText.includes('CI 歌單') && playlistViewCount > 0 && playlistRemoved ? 'passed' : 'failed', playlistText, playlistViewCount, playlistRemoved });
           await songsPage.close();
+          await fs.writeFile('browser-output/song-area-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.includes('song-') || item.label.includes('lyrics-') || item.label.includes('mv-source') || item.label.includes('difficulty-filter')) }, null, 2));
 
           const mobileSongsPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
           await mobileSongsPage.route('https://sekai-world.github.io/**/musics.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, title: 'Mobile CI Song', publishedAt: Date.now() - 1000 }]) }));
