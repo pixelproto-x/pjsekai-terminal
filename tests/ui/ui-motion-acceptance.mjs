@@ -11,23 +11,21 @@ const record = (name, passed, details = {}) => {
 
 async function beginVisualMotionCapture(page, selector) {
   await page.evaluate(selector => {
-    const element = document.querySelector(selector);
     window.__uiMotionCapture = { samples: [], done: false };
-    if (!element) {
-      window.__uiMotionCapture.done = true;
-      return;
-    }
     const started = performance.now();
     const frame = () => {
-      const style = getComputedStyle(element);
-      const rect = element.getBoundingClientRect();
-      window.__uiMotionCapture.samples.push({
+      const element = document.querySelector(selector);
+      if (element) {
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        window.__uiMotionCapture.samples.push({
         opacity: Number(style.opacity),
         transform: style.transform,
         clipPath: style.clipPath,
         height: Math.round(rect.height * 100) / 100,
-        animationCount: element.getAnimations().length
-      });
+          animationCount: element.getAnimations().length
+        });
+      }
       if (performance.now() - started < 360) requestAnimationFrame(frame);
       else window.__uiMotionCapture.done = true;
     };
