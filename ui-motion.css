@@ -131,10 +131,6 @@ dialog[open]::backdrop {
   animation: ui-dropdown-in .19s var(--ui-motion-pop) both;
 }
 
-/* Disclosure surfaces are controlled only by disclosure-motion.js. */
-
-/* Dynamic list item transitions are intentionally disabled; disclosure motion has its own controller. */
-
 /* Shared entrance motion. */
 @keyframes ui-backdrop-in {
   from { opacity: 0; }
