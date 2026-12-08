@@ -258,7 +258,8 @@ async function runAccordionDisclosure(viewport, label) {
     motion.parent.filter(name => name === 'ui-expand-in').length === 1 &&
     motion.parent.length === 1 &&
     motion.children.length === 0 &&
-    motion.parentAnimations.length === 0 &&
+    motion.parentAnimations.filter(name => name === 'ui-expand-in').length === 1 &&
+    motion.parentAnimations.length === 1 &&
     motion.childAnimations.length === 0,
     motion);
   await page.close();
