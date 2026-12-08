@@ -11,25 +11,27 @@ const record = (name, passed, details = {}) => {
 
 async function beginVisualMotionCapture(page, selector) {
   await page.evaluate(selector => {
-    window.__uiMotionCapture = null;
-    const start = event => {
-      if (!(event.target instanceof Element) || !event.target.matches(selector)) return;
-      document.removeEventListener('animationstart', start, true);
-      document.removeEventListener('transitionrun', start, true);
-      const element = event.target;
-      const samples = [];
-      const started = performance.now();
-      const frame = () => {
-        const style = getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        samples.push({ opacity: Number(style.opacity), transform: style.transform, clipPath: style.clipPath, height: Math.round(rect.height * 100) / 100 });
-        if (performance.now() - started < 360) requestAnimationFrame(frame);
-        else window.__uiMotionCapture = { samples, done: true };
-      };
-      requestAnimationFrame(frame);
+    const element = document.querySelector(selector);
+    window.__uiMotionCapture = { samples: [], done: false };
+    if (!element) {
+      window.__uiMotionCapture.done = true;
+      return;
+    }
+    const started = performance.now();
+    const frame = () => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      window.__uiMotionCapture.samples.push({
+        opacity: Number(style.opacity),
+        transform: style.transform,
+        clipPath: style.clipPath,
+        height: Math.round(rect.height * 100) / 100,
+        animationCount: element.getAnimations().length
+      });
+      if (performance.now() - started < 360) requestAnimationFrame(frame);
+      else window.__uiMotionCapture.done = true;
     };
-    document.addEventListener('animationstart', start, true);
-    document.addEventListener('transitionrun', start, true);
+    requestAnimationFrame(frame);
   }, selector);
 }
 
