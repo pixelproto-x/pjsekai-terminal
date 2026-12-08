@@ -371,13 +371,14 @@ details > summary {
     filter: none !important;
     will-change: opacity;
   }
+  /* Child rows stay static; only the parent disclosure animates. */
   .accordion-item,
   .home-accordion-item {
-    animation: panelItemIn 220ms ease both !important;
+    animation: none !important;
     transform: none !important;
     clip-path: none !important;
     filter: none !important;
-    will-change: opacity;
+    will-change: auto;
   }
   .accordion-panel.closing,
   .home-accordion-panel.closing {
