@@ -792,8 +792,8 @@ $("#songPlaylistList").addEventListener("click", (event) => {
   } else {
     state.playlistFilterIds = new Set(playlist.songIds);
     state.filter = "playlist";
-    saveSongView();
     state.randomId = null;
+    saveSongView();
     syncSongFilterButtons();
     renderSongs();
     $("#songList").scrollIntoView({ behavior: "smooth", block: "start" });
