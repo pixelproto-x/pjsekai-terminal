@@ -265,8 +265,7 @@ async function runAccordionDisclosure(viewport, label) {
     const panel = document.createElement('section');
     panel.className = 'home-accordion-panel';
     panel.innerHTML = '<button class="home-accordion-item">第一個項目</button><button class="home-accordion-item">第二個項目</button><button class="home-accordion-item">第三個項目</button>';
-    trigger.insertAdjacentElement('afterend', panel);
-    document.body.append(trigger);
+    document.body.append(trigger, panel);
     window.__disclosureFixture = { trigger, panel };
   });
   await page.locator('.app-card').last().evaluate(element => element.classList.add('home-card-expanded'));
