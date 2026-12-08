@@ -230,7 +230,7 @@ function renderDocument(doc, entry, serverLocale, requestId) {
         writeMachineTranslationCache(cacheKey, result);
         render(selection);
       }).catch(error => {
-        if (generation !== renderGeneration || !dialog.open) return;
+        if (generation !== renderGeneration || requestId !== openLyricsGeneration || !dialog.open) return;
         state.generated.set(cacheKey, { error: error.message || "translation failed" });
         render(selection);
       });
