@@ -1,5 +1,6 @@
 const BASE = "https://translation.exmeaning.com/files/translation/lyrics";
 const state = { index: null, indexPromise: null, cache: new Map(), generated: new Map() };
+let openLyricsGeneration = 0;
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 async function loadIndex() {
@@ -71,6 +72,7 @@ function makeDialog() {
   document.body.append(d);
   d.querySelector(".song-lyrics-close").addEventListener("click", () => d.close());
   d.addEventListener("click", e => { if (e.target === d) d.close(); });
+  d.addEventListener("close", () => { openLyricsGeneration += 1; });
   return d;
 }
 function creditsOf(doc, rendition) {
@@ -144,7 +146,7 @@ async function translateLyricsLines(lines, locale, sourceLocale) {
   }
 }
 
-function renderDocument(doc, entry, serverLocale) {
+function renderDocument(doc, entry, serverLocale, requestId) {
   const dialog = makeDialog();
   dialog.querySelector("#songLyricsTitle").textContent = entry?.title?.["zh-CN"] || entry?.title?.["ja-JP"] || "玩家歌詞翻譯";
   const renditions = renditionsOf(doc);
@@ -156,6 +158,7 @@ function renderDocument(doc, entry, serverLocale) {
 
   const render = selection => {
     const generation = ++renderGeneration;
+    if (requestId !== openLyricsGeneration || !dialog.open) return;
     const rendition = renditions.find(r => r.key === selection.rendition) || first;
     const version = doc.version >= 3 ? (rendition?.[selection.version] ? selection.version : (rendition?.full ? "full" : "game")) : "full";
     const edition = editions.find(e => e.key === selection.edition) || defaultEdition;
@@ -221,7 +224,7 @@ function renderDocument(doc, entry, serverLocale) {
         ? lines.map((line, i) => ({ ...line, "zh-CN": editionTranslations[i] || "" }))
         : lines;
       translateLyricsLines(sourceLines, locale, sourceLocale).then(translated => {
-        if (generation !== renderGeneration || !dialog.open) return;
+        if (generation !== renderGeneration || requestId !== openLyricsGeneration || !dialog.open) return;
         const result = { lines: translated, generatedAt: new Date().toISOString() };
         state.generated.set(cacheKey, result);
         writeMachineTranslationCache(cacheKey, result);
@@ -238,12 +241,14 @@ function renderDocument(doc, entry, serverLocale) {
   if (!dialog.open) dialog.showModal();
 }
 async function openLyrics(id) {
+  const requestId = ++openLyricsGeneration;
   const dialog = makeDialog();
   dialog.querySelector("#songLyricsTitle").textContent = "正在載入歌詞……";
   dialog.querySelector("#songLyricsContent").textContent = "正在連線至玩家歌詞資料庫……";
   if (!dialog.open) dialog.showModal();
   try {
     const index = await loadIndex();
+    if (requestId !== openLyricsGeneration) return;
     const entry = index.songs.find(s => Number(s.musicId) === id);
     if (!entry || !["complete","game_only"].includes(entry.state)) throw new Error("這首歌目前沒有已發布的完整歌詞資料");
     let doc = state.cache.get(id);
@@ -254,10 +259,12 @@ async function openLyrics(id) {
       if (Number(doc.musicId) !== id || (!Array.isArray(doc.lines) && !Array.isArray(doc.renditions))) throw new Error("歌詞資料格式不正確");
       state.cache.set(id, doc);
     }
+    if (requestId !== openLyricsGeneration) return;
     const server = document.querySelector("#songRegion")?.value || "tw";
     const serverLocale = ({ jp: "ja-JP", tw: "zh-TW", en: "en-US", kr: "ko-KR", cn: "zh-CN" })[server] || "zh-TW";
-    renderDocument(doc, entry, serverLocale);
+    renderDocument(doc, entry, serverLocale, requestId);
   } catch (error) {
+    if (requestId !== openLyricsGeneration) return;
     dialog.querySelector("#songLyricsTitle").textContent = "歌詞載入失敗";
     dialog.querySelector("#songLyricsContent").textContent = error.message || "無法載入玩家歌詞資料";
   }
