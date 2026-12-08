@@ -371,7 +371,7 @@ details > summary {
     filter: none !important;
     will-change: opacity;
   }
-  /* Child rows stay static; only the parent disclosure animates. */
+  /* One entrance per disclosure: animate the panel, never its child rows. */
   .accordion-item,
   .home-accordion-item {
     animation: none !important;
