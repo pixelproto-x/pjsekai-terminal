@@ -1,0 +1,111 @@
+/* Single disclosure-motion controller.
+   All expandable panels use one cancellable Web Animations height transition.
+   CSS no longer animates these surfaces. */
+(() => {
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const active = new WeakMap();
+  const duration = 240;
+  const easing = "cubic-bezier(.2,.72,.25,1)";
+
+  function finish(panel, animation, open, hideAfter = false) {
+    if (active.get(panel) !== animation) return;
+    active.delete(panel);
+    panel.style.removeProperty("height");
+    panel.style.removeProperty("overflow");
+    panel.style.removeProperty("opacity");
+    if (hideAfter || !open) {
+      panel.classList.remove("disclosure-motion-visible");
+      if (panel.classList.contains("community-comments")) panel.hidden = true;
+    }
+  }
+
+  function animatePanel(panel, open, display = "grid", hideAfter = false) {
+    if (!panel) return;
+    const previous = active.get(panel);
+    if (previous) {
+      try { previous.cancel(); } catch {}
+      active.delete(panel);
+    }
+    if (reduced) {
+      panel.classList.toggle("disclosure-motion-visible", open);
+      if (panel.classList.contains("community-comments")) panel.hidden = !open;
+      return;
+    }
+
+    panel.hidden = false;
+    panel.classList.add("disclosure-motion-visible");
+    panel.style.display = display;
+    const currentHeight = Math.max(0, panel.getBoundingClientRect().height);
+    const targetHeight = open ? panel.scrollHeight : 0;
+    const fromHeight = open ? 0 : currentHeight;
+    panel.style.overflow = "hidden";
+    panel.style.height = fromHeight + "px";
+    panel.style.opacity = open ? "0" : "1";
+    const animation = panel.animate([
+      { height: fromHeight + "px", opacity: open ? 0 : 1 },
+      { height: targetHeight + "px", opacity: open ? 1 : 0 }
+    ], { duration, easing, fill: "both" });
+    active.set(panel, animation);
+    animation.onfinish = () => finish(panel, animation, open, hideAfter);
+    animation.oncancel = () => {};
+  }
+
+  function panelAfter(trigger, selector) {
+    const sibling = trigger.nextElementSibling;
+    if (sibling?.matches(selector)) return sibling;
+    return trigger.closest(".accordion-wrap")?.querySelector(selector) ||
+      trigger.parentElement?.querySelector(selector) || null;
+  }
+
+  function syncHomeCard(card, wasOpen) {
+    const panel = panelAfter(card, ".home-accordion-panel");
+    if (!panel) return;
+    const open = card.classList.contains("home-card-expanded");
+    if (open === wasOpen) return;
+    animatePanel(panel, open, "grid");
+  }
+
+  function syncCatalogCard(card, wasOpen) {
+    const panel = panelAfter(card, ".accordion-panel");
+    if (!panel) return;
+    const open = card.classList.contains("expanded");
+    if (open === wasOpen) return;
+    animatePanel(panel, open, "grid");
+  }
+
+  function syncToolbar(toolbar, wasOpen) {
+    const open = toolbar.classList.contains("mobile-filters-open");
+    if (open === wasOpen) return;
+    toolbar.querySelectorAll(":scope > label:not(.songs-search)").forEach(label => {
+      animatePanel(label, open, "flex");
+    });
+  }
+
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      const node = record.target;
+      if (!(node instanceof Element)) continue;
+      if (record.attributeName === "class") {
+        const before = record.oldValue || "";
+        if (node.matches(".app-card")) {
+          syncHomeCard(node, before.split(/\\s+/).includes("home-card-expanded"));
+        } else if (node.matches(".catalog-card")) {
+          syncCatalogCard(node, before.split(/\\s+/).includes("expanded"));
+        } else if (node.matches(".songs-toolbar")) {
+          syncToolbar(node, before.split(/\\s+/).includes("mobile-filters-open"));
+        } else if (node.matches(".community-comments") && node.classList.contains("is-closing")) {
+          animatePanel(node, false, "block", true);
+        }
+      }
+      if (record.attributeName === "hidden" && node.matches(".community-comments")) {
+        if (!node.hidden) animatePanel(node, true, "block");
+      }
+    }
+  });
+  observer.observe(document.documentElement, {
+    subtree: true,
+    attributes: true,
+    attributeOldValue: true,
+    attributeFilter: ["class", "hidden"]
+  });
+})();
