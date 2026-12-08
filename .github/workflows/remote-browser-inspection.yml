@@ -752,6 +752,19 @@ jobs:
               body
             });
           });
+          await mobileSongsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/**', async route => {
+            const upstream = await fetch(route.request().url(), {
+              headers: { Origin: publishedOrigin, Accept: 'image/svg+xml,*/*' },
+              signal: AbortSignal.timeout(30000)
+            });
+            const body = await upstream.text();
+            await route.fulfill({
+              status: upstream.status,
+              contentType: upstream.headers.get('content-type') || 'image/svg+xml; charset=utf-8',
+              headers: { 'access-control-allow-origin': 'http://127.0.0.1:4173', 'vary': 'Origin' },
+              body
+            });
+          });
           await mobileSongsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="expert"]').click();
           let mobileChartVisible = false;
           try {
@@ -771,14 +784,16 @@ jobs:
               viewportHeight: window.innerHeight,
               svgWidth: Number(svg?.getAttribute('width')) || 0,
               svgHeight: Number(svg?.getAttribute('height')) || 0,
-              noteImages: svg?.querySelectorAll('image').length || 0
+              noteImages: svg?.querySelectorAll('image').length || 0,
+              sourceLabel: document.querySelector('.song-chart-footer span:first-child')?.textContent || '',
+              noteHeadBounds: (() => { const note = svg?.querySelector('use[href^="#notes-"]'); if (!note) return null; const box = note.getBBox(); return { width: box.width, height: box.height }; })()
             };
           });
           const mobileNotesLoaded = mobileChartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
             label: 'mobile-chart-modal-renders-and-fits-screen',
             result: mobileChartVisible && mobileChart.dialogWidth <= mobileChart.viewportWidth &&
-              mobileChart.dialogHeight <= mobileChart.viewportHeight && mobileChart.noteImages > 0 && mobileNotesLoaded ? 'passed' : 'failed',
+              mobileChart.dialogHeight <= mobileChart.viewportHeight && mobileChart.noteImages > 0 && mobileNotesLoaded && mobileChart.sourceLabel.includes('Moesekai SVG') && mobileChart.noteHeadBounds?.width >= 12 && mobileChart.noteHeadBounds?.height >= 10 ? 'passed' : 'failed',
             mobileChart,
             mobileChartAssetResponses
           });
