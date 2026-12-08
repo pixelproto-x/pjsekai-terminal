@@ -1,8 +1,8 @@
-import { gameDatabaseClient, REGION_REPOSITORIES } from "./src/data/game-database.mjs";
+import { gameDatabaseClient, REGION_REPOSITORIES } from "./src/data/game-database.mjs?v=20261205-regional-data-v1";
 import { calculateCardEventBonus, calculateCardRarityBonus, cardUnit, characterUnits } from "./src/data/game-tools-logic.mjs";
-import { loadHonorCatalog, extractPlayerHonorRows, buildHonorCollection } from "./src/data/game-achievements.mjs";
-import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs";
-import { createPlayHistoryStore } from "./src/data/play-history.mjs";
+import { loadHonorCatalog, extractPlayerHonorRows, buildHonorCollection } from "./src/data/game-achievements.mjs?v=20261205-honor-catalog-v1";
+import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs?v=20261206-profile-request-dedupe-v1";
+import { createPlayHistoryStore } from "./src/data/play-history.mjs?v=20261206-play-history-level-reset-v1";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const regions={jp:"日服",tw:"台服",en:"國際服",kr:"韓服",cn:"簡中服"};const regionFlags={jp:"jp",tw:"tw",kr:"kr",cn:"cn"};const regionFlag=k=>regionFlags[k]?`<img src="https://flagcdn.com/w40/${regionFlags[k]}.png" srcset="https://flagcdn.com/w80/${regionFlags[k]}.png 2x" alt="${regions[k]}旗幟" width="32" height="22" loading="eager">`:`<span class="gt-region-world" role="img" aria-label="全球伺服器">🌐</span>`;

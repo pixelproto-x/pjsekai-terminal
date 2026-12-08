@@ -1,5 +1,5 @@
 import { REGION_LABELS } from "./src/data/regions.mjs";
-import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs";
+import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs?v=20261206-profile-request-dedupe-v1";
 import { extractPlayerIdentity, extractPlayerPower } from "./src/data/player-profile-fields.mjs?v=20261115-uid-precision-fix1";
 
 const provider = createCloudflarePlayerProvider();

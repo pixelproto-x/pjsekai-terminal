@@ -1,4 +1,4 @@
-import { ShuttersAccordion } from "./vendor/shutters-accordion.js";
+import { ShuttersAccordion } from "./vendor/shutters-accordion.js?v=20261208-shutters-accordion-1.3.1";
 /* Touch-first navigation and compact controls for phone layouts. */
 (() => {
   const mobile = window.matchMedia("(max-width: 640px)");

@@ -1,4 +1,4 @@
-import { extractPlayerIdentity, extractPlayerPower } from "./src/data/player-profile-fields.mjs";
+import { extractPlayerIdentity, extractPlayerPower } from "./src/data/player-profile-fields.mjs?v=20261115-uid-precision-fix1";
 
 const SAVED_KEY = "pjskSavedPlayersV2";
 const HISTORY_KEY = "pjskPlayerHistoryV1";

@@ -1,4 +1,4 @@
-import { ShuttersAccordion } from "./vendor/shutters-accordion.js";
+import { ShuttersAccordion } from "./vendor/shutters-accordion.js?v=20261208-shutters-accordion-1.3.1";
 const API_BASE = "https://pjsekai-player-api.a0983439343.workers.dev";
 const TOKEN_KEY = "pjskGoogleIdToken";
 const NICKNAME_KEY = "pjskCommunityNickname";
