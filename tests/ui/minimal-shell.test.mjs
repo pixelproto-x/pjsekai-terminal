@@ -94,7 +94,7 @@ assert.match(songsCss, /server-picker-close/, "song server dropdown has a closin
 assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
-assert.match(html, /redesign-6th\.css\?v=20261205-homepage-explore-v1/, "shared dropdown stylesheet cache is refreshed for wrapper anchoring");
+assert.match(html, /redesign-6th\.css\?v=20261208-dropdown-reopen-motion-v2/, "shared dropdown stylesheet cache is refreshed for wrapper anchoring");
 assert.match(html, /language\.js\?v=20261207-select-entry-motion-v3/, "dropdown script cache is refreshed for visible entrance and exit motion");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
