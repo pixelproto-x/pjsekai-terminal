@@ -261,30 +261,46 @@ async function runAccordionDisclosure(viewport, label) {
   const page = await browser.newPage({ viewport });
   await page.goto('http://127.0.0.1:4173/#home', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
-    const fixture = document.createElement('section');
-    fixture.className = 'accordion-panel';
-    fixture.innerHTML = '<button class="accordion-item">第一個項目</button><button class="accordion-item">第二個項目</button><button class="accordion-item">第三個項目</button>';
-    window.__accordionMotion = { parent: [], children: [] };
-    fixture.addEventListener('animationstart', event => {
-      if (event.target === fixture) window.__accordionMotion.parent.push(event.animationName);
-      else window.__accordionMotion.children.push(event.animationName);
-    });
-    document.body.append(fixture);
+    const trigger = document.createElement('button');
+    trigger.className = 'app-card';
+    const panel = document.createElement('section');
+    panel.className = 'home-accordion-panel';
+    panel.innerHTML = '<button class="home-accordion-item">第一個項目</button><button class="home-accordion-item">第二個項目</button><button class="home-accordion-item">第三個項目</button>';
+    trigger.insertAdjacentElement('afterend', panel);
+    document.body.append(trigger);
+    window.__disclosureFixture = { trigger, panel };
   });
-  await page.waitForTimeout(360);
-  const motion = await page.evaluate(() => ({
-    ...window.__accordionMotion,
-    parentAnimations: document.querySelector('.accordion-panel').getAnimations().map(item => item.animationName || ''),
-    childAnimations: [...document.querySelectorAll('.accordion-item')].flatMap(item => item.getAnimations().map(animation => animation.animationName || ''))
-  }));
-  record(label + ': accordion uses one parent entrance only',
-    motion.parent.filter(name => name === 'ui-expand-in').length === 1 &&
-    motion.parent.length === 1 &&
-    motion.children.length === 0 &&
-    motion.parentAnimations.filter(name => name === 'ui-expand-in').length === 1 &&
-    motion.parentAnimations.length === 1 &&
-    motion.childAnimations.length === 0,
-    motion);
+  await page.locator('.app-card').last().evaluate(element => element.classList.add('home-card-expanded'));
+  await page.waitForTimeout(80);
+  const opening = await page.evaluate(() => {
+    const panel = window.__disclosureFixture.panel;
+    const animations = panel.getAnimations();
+    return {
+      animationCount: animations.length,
+      height: panel.getBoundingClientRect().height,
+      fullHeight: panel.scrollHeight,
+      visible: getComputedStyle(panel).display !== 'none',
+      hasControllerClass: panel.classList.contains('disclosure-motion-visible')
+    };
+  });
+  await page.waitForTimeout(260);
+  const settledOpen = await page.evaluate(() => {
+    const panel = window.__disclosureFixture.panel;
+    return { height: panel.getBoundingClientRect().height, fullHeight: panel.scrollHeight, visible: getComputedStyle(panel).display !== 'none' };
+  });
+  record(label + ': rebuilt disclosure opens through one WAAPI controller',
+    opening.animationCount > 0 && opening.height > 0 && opening.height < opening.fullHeight &&
+    opening.visible && opening.hasControllerClass &&
+    settledOpen.visible && Math.abs(settledOpen.height - settledOpen.fullHeight) < 2,
+    { opening, settledOpen });
+  await page.locator('.app-card').last().evaluate(element => element.classList.remove('home-card-expanded'));
+  await page.waitForTimeout(280);
+  const settledClosed = await page.evaluate(() => {
+    const panel = window.__disclosureFixture.panel;
+    return { visible: getComputedStyle(panel).display !== 'none', controllerClass: panel.classList.contains('disclosure-motion-visible') };
+  });
+  record(label + ': rebuilt disclosure closes and releases its animation layer',
+    !settledClosed.visible && !settledClosed.controllerClass, settledClosed);
   await page.close();
 }
 
@@ -312,7 +328,7 @@ async function runCommunityDisclosure() {
   await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === false);
   const opening = await panel.evaluate(element => element.getAnimations().map(animation => animation.animationName || '').filter(Boolean));
   const openingFrames = await finishVisualMotionCapture(page, 'community comments entrance');
-  record('desktop: community comments expand with visible motion', opening.includes('ui-expand-in') && openingFrames.visiblyChanging, { animation: opening, visualFrames: openingFrames });
+  record('desktop: community comments expand with visible motion', opening.length > 0 && openingFrames.visiblyChanging, { animation: opening, visualFrames: openingFrames });
   await beginVisualMotionCapture(page, '.community-comments.is-closing');
   await commentsButton.evaluate(element => element.click());
   const closingFrames = await finishVisualMotionCapture(page, 'community comments exit');
