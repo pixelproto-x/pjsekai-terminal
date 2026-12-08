@@ -23,7 +23,11 @@
   function animatePanel(panel, open, display = "grid", hideAfter = false) {
     if (!panel) return;
     const previous = active.get(panel);
+    let interruptedHeight = null;
+    let interruptedOpacity = null;
     if (previous) {
+      interruptedHeight = Math.max(0, panel.getBoundingClientRect().height);
+      interruptedOpacity = Number(getComputedStyle(panel).opacity);
       try { previous.cancel(); } catch {}
       active.delete(panel);
     }
@@ -36,14 +40,15 @@
     panel.hidden = false;
     panel.classList.add("disclosure-motion-visible");
     panel.style.display = display;
-    const currentHeight = Math.max(0, panel.getBoundingClientRect().height);
+    const currentHeight = interruptedHeight ?? Math.max(0, panel.getBoundingClientRect().height);
     const targetHeight = open ? panel.scrollHeight : 0;
-    const fromHeight = open ? 0 : currentHeight;
+    const fromHeight = interruptedHeight ?? (open ? 0 : currentHeight);
+    const fromOpacity = interruptedOpacity ?? (open ? 0 : 1);
     panel.style.overflow = "hidden";
     panel.style.height = fromHeight + "px";
-    panel.style.opacity = open ? "0" : "1";
+    panel.style.opacity = String(fromOpacity);
     const animation = panel.animate([
-      { height: fromHeight + "px", opacity: open ? 0 : 1 },
+      { height: fromHeight + "px", opacity: fromOpacity },
       { height: targetHeight + "px", opacity: open ? 1 : 0 }
     ], { duration: panel.classList.contains("community-comments") ? 170 : duration, easing, fill: "both" });
     active.set(panel, animation);
