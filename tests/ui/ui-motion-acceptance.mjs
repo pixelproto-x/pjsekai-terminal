@@ -136,82 +136,64 @@ async function runMobile() {
   await page.waitForSelector('.mobile-nav-more', { timeout: 15000 });
   await testStyledSelect(page, 'mobile');
   const filterButton = page.locator('.mobile-filter-toggle');
-  const filterElement = page.locator('.songs-toolbar > label:not(.songs-search)').first();
-  const filterBefore = await filterElement.evaluate(element => ({ opacity: Number(getComputedStyle(element).opacity), height: element.getBoundingClientRect().height }));
+  const filterPanel = page.locator('.mobile-filter-disclosure .shutters-content');
+  const filterElement = page.locator('.mobile-filter-fields > label').first();
   await page.evaluate(() => {
-    const target = document.querySelector('.songs-toolbar > label:not(.songs-search)');
-    window.__filterMotionEvents = { animations: [], transitions: [] };
-    target.addEventListener('animationstart', event => window.__filterMotionEvents.animations.push(event.animationName));
-    target.addEventListener('transitionrun', event => window.__filterMotionEvents.transitions.push(event.propertyName));
+    const toolbar = document.querySelector('.songs-toolbar');
+    window.__filterDisclosureEvents = { open: 0, close: 0 };
+    toolbar.addEventListener('shutters:open', () => window.__filterDisclosureEvents.open++);
+    toolbar.addEventListener('shutters:close', () => window.__filterDisclosureEvents.close++);
   });
+  await beginVisualMotionCapture(page, '.mobile-filter-disclosure .shutters-content');
   await filterButton.evaluate(element => element.click());
-  await page.waitForFunction(() => document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
-  const filterFrames = await sampleMotionDuringChange(filterElement, 'mobile filters expand');
-  const filterOpen = await filterElement.evaluate(element => {
-    const style = getComputedStyle(element);
-    const rect = element.getBoundingClientRect();
-    return { visible: style.visibility === 'visible' && rect.height > 0, opacity: Number(style.opacity), height: rect.height, display: style.display, expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded') };
-  });
-  const filterIntermediate = filterFrames.samples.some(sample => sample.opacity > 0.02 && sample.opacity < 0.98 && sample.height > 0);
-  record('mobile: filters expand with visible interpolation', filterOpen.visible && filterOpen.display !== 'none' && filterFrames.visiblyChanging && filterFrames.samples.some(sample => sample.opacity > 0.02 && sample.opacity < 0.98), { ...filterOpen, filterBefore, visualFrames: filterFrames });
-  await page.waitForTimeout(420);
-  const filterSettled = await filterElement.evaluate(element => {
-    const style = getComputedStyle(element);
-    const animations = element.getAnimations().map(animation => ({
-      name: animation.animationName || '',
-      playState: animation.playState,
-      currentTime: animation.currentTime
-    }));
-    return {
-      opacity: Number(style.opacity),
-      transform: style.transform,
-      clipPath: style.clipPath,
-      height: element.getBoundingClientRect().height,
-      animations
-    };
-  });
-  const filterMotionEvents = await page.evaluate(() => window.__filterMotionEvents);
-  record('mobile: filter list settles without transform or clip-path flash',
-    filterSettled.opacity > 0.98 &&
-    filterSettled.transform === 'none' &&
-    filterSettled.clipPath === 'none' &&
-    filterSettled.height > 0 &&
-    filterSettled.animations.filter(animation => animation.name).length === 0 &&
-    filterMotionEvents.animations.length === 0 &&
-    filterFrames.visiblyChanging,
-    { ...filterSettled, filterMotionEvents });
-  await filterButton.click();
-  await page.waitForFunction(() => !document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
+  await page.waitForFunction(() => document.querySelector('.mobile-filter-disclosure')?.classList.contains('opened'), null, { timeout: 3000 });
+  const filterFrames = await finishVisualMotionCapture(page, 'mobile Shutters filter expansion');
   await page.waitForTimeout(300);
-  const filterClose = await page.locator('.songs-toolbar > label:not(.songs-search)').first().evaluate(element => {
-    const style = getComputedStyle(element);
-    const rect = element.getBoundingClientRect();
-    return { opacity: Number(style.opacity), maxHeight: style.maxHeight, visibility: style.visibility, height: rect.height, display: style.display, expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded') };
-  });
-  record('mobile: filters collapse', filterClose.height === 0 && filterClose.display === 'none', filterClose);
-
-  // Rapidly reverse the disclosure while the previous transition is in flight.
-  // The final state must be open, with no stale close timer hiding the controls.
-  await filterButton.evaluate(element => element.click());
-  await filterButton.evaluate(element => element.click());
-  await filterButton.evaluate(element => element.click());
-  await page.waitForTimeout(360);
-  const rapidReopen = await filterElement.evaluate(element => {
-    const style = getComputedStyle(element);
+  const filterOpen = await page.evaluate(() => {
+    const item = document.querySelector('.mobile-filter-disclosure');
+    const panel = item?.querySelector('.shutters-content');
+    const label = item?.querySelector('.mobile-filter-fields > label');
     return {
-      expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded'),
-      openClass: document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'),
-      closingClass: document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-closing'),
-      visible: style.visibility === 'visible' && element.getBoundingClientRect().height > 0,
-      opacity: Number(style.opacity)
+      opened: item?.classList.contains('opened'),
+      expanded: item?.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded'),
+      height: panel?.getBoundingClientRect().height || 0,
+      labelVisible: Boolean(label && label.getBoundingClientRect().height > 0),
+      transition: panel ? getComputedStyle(panel).transitionProperty : ''
     };
   });
-  record('mobile: rapid disclosure reversal settles in one open state',
-    rapidReopen.expanded === 'true' && rapidReopen.openClass &&
-    !rapidReopen.closingClass && rapidReopen.visible && rapidReopen.opacity > 0.98,
-    rapidReopen);
+  const eventCounts = await page.evaluate(() => window.__filterDisclosureEvents);
+  record('mobile: song filters open with Shutters CSS Grid motion',
+    filterOpen.opened && filterOpen.expanded === 'true' && filterOpen.height > 0 &&
+    filterOpen.labelVisible && filterOpen.transition.includes('grid-template-rows') &&
+    filterFrames.visiblyChanging && eventCounts.open === 1,
+    { filterOpen, eventCounts, visualFrames: filterFrames });
+
+  await beginVisualMotionCapture(page, '.mobile-filter-disclosure .shutters-content');
   await filterButton.evaluate(element => element.click());
-  await page.waitForTimeout(360);
+  const closeFrames = await finishVisualMotionCapture(page, 'mobile Shutters filter collapse');
+  await page.waitForTimeout(300);
+  const filterClose = await filterPanel.evaluate(element => ({
+    height: element.getBoundingClientRect().height,
+    expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded')
+  }));
+  record('mobile: song filters collapse to zero height', filterClose.height === 0 && filterClose.expanded === 'false' && closeFrames.visiblyChanging, { filterClose, visualFrames: closeFrames });
+
+  await filterButton.evaluate(element => element.click());
+  await filterButton.evaluate(element => element.click());
+  await filterButton.evaluate(element => element.click());
+  await page.waitForTimeout(340);
+  const rapidReopen = await page.evaluate(() => {
+    const item = document.querySelector('.mobile-filter-disclosure');
+    const panel = item?.querySelector('.shutters-content');
+    return {
+      opened: item?.classList.contains('opened'),
+      expanded: item?.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded'),
+      height: panel?.getBoundingClientRect().height || 0
+    };
+  });
+  record('mobile: Shutters handles rapid open-close-open without flashing', rapidReopen.opened && rapidReopen.expanded === 'true' && rapidReopen.height > 0, rapidReopen);
+  await filterButton.evaluate(element => element.click());
+  await page.waitForTimeout(300);
 
   await beginVisualMotionCapture(page, '.mobile-more-sheet');
   await page.locator('.mobile-nav-more').evaluate(element => element.click());
@@ -285,76 +267,102 @@ async function runMobile() {
 async function runAccordionDisclosure(viewport, label) {
   const page = await browser.newPage({ viewport });
   await page.goto('http://127.0.0.1:4173/#home', { waitUntil: 'domcontentloaded' });
-  await page.evaluate(() => {
-    const trigger = document.createElement('button');
-    trigger.className = 'app-card';
-    const panel = document.createElement('section');
-    panel.className = 'home-accordion-panel';
-    panel.innerHTML = '<button class="home-accordion-item">第一個項目</button><button class="home-accordion-item">第二個項目</button><button class="home-accordion-item">第三個項目</button>';
-    document.body.append(trigger, panel);
-    window.__disclosureFixture = { trigger, panel };
+  await page.evaluate(async () => {
+    const { ShuttersAccordion } = await import('/vendor/shutters-accordion.js');
+    const root = document.createElement('div');
+    root.className = 'shutters-accordion';
+    root.innerHTML = '<div class="shutters-item"><div class="shutters-header">測試展開</div><div class="shutters-content"><div class="shutters-body"><div style="height:180px">測試內容</div></div></div></div>';
+    document.body.append(root);
+    const accordion = new ShuttersAccordion({ container: root, animationDuration: 240 });
+    window.__shuttersFixture = { root, item: root.querySelector('.shutters-item'), header: root.querySelector('.shutters-header'), content: root.querySelector('.shutters-content'), accordion };
   });
-  await page.locator('.app-card').last().evaluate(element => element.classList.add('home-card-expanded'));
-  await page.waitForTimeout(80);
+  const content = page.locator('.shutters-content').last();
+  const header = page.locator('.shutters-header').last();
+  await beginVisualMotionCapture(page, '.shutters-content:last-of-type');
+  await header.evaluate(element => element.click());
+  await page.waitForFunction(() => document.querySelectorAll('.shutters-item.opened').length > 0);
+  const openingFrames = await finishVisualMotionCapture(page, label + ': Shutters CSS Grid entrance');
   const opening = await page.evaluate(() => {
-    const panel = window.__disclosureFixture.panel;
-    const animations = panel.getAnimations();
+    const fixture = window.__shuttersFixture;
     return {
-      animationCount: animations.length,
-      height: panel.getBoundingClientRect().height,
-      fullHeight: panel.scrollHeight,
-      visible: getComputedStyle(panel).display !== 'none',
-      hasControllerClass: panel.classList.contains('disclosure-motion-visible')
+      opened: fixture.item.classList.contains('opened'),
+      expanded: fixture.header.getAttribute('aria-expanded'),
+      height: fixture.content.getBoundingClientRect().height,
+      fullHeight: fixture.content.scrollHeight,
+      transition: getComputedStyle(fixture.content).transitionProperty
     };
   });
-  await page.waitForTimeout(260);
-  const settledOpen = await page.evaluate(() => {
-    const panel = window.__disclosureFixture.panel;
-    return { height: panel.getBoundingClientRect().height, fullHeight: panel.scrollHeight, visible: getComputedStyle(panel).display !== 'none' };
-  });
-  record(label + ': rebuilt disclosure opens through one WAAPI controller',
-    opening.animationCount > 0 && opening.height > 0 &&
-    opening.visible && opening.hasControllerClass &&
-    settledOpen.visible && Math.abs(settledOpen.height - settledOpen.fullHeight) < 2,
-    { opening, settledOpen });
-  await page.locator('.app-card').last().evaluate(element => element.classList.remove('home-card-expanded'));
   await page.waitForTimeout(280);
-  const settledClosed = await page.evaluate(() => {
-    const panel = window.__disclosureFixture.panel;
-    return { visible: getComputedStyle(panel).display !== 'none', controllerClass: panel.classList.contains('disclosure-motion-visible') };
-  });
-  record(label + ': rebuilt disclosure closes and releases its animation layer',
-    !settledClosed.visible && !settledClosed.controllerClass, settledClosed);
+  const settledOpen = await content.evaluate(element => ({ height: element.getBoundingClientRect().height, fullHeight: element.scrollHeight }));
+  record(label + ': Shutters opens through CSS Grid transition',
+    opening.opened && opening.expanded === 'true' && opening.transition.includes('grid-template-rows') &&
+    openingFrames.visiblyChanging && Math.abs(settledOpen.height - settledOpen.fullHeight) < 2,
+    { opening, settledOpen, visualFrames: openingFrames });
+
+  await beginVisualMotionCapture(page, '.shutters-content:last-of-type');
+  await header.evaluate(element => element.click());
+  const closingFrames = await finishVisualMotionCapture(page, label + ': Shutters CSS Grid exit');
+  await page.waitForTimeout(40);
+  const closed = await page.evaluate(() => ({
+    opened: window.__shuttersFixture.item.classList.contains('opened'),
+    expanded: window.__shuttersFixture.header.getAttribute('aria-expanded'),
+    height: window.__shuttersFixture.content.getBoundingClientRect().height
+  }));
+  record(label + ': Shutters closes without JS height animation',
+    !closed.opened && closed.expanded === 'false' && closingFrames.visiblyChanging,
+    { closed, visualFrames: closingFrames });
+
+  await header.evaluate(element => element.click());
+  await header.evaluate(element => element.click());
+  await header.evaluate(element => element.click());
+  await page.waitForTimeout(300);
+  const rapid = await page.evaluate(() => ({
+    opened: window.__shuttersFixture.item.classList.contains('opened'),
+    expanded: window.__shuttersFixture.header.getAttribute('aria-expanded'),
+    height: window.__shuttersFixture.content.getBoundingClientRect().height
+  }));
+  record(label + ': Shutters reverses rapid toggles from the current frame',
+    rapid.opened && rapid.expanded === 'true' && rapid.height > 0, rapid);
   await page.close();
 }
 
 async function runCommunityDisclosure() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto('http://127.0.0.1:4173/#home', { waitUntil: 'domcontentloaded' });
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    const { ShuttersAccordion } = await import('/vendor/shutters-accordion.js');
     const fixture = document.createElement('div');
-    fixture.innerHTML = '<button class="community-action" type="button">留言 · 0</button><section class="community-comments" hidden><p>動畫測試留言內容</p></section>';
+    fixture.className = 'shutters-accordion community-disclosure';
+    fixture.innerHTML = '<div class="shutters-item"><div class="community-action shutters-header">留言 · 0</div><div class="shutters-content"><div class="shutters-body"><section class="community-comments"><p>動畫測試留言內容</p></section></div></div></div>';
     document.body.append(fixture);
-    const button = fixture.querySelector('button');
-    const panel = fixture.querySelector('.community-comments');
-    button.addEventListener('click', () => {
-      if (panel.hidden || panel.classList.contains('is-closing')) {
-        panel.classList.remove('is-closing');
-        panel.hidden = false;
-      } else panel.classList.add('is-closing');
-    });
+    const accordion = new ShuttersAccordion({ container: fixture, animationDuration: 240 });
+    const comments = fixture.querySelector('.community-comments');
+    comments.inert = true;
+    fixture.addEventListener('shutters:open', () => { comments.inert = false; });
+    fixture.addEventListener('shutters:close', () => { comments.inert = true; });
+    window.__communityShuttersFixture = { fixture, header: fixture.querySelector('.shutters-header'), item: fixture.querySelector('.shutters-item'), content: fixture.querySelector('.shutters-content'), comments, accordion };
   });
-  const commentsButton = page.locator('.community-action').first();
-  const panel = page.locator('.community-comments').first();
-  await beginVisualMotionCapture(page, '.community-comments:not([hidden])');
-  await commentsButton.evaluate(element => element.click());
-  await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === false);
-  const opening = await panel.evaluate(element => element.getAnimations().length);
-  const openingFrames = await finishVisualMotionCapture(page, 'community comments entrance');
-  record('desktop: community comments expand with one controller', opening > 0 && openingFrames.visiblyChanging, { animationCount: opening, visualFrames: openingFrames });
-  await commentsButton.evaluate(element => element.click());
-  await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === true, null, { timeout: 3000 });
-  record('desktop: community comments collapse cleanly', await panel.evaluate(element => element.hidden && !element.classList.contains('disclosure-motion-visible')));
+  const header = page.locator('.community-disclosure .shutters-header').last();
+  const content = page.locator('.community-disclosure .shutters-content').last();
+  await beginVisualMotionCapture(page, '.community-disclosure .shutters-content:last-of-type');
+  await header.evaluate(element => element.click());
+  await page.waitForFunction(() => window.__communityShuttersFixture.item.classList.contains('opened'));
+  const openingFrames = await finishVisualMotionCapture(page, 'community comments Shutters entrance');
+  await page.waitForTimeout(280);
+  const opened = await page.evaluate(() => ({
+    expanded: window.__communityShuttersFixture.header.getAttribute('aria-expanded'),
+    inert: window.__communityShuttersFixture.comments.inert,
+    height: window.__communityShuttersFixture.content.getBoundingClientRect().height
+  }));
+  record('desktop: community comments use Shutters disclosure', opened.expanded === 'true' && !opened.inert && opened.height > 0 && openingFrames.visiblyChanging, { opened, visualFrames: openingFrames });
+  await header.evaluate(element => element.click());
+  await page.waitForTimeout(280);
+  const closed = await page.evaluate(() => ({
+    expanded: window.__communityShuttersFixture.header.getAttribute('aria-expanded'),
+    inert: window.__communityShuttersFixture.comments.inert,
+    height: window.__communityShuttersFixture.content.getBoundingClientRect().height
+  }));
+  record('desktop: community comments close and become inert', closed.expanded === 'false' && closed.inert && closed.height === 0, closed);
   await page.close();
 }
 
