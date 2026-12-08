@@ -195,6 +195,8 @@ async function runMobile() {
   await filterButton.evaluate(element => element.click());
   await page.waitForTimeout(300);
 
+  await page.evaluate(() => window.scrollTo(0, 420));
+  await page.waitForTimeout(80);
   await beginVisualMotionCapture(page, '.mobile-more-sheet');
   await page.locator('.mobile-nav-more').evaluate(element => element.click());
   await page.waitForFunction(() => {
