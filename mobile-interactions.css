@@ -131,8 +131,7 @@
     font-size: 12px;
     font-weight: 800;
   }
-  .mobile-filter-chevron { margin-left: auto; font-size: 17px; transition: transform .2s ease; }
-  .mobile-filter-toggle[aria-expanded="true"] .mobile-filter-chevron { transform: rotate(180deg); }
+  .mobile-filter-chevron { margin-left: auto; font-size: 17px; }
   .songs-toolbar > label:not(.songs-search) { display: none; }
   .songs-toolbar.mobile-filters-open > label:not(.songs-search) { display: flex; }
   .songs-toolbar > label:not(.songs-search) { min-width: 0; }
