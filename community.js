@@ -1,3 +1,4 @@
+import { ShuttersAccordion } from "./vendor/shutters-accordion.js";
 const API_BASE = "https://pjsekai-player-api.a0983439343.workers.dev";
 const TOKEN_KEY = "pjskGoogleIdToken";
 const NICKNAME_KEY = "pjskCommunityNickname";
@@ -156,8 +157,25 @@ function buildPost(post) {
       like.disabled = false;
     }
   });
-  const commentsButton = makeNode("button", "community-action", "留言 · " + Number(post.comment_count || 0));
-  commentsButton.type = "button";
+  const disclosure = makeNode("div", "shutters-accordion community-disclosure");
+  const disclosureItem = makeNode("div", "shutters-item");
+  const commentsButton = makeNode("div", "community-action shutters-header", "留言 · " + Number(post.comment_count || 0));
+  const disclosureContent = makeNode("div", "shutters-content");
+  const disclosureBody = makeNode("div", "shutters-body");
+  const comments = makeNode("section", "community-comments");
+  comments.inert = true;
+  disclosureBody.append(comments);
+  disclosureContent.append(disclosureBody);
+  disclosureItem.append(commentsButton, disclosureContent);
+  disclosure.append(disclosureItem);
+  const commentsAccordion = new ShuttersAccordion({ container: disclosure, animationDuration: 240 });
+  disclosure.addEventListener("shutters:open", () => {
+    comments.inert = false;
+    showComments(post, comments);
+  });
+  disclosure.addEventListener("shutters:close", () => {
+    comments.inert = true;
+  });
   const report = makeNode("button", "community-action", "檢舉");
   report.type = "button";
   report.addEventListener("click", async () => {
@@ -171,7 +189,7 @@ function buildPost(post) {
       alert("檢舉失敗：" + error.message);
     }
   });
-  actions.append(like, commentsButton, report);
+  actions.append(like, disclosure, report);
   if (post.isMine) {
     const remove = makeNode("button", "community-action danger", "刪除");
     remove.type = "button";
@@ -186,35 +204,7 @@ function buildPost(post) {
     });
     actions.append(remove);
   }
-  const comments = makeNode("section", "community-comments");
-  comments.hidden = true;
-  let commentsCloseTimer = 0;
-  commentsButton.setAttribute("aria-expanded", "false");
-  commentsButton.addEventListener("click", async () => {
-    if (commentsCloseTimer) {
-      clearTimeout(commentsCloseTimer);
-      commentsCloseTimer = 0;
-    }
-    if (comments.hidden || comments.classList.contains("is-closing")) {
-      comments.classList.remove("is-closing");
-      comments.hidden = false;
-      commentsButton.setAttribute("aria-expanded", "true");
-      await showComments(post, comments);
-      return;
-    }
-    commentsButton.setAttribute("aria-expanded", "false");
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      comments.hidden = true;
-      return;
-    }
-    comments.classList.add("is-closing");
-    commentsCloseTimer = window.setTimeout(() => {
-      comments.hidden = true;
-      comments.classList.remove("is-closing");
-      commentsCloseTimer = 0;
-    }, 190);
-  });
-  article.append(head, content, actions, comments);
+  article.append(head, content, actions);
   return article;
 }
 
