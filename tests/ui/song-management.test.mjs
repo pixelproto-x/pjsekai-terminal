@@ -107,3 +107,17 @@ assert.ok(js.includes("Moesekai SVG 備援"), "chart viewer labels the SVG fallb
 assert.ok(chartRendererJs.includes("\nconst NOTE_ASSET_HOST ="), "note asset host must be a live module constant, not commented text");
 
 assert.ok(js.includes("totalNoteCount > 0"), "chart viewer must not claim a zero note count when note count metadata is unavailable");
+
+assert.ok(js.includes("(!difficulty || chart.musicDifficulty === difficulty)"), "song cards apply the selected difficulty even without a level range");
+assert.ok(js.includes('savedSongView.filter === "playlist" && state.playlistFilterIds'), "playlist filter is restored consistently after refresh");
+assert.ok(js.includes('cloudView.filter === "playlist" && state.playlistFilterIds'), "cloud-restored playlist filter keeps the playlist active state");
+assert.ok(js.includes("if (!playlistAvailable && !originalsAvailable)"), "MV loading distinguishes unavailable sources from a valid empty index");
+assert.ok(js.includes('data-action="mv-retry"'), "failed MV data requests expose a retry action");
+assert.ok(js.includes('state.mvBySong = new Map();') && js.includes('state.mvDataLoaded = false;'), "switching servers clears the previous server MV index");
+const lyricsJs = await readFile(new URL("../../song-lyrics.js", import.meta.url), "utf8");
+assert.ok(lyricsJs.includes("let openLyricsGeneration = 0"), "lyrics requests share a generation token across songs");
+assert.ok(lyricsJs.includes("requestId !== openLyricsGeneration"), "stale song lyric requests cannot overwrite a newer song");
+assert.ok(lyricsJs.includes('addEventListener("close", () => { openLyricsGeneration += 1; })'), "closing the lyrics dialog invalidates pending requests");
+const gameToolsJs = await readFile(new URL("../../game-tools.js", import.meta.url), "utf8");
+assert.ok(!gameToolsJs.includes("到歌曲頁按下「記錄這次遊玩」"), "play history no longer points to a song-page action that does not exist");
+
