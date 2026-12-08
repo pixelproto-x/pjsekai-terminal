@@ -1,3 +1,4 @@
+import { ShuttersAccordion } from "./vendor/shutters-accordion.js";
 /* Touch-first navigation and compact controls for phone layouts. */
 (() => {
   const mobile = window.matchMedia("(max-width: 640px)");
@@ -181,34 +182,29 @@
   // Keep search immediately available; put secondary song controls behind one clear action.
   const toolbar = document.querySelector(".songs-toolbar");
   if (toolbar && !toolbar.querySelector(".mobile-filter-toggle")) {
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "mobile-filter-toggle";
-    toggle.setAttribute("aria-expanded", "false");
-    toggle.innerHTML = '<span aria-hidden="true">☷</span><span>篩選與排序</span><span class="mobile-filter-chevron" aria-hidden="true">⌄</span>';
     const search = toolbar.querySelector(".songs-search");
-    if (search) search.insertAdjacentElement("afterend", toggle);
-    else toolbar.prepend(toggle);
-    let closingTimer = 0;
-    // The dedicated disclosure controller owns height and opacity animation.
-    // This handler only updates the open state and cancels stale close timers.
-    toggle.addEventListener("click", () => {
-      const expanded = toggle.getAttribute("aria-expanded") === "true";
-      if (expanded) {
-        toolbar.classList.add("mobile-filters-closing");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.querySelector("span:nth-child(2)").textContent = "篩選與排序";
-        window.clearTimeout(closingTimer);
-        closingTimer = window.setTimeout(() => {
-          toolbar.classList.remove("mobile-filters-open", "mobile-filters-closing");
-        }, 260);
-      } else {
-        window.clearTimeout(closingTimer);
-        toolbar.classList.remove("mobile-filters-closing");
-        toolbar.classList.add("mobile-filters-open");
-        toggle.setAttribute("aria-expanded", "true");
-        toggle.querySelector("span:nth-child(2)").textContent = "收起篩選";
-      }
+    const fields = [...toolbar.querySelectorAll(":scope > label:not(.songs-search)")];
+    const item = document.createElement("div");
+    item.className = "shutters-item mobile-filter-disclosure";
+    const toggle = document.createElement("div");
+    toggle.className = "mobile-filter-toggle shutters-header";
+    toggle.innerHTML = '<span aria-hidden="true">☷</span><span>篩選與排序</span><span class="mobile-filter-chevron shutters-icon" aria-hidden="true"></span>';
+    const content = document.createElement("div");
+    content.className = "shutters-content";
+    const body = document.createElement("div");
+    body.className = "shutters-body mobile-filter-fields";
+    fields.forEach(field => body.append(field));
+    content.append(body);
+    item.append(toggle, content);
+    toolbar.classList.add("shutters-accordion");
+    if (search) search.insertAdjacentElement("afterend", item);
+    else toolbar.prepend(item);
+    const accordion = new ShuttersAccordion({ container: toolbar, animationDuration: 260 });
+    toolbar.addEventListener("shutters:open", () => {
+      toggle.querySelector("span:nth-child(2)").textContent = "收起篩選";
+    });
+    toolbar.addEventListener("shutters:close", () => {
+      toggle.querySelector("span:nth-child(2)").textContent = "篩選與排序";
     });
   }
 })();
