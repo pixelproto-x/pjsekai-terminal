@@ -82,27 +82,27 @@
   }
 
   const observer = new MutationObserver(records => {
+    const classChanges = new Map();
+    const hiddenChanges = new Set();
     for (const record of records) {
       const node = record.target;
       if (!(node instanceof Element)) continue;
-      if (record.attributeName === "class") {
-        const before = record.oldValue || "";
-        if (node.matches(".app-card")) {
-          syncHomeCard(node, before.split(/\\s+/).includes("home-card-expanded"));
-        } else if (node.matches(".catalog-card")) {
-          syncCatalogCard(node, before.split(/\\s+/).includes("expanded"));
-        } else if (node.matches(".songs-toolbar")) {
-          syncToolbar(node, before.split(/\\s+/).includes("mobile-filters-open"));
-        } else if (node.matches(".community-comments")) {
-          const wasClosing = before.split(/\\s+/).includes("is-closing");
-          const isClosing = node.classList.contains("is-closing");
-          if (isClosing && !wasClosing) animatePanel(node, false, "block", true);
-          else if (wasClosing && !isClosing && !node.hidden) animatePanel(node, true, "block");
-        }
+      if (record.attributeName === "class" && !classChanges.has(node)) classChanges.set(node, record.oldValue || "");
+      if (record.attributeName === "hidden") hiddenChanges.add(node);
+    }
+    for (const [node, before] of classChanges) {
+      if (node.matches(".app-card")) syncHomeCard(node, before.split(" ").includes("home-card-expanded"));
+      else if (node.matches(".catalog-card")) syncCatalogCard(node, before.split(" ").includes("expanded"));
+      else if (node.matches(".songs-toolbar")) syncToolbar(node, before.split(" ").includes("mobile-filters-open"));
+      else if (node.matches(".community-comments")) {
+        const wasClosing = before.split(" ").includes("is-closing");
+        const isClosing = node.classList.contains("is-closing");
+        if (isClosing && !wasClosing) animatePanel(node, false, "block", true);
+        else if (wasClosing && !isClosing && !node.hidden) animatePanel(node, true, "block");
       }
-      if (record.attributeName === "hidden" && node.matches(".community-comments")) {
-        if (!node.hidden) animatePanel(node, true, "block");
-      }
+    }
+    for (const node of hiddenChanges) {
+      if (node.matches(".community-comments") && !node.hidden) animatePanel(node, true, "block");
     }
   });
   observer.observe(document.documentElement, {
