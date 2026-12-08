@@ -17,6 +17,7 @@
       panel.classList.remove("disclosure-motion-visible");
       if (panel.classList.contains("community-comments")) panel.hidden = true;
     }
+    animation.cancel();
   }
 
   function animatePanel(panel, open, display = "grid", hideAfter = false) {
