@@ -234,6 +234,36 @@ async function runMobile() {
 }
 
 
+async function runAccordionDisclosure(viewport, label) {
+  const page = await browser.newPage({ viewport });
+  await page.goto('http://127.0.0.1:4173/#home', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => {
+    const fixture = document.createElement('section');
+    fixture.className = 'accordion-panel';
+    fixture.innerHTML = '<button class="accordion-item">第一個項目</button><button class="accordion-item">第二個項目</button><button class="accordion-item">第三個項目</button>';
+    window.__accordionMotion = { parent: [], children: [] };
+    fixture.addEventListener('animationstart', event => {
+      if (event.target === fixture) window.__accordionMotion.parent.push(event.animationName);
+      else window.__accordionMotion.children.push(event.animationName);
+    });
+    document.body.append(fixture);
+  });
+  await page.waitForTimeout(360);
+  const motion = await page.evaluate(() => ({
+    ...window.__accordionMotion,
+    parentAnimations: document.querySelector('.accordion-panel').getAnimations().map(item => item.animationName || ''),
+    childAnimations: [...document.querySelectorAll('.accordion-item')].flatMap(item => item.getAnimations().map(animation => animation.animationName || ''))
+  }));
+  record(label + ': accordion uses one parent entrance only',
+    motion.parent.filter(name => name === 'ui-expand-in').length === 1 &&
+    motion.parent.length === 1 &&
+    motion.children.length === 0 &&
+    motion.parentAnimations.length === 0 &&
+    motion.childAnimations.length === 0,
+    motion);
+  await page.close();
+}
+
 async function runCommunityDisclosure() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.goto('http://127.0.0.1:4173/#home', { waitUntil: 'domcontentloaded' });
@@ -269,6 +299,8 @@ async function runCommunityDisclosure() {
 
 try {
   await runDesktop();
+  await runAccordionDisclosure({ width: 1280, height: 900 }, 'desktop');
+  await runAccordionDisclosure({ width: 390, height: 844 }, 'mobile');
   await runCommunityDisclosure();
   await runMobile();
   console.log(JSON.stringify({ results, failures }, null, 2));
