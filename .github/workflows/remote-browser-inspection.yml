@@ -87,13 +87,13 @@ jobs:
           const url = 'http://127.0.0.1:4173/#game-tools';
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
           await page.waitForTimeout(12000);
-          await page.waitForFunction(() => window.__uiMotionAutoAnimateLoaded === true, null, { timeout: 15000 });
+          await page.waitForFunction(() => window.__disclosureMotionReady === true, null, { timeout: 15000 });
           const motionSupport = await page.evaluate(() => ({
-            autoAnimateLoaded: window.__uiMotionAutoAnimateLoaded === true,
-            detailsTransition: CSS.supports('selector(details::details-content)')
+            disclosureMotionReady: window.__disclosureMotionReady === true,
+            webAnimationsAvailable: typeof Element.prototype.animate === 'function'
           }));
-          if (!motionSupport.autoAnimateLoaded || !motionSupport.detailsTransition) {
-            throw new Error('UI motion runtime did not initialize: ' + JSON.stringify(motionSupport));
+          if (!motionSupport.disclosureMotionReady || !motionSupport.webAnimationsAvailable) {
+            throw new Error('Disclosure motion controller did not initialize: ' + JSON.stringify(motionSupport));
           }
           await fs.writeFile('browser-output/motion-report.json', JSON.stringify(motionSupport, null, 2));
           await page.screenshot({ path: 'browser-output/initial.png' });
