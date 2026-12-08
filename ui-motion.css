@@ -1,7 +1,7 @@
 /*
  * Site-wide motion layer.
  * Covers every interactive reveal surface currently used across all pages:
- * native dialogs, search/chart overlays, popovers/custom selects, accordions,
+ * native dialogs, search/chart overlays, popovers and custom selects,
  * mobile filters/sheets, and dynamically refreshed workspace panels.
  */
 :root {
@@ -241,41 +241,5 @@ dialog[open]::backdrop {
     animation: none !important;
     transition: none !important;
     transform: none !important;
-  }
-}
-
-
-/* Mobile disclosure stability: avoid combining Web Animations transforms
-   with CSS layout transitions on iOS/WebKit. */
-@media (max-width: 640px) {
-  .songs-toolbar > label:not(.songs-search) {
-    display: flex !important;
-    opacity: 0;
-    visibility: hidden;
-    max-height: 0;
-    overflow: hidden;
-    transform: none !important;
-    clip-path: none !important;
-    filter: none !important;
-    transition:
-      opacity 220ms ease,
-      max-height 300ms cubic-bezier(.22,.78,.24,1),
-      margin 300ms cubic-bezier(.22,.78,.24,1),
-      visibility 220ms ease;
-    will-change: opacity, max-height;
-  }
-  .songs-toolbar.mobile-filters-open > label:not(.songs-search) {
-    opacity: 1;
-    visibility: visible;
-    max-height: 90px;
-    transform: none !important;
-    animation: none !important;
-  }
-  .songs-toolbar.mobile-filters-closing > label:not(.songs-search) {
-    opacity: 0;
-    visibility: hidden;
-    max-height: 0;
-    animation: none !important;
-    pointer-events: none;
   }
 }
