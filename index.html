@@ -564,19 +564,6 @@ button{
   transform:translateY(-1px);
 }
 
-/* expanding panels */
-.accordion-panel,.home-accordion-panel{
-  overflow:hidden;
-  transform-origin:top center;
-}
-.accordion-panel.closing,.home-accordion-panel.closing{
-  animation:accordionOut .18s var(--ios-ease) both;
-  pointer-events:none;
-}
-@keyframes accordionOut{
-  from{opacity:1;transform:translateY(0);max-height:500px}
-  to{opacity:0;transform:translateY(-4px);max-height:0}
-}
 
 
 /* arrows have a little physical movement */
@@ -1481,10 +1468,11 @@ html.low-performance .bottom-bar .tab-indicator{
 <link rel="stylesheet" href="unit-theme-system.css?v=20261205-unit-theme-system-v1">
 <link rel="stylesheet" href="song-lyrics.css?v=20261206-community-lyrics-v1">
 <link rel="stylesheet" href="mobile-interactions.css?v=20261208-mobile-disclosure-fix-v1">
-<link rel="stylesheet" href="ui-motion.css?v=20261208-disclosure-rebuild-v1">
+<link rel="stylesheet" href="ui-motion.css?v=20261208-disclosure-cleanup-v2">
+<link rel="stylesheet" href="disclosure-motion.css?v=20261208-disclosure-rebuild-v2">
 <script src="language.js?v=20261207-select-entry-motion-v3"></script>
-<script type="module" src="ui-motion-runtime.js?v=20261208-disclosure-rebuild-v1"></script>
 <script type="module" src="app-shell.js?v=20261205-bottom-nav-indicator-slide-v1"></script>
+<script type="module" src="disclosure-motion.js?v=20261208-disclosure-rebuild-v2"></script>
 <script type="module" src="mobile-interactions.js?v=20261208-css-only-filter-motion-v1"></script>
 <script type="module" src="player-lookup.js?v=20261206-remove-song-best-records-v1"></script>
 <script type="module" src="honor-search.js?v=20261206-honor-search-v1"></script>
