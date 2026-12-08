@@ -190,9 +190,8 @@
     if (search) search.insertAdjacentElement("afterend", toggle);
     else toolbar.prepend(toggle);
     let closingTimer = 0;
-    // Let the shared CSS disclosure handle layout and opacity together.
-    // The previous WAAPI scaleY + clip-path animation competed with the
-    // max-height transition and produced a one-frame flash at completion.
+    // The dedicated disclosure controller owns height and opacity animation.
+    // This handler only updates the open state and cancels stale close timers.
     toggle.addEventListener("click", () => {
       const expanded = toggle.getAttribute("aria-expanded") === "true";
       if (expanded) {
