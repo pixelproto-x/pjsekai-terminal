@@ -1,37 +1,48 @@
-/* Motion runtime: AutoAnimate for DOM list changes + native reversible disclosures. */
+/* Motion runtime: animate list-item changes only; disclosure containers own their
+   own entrance/exit motion. Never attach AutoAnimate to a page/panel whose
+   children are replaced wholesale by render functions. */
 (async () => {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   if (reduced.matches) return;
 
-  // AutoAnimate is pinned to a tested release. The page remains functional if
-  // the optional animation module cannot be reached (e.g. offline/CDN blocked).
   try {
     const { autoAnimate } = await import("https://cdn.jsdelivr.net/npm/@formkit/auto-animate@0.11.0/index.mjs");
     window.__uiMotionAutoAnimateLoaded = typeof autoAnimate === "function";
+    // Only stable list hosts are eligible. Broad containers such as #gtPanel,
+    // .player-workspace-panel and .honor-search-panel also contain disclosure
+    // surfaces and are frequently rebuilt; animating both levels caused the
+    // same reveal to appear to run twice.
     const targets = [
-      "#gtPanel", ".player-workspace-panel", ".honor-search-panel",
-      "#playerLookupResults", "#honorSearchResults", ".honor-search-list",
-      ".saved-player-list", ".player-history-list", "#playerCompareResult",
-      ".community-feed", ".community-comments", "#songPlaylistList",
-      ".gt-cards", ".gt-saved-teams"
+      ".community-feed",
+      ".community-comments",
+      "#songPlaylistList",
+      ".gt-cards",
+      ".gt-saved-teams",
+      ".saved-player-list",
+      ".player-history-list",
+      ".honor-search-list"
     ];
+    const selector = targets.join(",");
     const attach = root => {
-      targets.forEach(selector => {
-        root.querySelectorAll?.(selector).forEach(el => {
-          if (el.dataset.autoMotionReady === "1") return;
-          el.dataset.autoMotionReady = "1";
-          autoAnimate(el, { duration: 220, easing: "cubic-bezier(.22,.78,.24,1)", disrespectUserMotionPreference: false });
-        });
+      if (!root) return;
+      if (root.matches?.(selector)) attachOne(root);
+      root.querySelectorAll?.(selector).forEach(attachOne);
+    };
+    const attachOne = el => {
+      if (el.dataset.autoMotionReady === "1") return;
+      el.dataset.autoMotionReady = "1";
+      autoAnimate(el, {
+        duration: 220,
+        easing: "cubic-bezier(.22,.78,.24,1)",
+        disrespectUserMotionPreference: false
       });
     };
+
     attach(document);
     new MutationObserver(records => {
       for (const record of records) {
         for (const node of record.addedNodes) {
-          if (node.nodeType === 1) {
-            if (node.matches?.(targets.join(","))) attach(node.parentElement || document);
-            attach(node);
-          }
+          if (node.nodeType === 1) attach(node);
         }
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
