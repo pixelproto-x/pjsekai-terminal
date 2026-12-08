@@ -363,29 +363,6 @@ details > summary {
 /* Mobile disclosure stability: avoid combining Web Animations transforms
    with CSS layout transitions on iOS/WebKit. */
 @media (max-width: 640px) {
-  .accordion-panel:not(.closing),
-  .home-accordion-panel:not(.closing) {
-    animation: ui-expand-in 260ms ease both !important;
-    transform: none !important;
-    clip-path: none !important;
-    filter: none !important;
-    will-change: opacity;
-  }
-  /* One entrance per disclosure: animate the panel, never its child rows. */
-  .accordion-item,
-  .home-accordion-item {
-    animation: none !important;
-    transform: none !important;
-    clip-path: none !important;
-    filter: none !important;
-    will-change: auto;
-  }
-  .accordion-panel.closing,
-  .home-accordion-panel.closing {
-    animation: ui-expand-out 180ms ease both !important;
-    transform: none !important;
-    clip-path: none !important;
-  }
   .songs-toolbar > label:not(.songs-search) {
     display: flex !important;
     opacity: 0;
