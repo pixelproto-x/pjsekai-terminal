@@ -59,6 +59,9 @@
   padding: 0;
   border-top: 0;
 }
+.community-disclosure .community-comments > * {
+  margin-block: 0;
+}
 
 /* The song filter content is always visible on desktop; Shutters owns its mobile reveal. */
 @media (min-width: 641px) {
