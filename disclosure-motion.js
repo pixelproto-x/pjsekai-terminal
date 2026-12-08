@@ -13,6 +13,7 @@
     panel.style.removeProperty("height");
     panel.style.removeProperty("overflow");
     panel.style.removeProperty("opacity");
+    panel.style.removeProperty("display");
     if (hideAfter || !open) {
       panel.classList.remove("disclosure-motion-visible");
       if (panel.classList.contains("community-comments")) panel.hidden = true;
