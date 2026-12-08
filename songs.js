@@ -14,7 +14,7 @@ const STORAGE = {
   playHistory: "pjskSongPlayHistoryV1",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
@@ -434,6 +434,9 @@ async function loadMvDatabase(region = $("#songRegion").value) {
         return response.json();
       })),
     ]);
+    const playlistAvailable = playlistResult.status === "fulfilled" && Array.isArray(playlistResult.value?.songs);
+    const originalsAvailable = originalsResult.status === "fulfilled" && Array.isArray(originalsResult.value);
+    if (!playlistAvailable && !originalsAvailable) throw new Error("MV 影片索引與官方原曲資料都無法載入");
     const durationByVideoId = new Map();
     for (const result of [officialDurationResult, originalDurationResult]) {
       if (result.status !== "fulfilled" || !Array.isArray(result.value?.videos)) continue;
@@ -477,12 +480,17 @@ async function loadMvDatabase(region = $("#songRegion").value) {
     if (region !== $("#songRegion").value) return grouped;
     state.mvBySong = grouped;
     state.mvDataLoaded = true;
+    state.mvLoadError = "";
     if (songsLoaded) renderSongs();
     return grouped;
-  })().catch(() => {
+  })().catch((error) => {
     if (region === $("#songRegion").value) {
       state.mvDataLoaded = false;
-      if (songsLoaded) $("#songDataStatus").textContent += "；MV 資料暫時無法載入";
+      state.mvLoadError = error?.message || "MV 資料暫時無法載入";
+      if (songsLoaded) {
+        $("#songDataStatus").textContent = "MV 資料暫時無法載入，可點擊歌曲卡片中的重試按鈕。";
+        renderSongs();
+      }
     }
     mvLoadPromises.delete(region);
     return null;
@@ -492,6 +500,11 @@ async function loadMvDatabase(region = $("#songRegion").value) {
 }
 function renderSongMv(song) {
   const videos = state.mvBySong.get(Number(song.id)) || [];
+  if (!videos.length && !state.mvDataLoaded) {
+    return state.mvLoadError
+      ? '<div class="song-mv-section"><span class="song-mv-unavailable">MV 資料載入失敗</span><button type="button" class="song-mv-retry" data-action="mv-retry">重新載入</button></div>'
+      : '<div class="song-mv-section"><span class="song-mv-unavailable">正在載入 MV 資料……</span></div>';
+  }
   if (!videos.length) return '<div class="song-mv-section"><span class="song-mv-unavailable">尚未找到可用的 MV 連結</span></div>';
   const links = videos.map((video) => {
     const url = normalizeMvUrl(video.url);
@@ -515,9 +528,10 @@ function renderSongs() {
     const levelRange = $("#songLevel").value;
     const difficulty = $("#songDifficulty").value;
     const [minLevel, maxLevel] = levelRange ? levelRange.split("-").map(Number) : [0, 99];
-    const charts = levelRange
-      ? allCharts.filter((chart) => Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel && (!difficulty || chart.musicDifficulty === difficulty))
-      : allCharts;
+    const charts = allCharts.filter((chart) =>
+      (!difficulty || chart.musicDifficulty === difficulty) &&
+      (!levelRange || (Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel))
+    );
     const chartMarkup = charts.map((chart) => {
       const difficulty = String(chart.musicDifficulty || "").toLowerCase();
       return '<button type="button" class="song-difficulty difficulty-' + escapeHTML(difficulty) + '" data-action="chart" data-chart-difficulty="' + escapeHTML(difficulty) + '" aria-label="查看 ' + escapeHTML(difficultyNames[difficulty] || difficulty) + ' ' + escapeHTML(chart.playLevel) + ' 譜面">' + escapeHTML(difficultyNames[difficulty] || difficulty.toUpperCase()) + ' <strong>' + escapeHTML(chart.playLevel) + '</strong></button>';
@@ -653,9 +667,13 @@ catch { $("#songSearch").value = ""; }
 $("#songDifficulty").value = savedSongView.difficulty || "";
 $("#songLevel").value = savedSongView.level || "";
 $("#songSort").value = savedSongView.sort || "title";
-state.filter = ["all", "favorites"].includes(savedSongView.filter) ? savedSongView.filter : "all";
-state.randomId = Number.isFinite(Number(savedSongView.randomId)) && savedSongView.randomId !== null ? Number(savedSongView.randomId) : null;
 state.playlistFilterIds = Array.isArray(savedSongView.playlistFilterIds) ? new Set(savedSongView.playlistFilterIds) : null;
+state.filter = ["all", "favorites"].includes(savedSongView.filter)
+  ? savedSongView.filter
+  : savedSongView.filter === "playlist" && state.playlistFilterIds
+    ? "playlist"
+    : "all";
+state.randomId = Number.isFinite(Number(savedSongView.randomId)) && savedSongView.randomId !== null ? Number(savedSongView.randomId) : null;
 syncSongFilterButtons();
 window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
 $("#songRegion").addEventListener("change", () => {
@@ -701,6 +719,14 @@ $("#songRandom").addEventListener("click", () => {
 $("#songList").addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
+  if (button.dataset.action === "mv-retry") {
+    const region = $("#songRegion").value;
+    state.mvLoadError = "";
+    mvLoadPromises.delete(region);
+    renderSongs();
+    loadMvDatabase(region);
+    return;
+  }
   const card = button.closest("[data-song-id]");
   const songId = Number(card?.dataset.songId);
   if (!songId) return;
@@ -779,9 +805,13 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   $("#songDifficulty").value = cloudView.difficulty || "";
   $("#songLevel").value = cloudView.level || "";
   $("#songSort").value = cloudView.sort || "title";
-  state.filter = ["all", "favorites", "playlist"].includes(cloudView.filter) ? cloudView.filter : "all";
-  state.randomId = Number.isFinite(Number(cloudView.randomId)) && cloudView.randomId !== null ? Number(cloudView.randomId) : null;
   state.playlistFilterIds = Array.isArray(cloudView.playlistFilterIds) ? new Set(cloudView.playlistFilterIds) : null;
+  state.filter = ["all", "favorites"].includes(cloudView.filter)
+    ? cloudView.filter
+    : cloudView.filter === "playlist" && state.playlistFilterIds
+      ? "playlist"
+      : "all";
+  state.randomId = Number.isFinite(Number(cloudView.randomId)) && cloudView.randomId !== null ? Number(cloudView.randomId) : null;
   syncSongFilterButtons();
   if (cloudRegion !== $("#songRegion").value) {
     $("#songRegion").value = cloudRegion;
