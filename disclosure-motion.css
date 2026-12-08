@@ -16,8 +16,7 @@
 .accordion-panel,
 .home-accordion-panel,
 .community-comments,
-.songs-toolbar > label:not(.songs-search),
-details::details-content {
+.songs-toolbar > label:not(.songs-search) {
   animation: none !important;
   transition: none !important;
 }
