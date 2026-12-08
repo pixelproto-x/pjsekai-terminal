@@ -442,7 +442,7 @@ jobs:
           await songsPage.waitForSelector('#songList [data-song-lyrics-open="1"]', { timeout: 15000 });
           await songsPage.waitForSelector('#songList [data-song-lyrics-open="2"]', { timeout: 15000 });
           await songsPage.locator('#songList [data-song-lyrics-open="1"]').click();
-          await songsPage.locator('#songList [data-song-lyrics-open="2"]').click();
+          await songsPage.locator('#songList [data-song-lyrics-open="2"]').evaluate(button => button.click());
           await songsPage.waitForFunction(() => document.querySelector('#songLyricsTitle')?.textContent === 'CI Song Beta' && document.querySelector('.song-lyrics-japanese')?.textContent === 'Beta lyric', null, { timeout: 10000 });
           await songsPage.waitForTimeout(550);
           const lyricsRaceState = await songsPage.evaluate(() => ({ title: document.querySelector('#songLyricsTitle')?.textContent, lyric: document.querySelector('.song-lyrics-japanese')?.textContent }));
