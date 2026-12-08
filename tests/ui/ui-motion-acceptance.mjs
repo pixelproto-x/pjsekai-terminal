@@ -12,24 +12,50 @@ const record = (name, passed, details = {}) => {
 async function beginVisualMotionCapture(page, selector) {
   await page.evaluate(selector => {
     window.__uiMotionCapture = { samples: [], done: false };
-    const started = performance.now();
-    const frame = () => {
-      const element = document.querySelector(selector);
-      if (element) {
+    let started = false;
+    let startedAt = 0;
+    let element = null;
+    const capture = node => {
+      if (started || !(node instanceof Element)) return;
+      started = true;
+      element = node;
+      startedAt = performance.now();
+      const frame = () => {
         const style = getComputedStyle(element);
         const rect = element.getBoundingClientRect();
         window.__uiMotionCapture.samples.push({
-        opacity: Number(style.opacity),
-        transform: style.transform,
-        clipPath: style.clipPath,
-        height: Math.round(rect.height * 100) / 100,
+          opacity: Number(style.opacity),
+          transform: style.transform,
+          clipPath: style.clipPath,
+          height: Math.round(rect.height * 100) / 100,
           animationCount: element.getAnimations().length
         });
-      }
-      if (performance.now() - started < 360) requestAnimationFrame(frame);
-      else window.__uiMotionCapture.done = true;
+        if (performance.now() - startedAt < 360) requestAnimationFrame(frame);
+        else {
+          document.removeEventListener('animationstart', onMotion, true);
+          document.removeEventListener('transitionrun', onMotion, true);
+          window.__uiMotionCapture.done = true;
+        }
+      };
+      requestAnimationFrame(frame);
     };
-    requestAnimationFrame(frame);
+    const onMotion = event => {
+      if (event.target instanceof Element && event.target.matches(selector)) capture(event.target);
+    };
+    document.addEventListener('animationstart', onMotion, true);
+    document.addEventListener('transitionrun', onMotion, true);
+    const poll = () => {
+      if (started) return;
+      const candidate = document.querySelector(selector);
+      if (candidate && candidate.getBoundingClientRect().height > 0) capture(candidate);
+      else if (performance.now() - startedAt > 1300) {
+        document.removeEventListener('animationstart', onMotion, true);
+        document.removeEventListener('transitionrun', onMotion, true);
+        window.__uiMotionCapture.done = true;
+      } else requestAnimationFrame(poll);
+    };
+    startedAt = performance.now();
+    requestAnimationFrame(poll);
   }, selector);
 }
 
