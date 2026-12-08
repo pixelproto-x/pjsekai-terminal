@@ -175,3 +175,88 @@
   .mobile-more-sheet { max-height: min(70dvh, 360px); overflow-y: auto; }
   body { padding-bottom: 64px; }
 }
+
+/* Use the same six-unit design tokens as desktop. Mobile changes geometry,
+   not the selected theme's palette, surfaces, borders or typography. */
+@media (max-width: 640px) {
+  body[data-sekai-theme] {
+    --ink: var(--unit-ink);
+    --muted: var(--unit-muted);
+    --line: var(--unit-line);
+    --panel: var(--unit-control-bg);
+    --panel-solid: var(--unit-card-bg);
+    --violet: var(--unit-accent);
+  }
+
+  body[data-sekai-theme] .mobile-nav {
+    background: var(--unit-nav-bg);
+    border: var(--unit-nav-border);
+    border-radius: var(--unit-nav-radius);
+    box-shadow: var(--unit-nav-shadow);
+  }
+
+  body[data-sekai-theme] .mobile-nav-item {
+    color: var(--unit-muted);
+    border-radius: var(--unit-indicator-radius);
+  }
+
+  body[data-sekai-theme] .mobile-nav-item.active {
+    color: var(--unit-accent);
+    background: var(--unit-indicator-bg);
+    box-shadow: var(--unit-indicator-shadow);
+  }
+
+  body[data-sekai-theme] .mobile-nav-item:active {
+    filter: brightness(.96);
+  }
+
+  body[data-sekai-theme] .mobile-more-sheet {
+    background: var(--unit-card-bg);
+    color: var(--unit-ink);
+    border: var(--unit-card-border);
+    border-radius: var(--unit-card-radius);
+    box-shadow: var(--unit-card-shadow);
+  }
+
+  body[data-sekai-theme] .mobile-sheet-handle {
+    background: var(--unit-muted);
+    opacity: .42;
+  }
+
+  body[data-sekai-theme] .mobile-sheet-heading span,
+  body[data-sekai-theme] .mobile-more-link small {
+    color: var(--unit-muted);
+  }
+
+  body[data-sekai-theme] .mobile-sheet-close {
+    background: var(--unit-control-bg);
+    color: var(--unit-ink);
+    border: 1px solid var(--unit-line);
+  }
+
+  body[data-sekai-theme] .mobile-more-link {
+    background: var(--unit-control-bg);
+    color: var(--unit-ink);
+    border: 1px solid var(--unit-line);
+    border-radius: var(--unit-control-radius);
+  }
+
+  body[data-sekai-theme] .mobile-more-link-icon {
+    background: var(--unit-indicator-bg);
+    color: var(--unit-accent);
+    border: 1px solid var(--unit-line);
+  }
+
+  body[data-sekai-theme] .mobile-more-link.active {
+    background: var(--unit-indicator-bg);
+    border-color: var(--unit-accent);
+  }
+
+  body[data-sekai-theme] .mobile-filter-toggle {
+    background: var(--unit-control-bg);
+    color: var(--unit-ink);
+    border: var(--unit-control-border);
+    border-radius: var(--unit-control-radius);
+  }
+}
+
