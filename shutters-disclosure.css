@@ -62,13 +62,13 @@
 
 /* The song filter content is always visible on desktop; Shutters owns its mobile reveal. */
 @media (min-width: 641px) {
-  .mobile-filter-disclosure .shutters-content {
-    grid-template-rows: 1fr !important;
-    transition: none !important;
-  }
+  .mobile-filter-disclosure,
+  .mobile-filter-disclosure .shutters-content,
   .mobile-filter-disclosure .shutters-body {
-    opacity: 1 !important;
-    transition: none !important;
+    display: contents !important;
+  }
+  .mobile-filter-disclosure .shutters-header {
+    display: none !important;
   }
 }
 @media (max-width: 640px) {
