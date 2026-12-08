@@ -194,13 +194,11 @@ details > summary {
     visibility: visible;
     max-height: 90px;
     transform: translateY(0);
-    animation: ui-expand-in .30s var(--ui-motion-pop) both;
   }
   .songs-toolbar.mobile-filters-closing > label:not(.songs-search) {
-    opacity: 1;
-    visibility: visible;
-    max-height: 90px;
-    animation: ui-expand-out .30s var(--ui-motion-ease) both;
+    opacity: 0;
+    visibility: hidden;
+    max-height: 0;
     pointer-events: none;
   }
   .songs-toolbar.mobile-filters-open > label:nth-of-type(2) { transition-delay: 15ms; }
@@ -408,13 +406,13 @@ details > summary {
     visibility: visible;
     max-height: 90px;
     transform: none !important;
-    animation: ui-expand-in 260ms ease both !important;
+    animation: none !important;
   }
   .songs-toolbar.mobile-filters-closing > label:not(.songs-search) {
-    opacity: 1;
-    visibility: visible;
-    max-height: 90px;
-    animation: ui-expand-out 220ms ease both !important;
+    opacity: 0;
+    visibility: hidden;
+    max-height: 0;
+    animation: none !important;
     pointer-events: none;
   }
 }
