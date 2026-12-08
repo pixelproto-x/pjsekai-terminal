@@ -133,7 +133,7 @@ dialog[open]::backdrop {
 
 /* Disclosure surfaces are controlled only by disclosure-motion.js. */
 
-/* Dynamic list motion is handled by the AutoAnimate runtime. */
+/* Dynamic list item transitions are intentionally disabled; disclosure motion has its own controller. */
 
 /* Shared entrance motion. */
 @keyframes ui-backdrop-in {
