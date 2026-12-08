@@ -174,6 +174,146 @@ async function fetchChartScore(musicId, difficulty, region) {
   return task;
 }
 
+const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0 };
+function chartViewportElements() {
+  return {
+    wrap: $("#songChartContentWrap", chartViewerModal),
+    content: $("#songChartContent", chartViewerModal),
+    svg: $("#songChartContent svg", chartViewerModal),
+    zoom: $("#songChartZoom", chartViewerModal),
+  };
+}
+function updateChartViewport() {
+  if (!chartViewerModal) return;
+  const { svg, content, zoom } = chartViewportElements();
+  if (!svg || !content) return;
+  const { scale, x, y } = chartViewportState;
+  svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ")";
+  if (zoom) zoom.textContent = Math.round(scale / Math.max(chartViewportState.fitScale, 0.001) * 100) + "%";
+}
+function fitChartToViewport() {
+  const { wrap, content, svg } = chartViewportElements();
+  if (!wrap || !content || !svg) return;
+  const viewBox = (svg.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
+  const width = Number(svg.getAttribute("width")) || viewBox[2] || svg.getBBox().width;
+  const height = Number(svg.getAttribute("height")) || viewBox[3] || svg.getBBox().height;
+  if (!width || !height) return;
+  chartViewportState.svgWidth = width;
+  chartViewportState.svgHeight = height;
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.style.width = width + "px";
+  svg.style.height = height + "px";
+  const inset = 24;
+  const availableWidth = Math.max(80, wrap.clientWidth - inset);
+  const availableHeight = Math.max(80, wrap.clientHeight - inset);
+  const fit = Math.min(availableWidth / width, availableHeight / height);
+  chartViewportState.fitScale = Math.min(1, fit);
+  chartViewportState.minScale = Math.max(0.025, chartViewportState.fitScale * 0.5);
+  chartViewportState.scale = chartViewportState.fitScale;
+  chartViewportState.x = (wrap.clientWidth - width * chartViewportState.scale) / 2;
+  chartViewportState.y = (wrap.clientHeight - height * chartViewportState.scale) / 2;
+  content.style.width = "100%";
+  content.style.height = "100%";
+  content.style.minWidth = "0";
+  content.style.minHeight = "0";
+  updateChartViewport();
+}
+function zoomChartAt(nextScale, clientX, clientY) {
+  const { wrap } = chartViewportElements();
+  if (!wrap || !chartViewportState.svgWidth) return;
+  const rect = wrap.getBoundingClientRect();
+  const px = clientX == null ? wrap.clientWidth / 2 : clientX - rect.left;
+  const py = clientY == null ? wrap.clientHeight / 2 : clientY - rect.top;
+  const oldScale = chartViewportState.scale;
+  const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale, nextScale));
+  const ratio = scale / oldScale;
+  chartViewportState.x = px - (px - chartViewportState.x) * ratio;
+  chartViewportState.y = py - (py - chartViewportState.y) * ratio;
+  chartViewportState.scale = scale;
+  updateChartViewport();
+}
+function setupChartViewport() {
+  if (!chartViewerModal) return;
+  const { wrap } = chartViewportElements();
+  if (!wrap || wrap.dataset.zoomReady === "true") return;
+  wrap.dataset.zoomReady = "true";
+  chartViewerModal.querySelectorAll("[data-chart-zoom]").forEach(button => {
+    button.addEventListener("click", () => {
+      const action = button.dataset.chartZoom;
+      if (action === "fit") fitChartToViewport();
+      else zoomChartAt(chartViewportState.scale * (action === "in" ? 1.25 : 0.8));
+    });
+  });
+  wrap.addEventListener("wheel", event => {
+    event.preventDefault();
+    zoomChartAt(chartViewportState.scale * (event.deltaY < 0 ? 1.12 : 0.89), event.clientX, event.clientY);
+  }, { passive: false });
+  wrap.addEventListener("pointerdown", event => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    wrap.setPointerCapture?.(event.pointerId);
+    chartViewportState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (chartViewportState.pointers.size === 1) {
+      chartViewportState.dragging = true;
+      chartViewportState.lastPoint = { x: event.clientX, y: event.clientY };
+    } else if (chartViewportState.pointers.size === 2) {
+      const points = [...chartViewportState.pointers.values()];
+      chartViewportState.pinchDistance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+      chartViewportState.pinchScale = chartViewportState.scale;
+      chartViewportState.pinchMidpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+    }
+  });
+  wrap.addEventListener("pointermove", event => {
+    if (!chartViewportState.pointers.has(event.pointerId)) return;
+    event.preventDefault();
+    chartViewportState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (chartViewportState.pointers.size >= 2) {
+      const points = [...chartViewportState.pointers.values()];
+      const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+      const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+      const oldMidpoint = chartViewportState.pinchMidpoint;
+      zoomChartAt(chartViewportState.pinchScale * distance / Math.max(chartViewportState.pinchDistance, 1), midpoint.x, midpoint.y);
+      if (oldMidpoint) {
+        chartViewportState.x += midpoint.x - oldMidpoint.x;
+        chartViewportState.y += midpoint.y - oldMidpoint.y;
+      }
+      chartViewportState.pinchMidpoint = midpoint;
+      chartViewportState.pinchDistance = distance;
+      chartViewportState.pinchScale = chartViewportState.scale;
+      updateChartViewport();
+      return;
+    }
+    if (chartViewportState.dragging && chartViewportState.lastPoint) {
+      chartViewportState.x += event.clientX - chartViewportState.lastPoint.x;
+      chartViewportState.y += event.clientY - chartViewportState.lastPoint.y;
+      chartViewportState.lastPoint = { x: event.clientX, y: event.clientY };
+      updateChartViewport();
+    }
+  });
+  const endPointer = event => {
+    chartViewportState.pointers.delete(event.pointerId);
+    if (chartViewportState.pointers.size < 2) {
+      chartViewportState.pinchDistance = 0;
+      chartViewportState.pinchMidpoint = null;
+    }
+    if (!chartViewportState.pointers.size) {
+      chartViewportState.dragging = false;
+      chartViewportState.lastPoint = null;
+    } else {
+      const point = [...chartViewportState.pointers.values()][0];
+      chartViewportState.lastPoint = point;
+    }
+  };
+  wrap.addEventListener("pointerup", endPointer);
+  wrap.addEventListener("pointercancel", endPointer);
+  window.addEventListener("resize", () => {
+    if (!chartViewerModal || chartViewerModal.hidden) return;
+    const wasFitted = Math.abs(chartViewportState.scale - chartViewportState.fitScale) < 0.015;
+    if (wasFitted) requestAnimationFrame(fitChartToViewport);
+  });
+}
+
 function ensureChartViewerModal() {
   if (chartViewerModal) return chartViewerModal;
   chartViewerModal = document.createElement("div");
@@ -181,7 +321,13 @@ function ensureChartViewerModal() {
   chartViewerModal.hidden = true;
   chartViewerModal.innerHTML =
     '<section class="song-chart-dialog" role="dialog" aria-modal="true" aria-labelledby="songChartTitle">' +
-      '<header class="song-chart-header"><div><strong id="songChartTitle">譜面檢視</strong><small id="songChartSubtitle"></small></div>' +
+      '<header class="song-chart-header"><div class="song-chart-heading"><strong id="songChartTitle">譜面檢視</strong><small id="songChartSubtitle"></small></div>' +
+      '<div class="song-chart-controls" role="group" aria-label="譜面縮放控制">' +
+        '<button type="button" data-chart-zoom="out" aria-label="縮小譜面">−</button>' +
+        '<output id="songChartZoom" aria-live="polite">100%</output>' +
+        '<button type="button" data-chart-zoom="in" aria-label="放大譜面">＋</button>' +
+        '<button type="button" data-chart-zoom="fit" aria-label="完整顯示譜面">完整</button>' +
+      '</div>' +
       '<button type="button" class="song-chart-close" data-chart-close aria-label="關閉譜面">✕</button></header>' +
       '<div class="song-chart-content-wrap" id="songChartContentWrap">' +
         '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
@@ -190,6 +336,7 @@ function ensureChartViewerModal() {
       '<footer class="song-chart-footer"><span>譜面資料：官方 SUS 素材鏡像</span><span>SVG 繪製：本機 pjsekai-scores-rs WASM</span><span>音符素材：Moesekai (pjsk.moe)</span></footer>' +
     '</section>';
   document.body.append(chartViewerModal);
+  setupChartViewport();
   chartViewerModal.addEventListener("click", (event) => {
     if (event.target === chartViewerModal || event.target.closest("[data-chart-close]")) closeChartViewer();
   });
@@ -309,6 +456,7 @@ async function openChartViewer(song, chart) {
     mountChartSvg(svgText, content);
     content.hidden = false;
     loading.hidden = true;
+    requestAnimationFrame(() => fitChartToViewport());
     const sourceLabel = $(".song-chart-footer span:first-child", modal);
     if (sourceLabel) sourceLabel.textContent = score.sourceType === "svg"
       ? "譜面資料：Moesekai SVG 備援"
