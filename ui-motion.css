@@ -131,87 +131,7 @@ dialog[open]::backdrop {
   animation: ui-dropdown-in .19s var(--ui-motion-pop) both;
 }
 
-/* Homepage/catalog accordions and any details/summary disclosure. */
-.accordion-panel,
-.home-accordion-panel {
-  transform: none !important;
-  transform-origin: top center;
-}
-.accordion-panel:not(.closing),
-.home-accordion-panel:not(.closing) {
-  animation: ui-expand-in .30s var(--ui-motion-pop) both;
-}
-/* Native details content transitions animate in both directions on supporting browsers. */
-details::details-content {
-  display: block;
-  height: 0;
-  opacity: 0;
-  overflow: clip;
-  content-visibility: hidden;
-  transition:
-    height 240ms var(--ui-motion-ease),
-    opacity 180ms ease,
-    content-visibility 240ms allow-discrete;
-}
-details[open]::details-content {
-  height: auto;
-  opacity: 1;
-  content-visibility: visible;
-}
-@supports not selector(details::details-content) {
-  details[open] > :not(summary) {
-    transform-origin: top center;
-    animation: ui-expand-in .30s var(--ui-motion-pop) both;
-  }
-}
-details > summary {
-  cursor: pointer;
-}
-.catalog-card .arrow,
-.app-card .chev,
-.mobile-filter-chevron {
-  transition: transform var(--ui-motion-fast) var(--ui-motion-pop);
-}
-
-/* Mobile song filters: reveal each control smoothly instead of display:none popping. */
-@media (max-width: 640px) {
-  .songs-toolbar > label:not(.songs-search) {
-    display: flex;
-    opacity: 0;
-    visibility: hidden;
-    max-height: 0;
-    overflow: hidden;
-    transform: translateY(-5px);
-    transition:
-      opacity var(--ui-motion-fast) ease,
-      transform var(--ui-motion-fast) var(--ui-motion-pop),
-      max-height var(--ui-motion-normal) var(--ui-motion-ease),
-      margin var(--ui-motion-normal) var(--ui-motion-ease),
-      visibility var(--ui-motion-fast) ease;
-  }
-  .songs-toolbar.mobile-filters-open > label:not(.songs-search) {
-    opacity: 1;
-    visibility: visible;
-    max-height: 90px;
-    transform: translateY(0);
-  }
-  .songs-toolbar.mobile-filters-closing > label:not(.songs-search) {
-    opacity: 0;
-    visibility: hidden;
-    max-height: 0;
-    pointer-events: none;
-  }
-  .songs-toolbar.mobile-filters-open > label:nth-of-type(2) { transition-delay: 15ms; }
-  .songs-toolbar.mobile-filters-open > label:nth-of-type(3) { transition-delay: 30ms; }
-  .songs-toolbar.mobile-filters-open > label:nth-of-type(4) { transition-delay: 45ms; }
-
-  .mobile-more-overlay:not([hidden]) {
-    animation: ui-backdrop-in .24s ease both;
-  }
-  .mobile-more-sheet {
-    animation: ui-sheet-in .30s var(--ui-motion-pop) both;
-  }
-}
+/* Disclosure surfaces are controlled only by disclosure-motion.js. */
 
 /* Dynamic list motion is handled by the AutoAnimate runtime. */
 
@@ -227,13 +147,6 @@ details > summary {
 @keyframes ui-dropdown-in {
   from { opacity: 0; transform: translateY(-10px) scale(.975); }
   to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes ui-expand-in {
-  /* Keep disclosure panels on the normal layout layer. Transform animations
-     on these grid/flex children can flash when Chromium drops the animation
-     compositing layer at the final frame. */
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 @keyframes ui-sheet-in {
   from { opacity: .72; transform: translateY(28px); }
@@ -262,16 +175,6 @@ details > summary {
   [popover]:popover-open,
   .styled-select-menu:popover-open,
   .server-picker-menu:popover-open,
-  .accordion-panel,
-  .home-accordion-panel,
-  .accordion-panel:not(.closing),
-  .home-accordion-panel:not(.closing),
-  details::details-content,
-  details[open]::details-content,
-  details[open] > :not(summary),
-  .songs-toolbar > label:not(.songs-search),
-  .songs-toolbar.mobile-filters-open > label:not(.songs-search),
-  .songs-toolbar.mobile-filters-closing > label:not(.songs-search),
   .mobile-more-overlay:not([hidden]),
   .mobile-more-sheet,
   #gtPanel > *,
@@ -293,14 +196,6 @@ details > summary {
   animation: ui-dropdown-out .16s var(--ui-motion-ease) both;
   pointer-events: none;
 }
-.community-comments:not([hidden]) {
-  animation: ui-expand-in .22s var(--ui-motion-pop) both;
-  transform-origin: top center;
-}
-.community-comments.is-closing {
-  animation: ui-expand-out .22s var(--ui-motion-ease) both;
-  pointer-events: none;
-}
 .song-chart-modal.is-closing {
   animation: ui-backdrop-out .22s ease both;
   pointer-events: none;
@@ -316,17 +211,9 @@ details > summary {
   from { opacity: 1; transform: translateY(0) scale(1); }
   to { opacity: 0; transform: translateY(-8px) scale(.975); }
 }
-@keyframes ui-expand-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
 
 /* The legacy item stagger also used transform:none at its final frame.
    Fade-only keeps each child from switching compositing layers on completion. */
-@keyframes panelItemIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
 @keyframes ui-dialog-out {
   from { opacity: 1; transform: translateY(0) scale(1); }
   to { opacity: 0; transform: translateY(8px) scale(.985); }
@@ -347,8 +234,6 @@ details > summary {
 @media (prefers-reduced-motion: reduce) {
   .styled-select-menu.is-entering,
   .styled-select-menu.is-closing,
-  .community-comments:not([hidden]),
-  .community-comments.is-closing,
   .song-chart-modal.is-closing,
   .song-chart-modal.is-closing .song-chart-dialog,
   .mobile-more-overlay.is-closing,
