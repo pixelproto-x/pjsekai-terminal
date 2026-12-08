@@ -122,4 +122,5 @@
     attributeOldValue: true,
     attributeFilter: ["class", "hidden"]
   });
+  window.__disclosureMotionReady = true;
 })();
