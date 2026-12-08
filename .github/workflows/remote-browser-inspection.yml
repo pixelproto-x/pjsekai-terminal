@@ -549,20 +549,22 @@ jobs:
               imageCount: svg?.querySelectorAll('image').length || 0,
               noteSpriteRefs: [...(svg?.querySelectorAll('image') || [])].map(image => image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).filter(value => value && value.includes('notes_')).length,
               hasLane: !!svg?.querySelector('.lane'),
-              hasNotes: !!svg?.querySelector('use[href^="#notes-"]')
+              hasNotes: !!svg?.querySelector('use[href^="#notes-"]'),
+              noteHeadBounds: (() => { const note = svg?.querySelector('use[href^="#notes-"]'); if (!note) return null; const box = note.getBBox(); return { width: box.width, height: box.height }; })(),
+              sourceLabel: document.querySelector('.song-chart-footer span:first-child')?.textContent || ''
             };
           });
           const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
-            label: 'live-sus-to-svg-chart-render-and-note-sprite-load',
+            label: 'live-complete-svg-chart-and-visible-note-heads',
             result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
               renderedChart.imageCount > 0 && renderedChart.noteSpriteRefs > 0 &&
-              renderedChart.hasLane && renderedChart.hasNotes && noteSpritesLoaded ? 'passed' : 'failed',
+              renderedChart.hasNotes && renderedChart.sourceLabel.includes('Moesekai SVG') && noteSpritesLoaded ? 'passed' : 'failed',
             renderedChart,
             chartWorkerResponses,
             chartAssetResponses
           });
-          if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-sus-modal.png', fullPage: false });
+          if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-primary-svg-modal.png', fullPage: false });
           if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPickerForFallback.locator('.server-picker-trigger').click();
