@@ -75,7 +75,8 @@
   }
 
   function syncToolbar(toolbar, wasOpen) {
-    const open = toolbar.classList.contains("mobile-filters-open");
+    const open = toolbar.classList.contains("mobile-filters-open") &&
+      !toolbar.classList.contains("mobile-filters-closing");
     if (open === wasOpen) return;
     toolbar.querySelectorAll(":scope > label:not(.songs-search)").forEach(label => {
       animatePanel(label, open, "flex");
@@ -94,7 +95,10 @@
     for (const [node, before] of classChanges) {
       if (node.matches(".app-card")) syncHomeCard(node, before.split(" ").includes("home-card-expanded"));
       else if (node.matches(".catalog-card")) syncCatalogCard(node, before.split(" ").includes("expanded"));
-      else if (node.matches(".songs-toolbar")) syncToolbar(node, before.split(" ").includes("mobile-filters-open"));
+      else if (node.matches(".songs-toolbar")) {
+        const oldClasses = before.split(" ");
+        syncToolbar(node, oldClasses.includes("mobile-filters-open") && !oldClasses.includes("mobile-filters-closing"));
+      }
       else if (node.matches(".community-comments")) {
         const wasClosing = before.split(" ").includes("is-closing");
         const isClosing = node.classList.contains("is-closing");
