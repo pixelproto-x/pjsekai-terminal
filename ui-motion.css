@@ -152,6 +152,15 @@ dialog[open]::backdrop {
   from { opacity: .72; transform: translateY(28px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+@media (max-width: 640px) {
+  .mobile-more-overlay:not([hidden]) {
+    animation: ui-backdrop-in .24s ease both;
+  }
+  .mobile-more-sheet {
+    animation: ui-sheet-in .30s var(--ui-motion-pop) both;
+  }
+}
 @keyframes ui-content-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
