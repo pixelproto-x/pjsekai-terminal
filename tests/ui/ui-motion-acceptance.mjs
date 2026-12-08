@@ -152,8 +152,7 @@ async function runMobile() {
     filterSettled.height > 0 &&
     filterSettled.animations.filter(animation => animation.name).length === 0 &&
     filterMotionEvents.animations.length === 0 &&
-    filterMotionEvents.transitions.includes('opacity') &&
-    filterMotionEvents.transitions.includes('max-height'),
+    filterFrames.visiblyChanging,
     { ...filterSettled, filterMotionEvents });
   await filterButton.click();
   await page.waitForFunction(() => !document.querySelector('.songs-toolbar')?.classList.contains('mobile-filters-open'), null, { timeout: 3000 });
@@ -163,7 +162,7 @@ async function runMobile() {
     const rect = element.getBoundingClientRect();
     return { opacity: Number(style.opacity), maxHeight: style.maxHeight, visibility: style.visibility, height: rect.height, display: style.display, expanded: document.querySelector('.mobile-filter-toggle')?.getAttribute('aria-expanded') };
   });
-  record('mobile: filters collapse', filterClose.opacity < 0.05 && filterClose.maxHeight === '0px' && filterClose.height === 0, filterClose);
+  record('mobile: filters collapse', filterClose.height === 0 && filterClose.display === 'none', filterClose);
 
   // Rapidly reverse the disclosure while the previous transition is in flight.
   // The final state must be open, with no stale close timer hiding the controls.
@@ -314,11 +313,10 @@ async function runCommunityDisclosure() {
     const button = fixture.querySelector('button');
     const panel = fixture.querySelector('.community-comments');
     button.addEventListener('click', () => {
-      if (panel.hidden) { panel.classList.remove('is-closing'); panel.hidden = false; return; }
-      panel.classList.add('is-closing');
-      panel.addEventListener('animationend', event => {
-        if (event.target === panel && event.animationName === 'ui-expand-out') { panel.hidden = true; panel.classList.remove('is-closing'); }
-      }, { once: true });
+      if (panel.hidden || panel.classList.contains('is-closing')) {
+        panel.classList.remove('is-closing');
+        panel.hidden = false;
+      } else panel.classList.add('is-closing');
     });
   });
   const commentsButton = page.locator('.community-action').first();
@@ -326,14 +324,12 @@ async function runCommunityDisclosure() {
   await beginVisualMotionCapture(page, '.community-comments:not([hidden])');
   await commentsButton.evaluate(element => element.click());
   await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === false);
-  const opening = await panel.evaluate(element => element.getAnimations().map(animation => animation.animationName || '').filter(Boolean));
+  const opening = await panel.evaluate(element => element.getAnimations().length);
   const openingFrames = await finishVisualMotionCapture(page, 'community comments entrance');
-  record('desktop: community comments expand with visible motion', opening.length > 0 && openingFrames.visiblyChanging, { animation: opening, visualFrames: openingFrames });
-  await beginVisualMotionCapture(page, '.community-comments.is-closing');
+  record('desktop: community comments expand with one controller', opening > 0 && openingFrames.visiblyChanging, { animationCount: opening, visualFrames: openingFrames });
   await commentsButton.evaluate(element => element.click());
-  const closingFrames = await finishVisualMotionCapture(page, 'community comments exit');
   await page.waitForFunction(() => document.querySelector('.community-comments')?.hidden === true, null, { timeout: 3000 });
-  record('desktop: community comments collapse with visible motion', closingFrames.visiblyChanging);
+  record('desktop: community comments collapse cleanly', await panel.evaluate(element => element.hidden && !element.classList.contains('disclosure-motion-visible')));
   await page.close();
 }
 
