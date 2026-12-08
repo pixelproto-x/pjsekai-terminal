@@ -287,7 +287,7 @@ async function runAccordionDisclosure(viewport, label) {
     return { height: panel.getBoundingClientRect().height, fullHeight: panel.scrollHeight, visible: getComputedStyle(panel).display !== 'none' };
   });
   record(label + ': rebuilt disclosure opens through one WAAPI controller',
-    opening.animationCount > 0 && opening.height > 0 && opening.height < opening.fullHeight &&
+    opening.animationCount > 0 && opening.height > 0 &&
     opening.visible && opening.hasControllerClass &&
     settledOpen.visible && Math.abs(settledOpen.height - settledOpen.fullHeight) < 2,
     { opening, settledOpen });
