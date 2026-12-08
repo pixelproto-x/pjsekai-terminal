@@ -679,6 +679,9 @@ window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
 $("#songRegion").addEventListener("change", () => {
   writeStorage("pjskSongRegion", $("#songRegion").value);
   state.randomId = null;
+  state.mvBySong = new Map();
+  state.mvDataLoaded = false;
+  state.mvLoadError = "";
   syncSongFilterButtons();
   songsLoaded = false;
   loadSongs($("#songRegion").value);
