@@ -100,7 +100,7 @@ jobs:
             });
             const svgText = await response.text();
             const downloadMs = performance.now() - downloadStarted;
-            if (!response.ok || !/<svg\\b/i.test(svgText)) {
+            if (!response.ok || !/<svg\b/i.test(svgText)) {
               chartBenchmarks.push({ ...chart, status: response.status, downloadMs: Math.round(downloadMs), bytes: svgText.length, error: 'SVG endpoint did not return a chart' });
               continue;
             }
@@ -143,7 +143,7 @@ jobs:
                 rects: root.querySelectorAll('rect').length,
                 externalImageRefs: [...root.querySelectorAll('image')].filter(image => {
                   const href = image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
-                  return /^https:\\/\\//i.test(href);
+                  return /^https:\/\//i.test(href);
                 }).length
               };
               const host = document.createElement('div');
