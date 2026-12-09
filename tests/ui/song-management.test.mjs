@@ -99,7 +99,7 @@ assert.ok(js.includes("raw.githubusercontent.com"), "inline chart SVG sanitizer 
 assert.ok(js.includes("Moesekai (pjsk.moe)"), "chart viewer credits the public note sprite source");
 
 assert.ok(css.includes(".song-chart-content{width:max-content;min-width:100%"), "long charts keep their natural full-size width inside the scrollable viewer");
-assert.ok(css.includes(".song-chart-content svg{display:block;width:auto;height:auto;max-width:none}"), "chart SVG is not shrunk to fit the modal width");
+assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "full-size chart image layers are not shrunk to fit the modal width");
 
 assert.ok(js.includes("/api/chart-svg/"), "missing SUS charts fall back to the Moesekai SVG Worker proxy");
 assert.ok(js.includes("Moesekai SVG 備援"), "chart viewer labels the SVG fallback source");
