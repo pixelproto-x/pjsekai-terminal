@@ -368,6 +368,7 @@ function ensureChartViewerModal() {
 function closeChartViewer() {
   if (!chartViewerModal || chartViewerModal.hidden || chartViewerModal.classList.contains("is-closing")) return;
   chartRenderRequest += 1;
+  releaseChartTiles();
   document.body.classList.remove("song-chart-open");
   const finish = () => {
     chartViewerModal?.removeEventListener("animationend", onEnd);
@@ -544,6 +545,7 @@ async function mountChartSvg(svgText, target, requestId) {
 async function openChartViewer(song, chart) {
   const modal = ensureChartViewerModal();
   const requestId = ++chartRenderRequest;
+  releaseChartTiles();
   const title = $("#songChartTitle", modal);
   const subtitle = $("#songChartSubtitle", modal);
   const loading = $("#songChartLoading", modal);
