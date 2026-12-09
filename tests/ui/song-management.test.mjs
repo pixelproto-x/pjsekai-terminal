@@ -136,7 +136,7 @@ assert.match(js, /song-chart-hint/, "the viewer explains chart navigation gestur
 assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated styling");
 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
-assert.match(js, /progressive-png-tiles/, "the chart is displayed as progressively rendered PNG tiles");
+assert.match(js, /independent-svg-segments/, "charts with independent SVG sections use separate lightweight raster layers");
 assert.match(js, /new IntersectionObserver/, "only visible chart sections are rasterized initially");
 assert.match(js, /canvas\\.toBlob|canvas\.toBlob/, "each chart section is converted into a standalone PNG image");
 assert.ok(js.includes("viewBox: [vx, vy + top, vw, cropHeight]"), "each PNG tile renders only its own vertical section");
