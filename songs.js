@@ -112,6 +112,46 @@ const chartSpriteDataUrlCache = new Map();
 const chartScorePromises = new Map();
 const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
 
+const CHART_PNG_REGIONS = { jp: "jp", tw: "tc", en: "en", kr: "kr", cn: "cn" };
+async function fetchChartPng(musicId, difficulty, region, requestId) {
+  const selected = CHART_PNG_REGIONS[region] || "jp";
+  const candidates = [...new Set([selected, "jp"])];
+  for (const assetRegion of candidates) {
+    if (requestId !== chartRenderRequest) return null;
+    const paddedMusicId = String(Number(musicId)).padStart(4, "0");
+    const url = "https://storage.sekai.best/sekai-music-charts/" + assetRegion + "/" + paddedMusicId + "/" + difficulty + ".png";
+    const image = new Image();
+    image.decoding = "async";
+    image.fetchPriority = "high";
+    image.alt = "完整歌曲譜面";
+    image.draggable = false;
+    image.src = url;
+    try {
+      await image.decode();
+      if (requestId !== chartRenderRequest) return null;
+      if (!image.naturalWidth || !image.naturalHeight) continue;
+      return { image, url, assetRegion, sourceType: "png" };
+    } catch {
+      image.src = "";
+    }
+  }
+  return null;
+}
+function mountChartPng(chart, target, requestId) {
+  if (!chart?.image || requestId !== chartRenderRequest) return false;
+  const width = chart.image.naturalWidth;
+  const height = chart.image.naturalHeight;
+  const stack = document.createElement("div");
+  stack.className = "song-chart-raster-stack";
+  stack.dataset.chartRasterWidth = String(width);
+  stack.dataset.chartRasterHeight = String(height);
+  stack.dataset.chartRenderMode = "prebuilt-png";
+  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+  chart.image.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;max-width:none;";
+  stack.append(chart.image);
+  target.replaceChildren(stack);
+  return true;
+}
 async function fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion) {
   const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/" + String(Number(musicId)) + "/" + difficulty;
   try {
@@ -599,38 +639,48 @@ async function openChartViewer(song, chart) {
   }
   try {
     const region = $("#songRegion").value;
-    // Prefer the published full SVG sheet: it preserves the complete note
-    // artwork and avoids the undersized tap-note symbols in the local WASM path.
-    let score = await fetchChartSvgFallback(song.id, difficulty, SCORE_ASSET_REGIONS[region] || "jp");
+    // Sekai Viewer publishes pre-rendered chart PNGs on its asset CDN.
+    // Prefer those static images to bypass SVG parsing, sprite fetches and
+    // client-side rasterization; keep the existing SVG/SUS route as fallback.
+    let score = await fetchChartPng(song.id, difficulty, region, requestId);
     if (requestId !== chartRenderRequest) return;
-    let svgText = score?.svgText || "";
-    if (!score) {
-      loading.textContent = "正在取得官方 SUS 譜面…";
-      score = await fetchChartScore(song.id, difficulty, region);
+    let mounted = false;
+    if (score?.sourceType === "png") {
+      mounted = mountChartPng(score, content, requestId);
+    } else {
+      score = await fetchChartSvgFallback(song.id, difficulty, SCORE_ASSET_REGIONS[region] || "jp");
       if (requestId !== chartRenderRequest) return;
-      loading.textContent = "正在繪製備援譜面…";
-      svgText = score.svgText || "";
-      if (!svgText) {
-        const renderer = await import(CHART_RENDERER_MODULE);
-        svgText = await renderer.renderProjectSekaiChart({
-          susText: score.susText,
-          title: song.title,
-          difficulty,
-          playLevel: chart.playLevel,
-          musicId: song.id,
-        });
+      let svgText = score?.svgText || "";
+      if (!score) {
+        loading.textContent = "正在取得官方 SUS 譜面…";
+        score = await fetchChartScore(song.id, difficulty, region);
+        if (requestId !== chartRenderRequest) return;
+        loading.textContent = "正在繪製備援譜面…";
+        svgText = score.svgText || "";
+        if (!svgText) {
+          const renderer = await import(CHART_RENDERER_MODULE);
+          svgText = await renderer.renderProjectSekaiChart({
+            susText: score.susText,
+            title: song.title,
+            difficulty,
+            playLevel: chart.playLevel,
+            musicId: song.id,
+          });
+        }
       }
+      if (requestId !== chartRenderRequest) return;
+      mounted = await mountChartSvg(svgText, content, requestId);
     }
-    if (requestId !== chartRenderRequest) return;
-    const mounted = await mountChartSvg(svgText, content, requestId);
     if (!mounted || requestId !== chartRenderRequest) return;
     content.hidden = false;
     loading.hidden = true;
     requestAnimationFrame(() => fitChartToViewport());
     const sourceLabel = $(".song-chart-footer span:first-child", modal);
-    if (sourceLabel) sourceLabel.textContent = score.sourceType === "svg"
-      ? "譜面資料：Moesekai SVG 備援"
-      : "譜面資料：" + (score.assetRegion === "jp" ? "日服" : REGION_NAMES[score.assetRegion] || score.assetRegion) + "官方素材鏡像";
+    if (sourceLabel) sourceLabel.textContent = score.sourceType === "png"
+      ? "譜面資料：Sekai Viewer 預繪 PNG"
+      : score.sourceType === "svg"
+        ? "譜面資料：Moesekai SVG 備援"
+        : "譜面資料：" + (score.assetRegion === "jp" ? "日服" : REGION_NAMES[score.assetRegion] || score.assetRegion) + "官方素材鏡像";
   } catch (error) {
     if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
