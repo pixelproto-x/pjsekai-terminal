@@ -193,7 +193,7 @@ function renderDocument(doc, entry, serverLocale, requestId) {
     const controls = [];
     if (renditions.length > 1) controls.push('<label>演唱版本（不同歌手配置）<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
     if (editions.length > 1) controls.push('<label>翻譯版本<select data-lyrics-control="edition">' + editions.map(e => '<option value="' + esc(e.key) + '"' + (e.key === edition?.key ? " selected" : "") + '>' + esc(e.label) + '</option>').join("") + '</select></label>');
-    if (doc.version >= 3 && rendition?.full && rendition?.game) controls.push('<label>歌詞範圍<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
+    if (doc.version >= 3 && rendition?.full && rendition?.game) controls.push('<label>歌詞版本<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
     const versionNotice = doc.version >= 3 && !(rendition?.full && rendition?.game)
       ? '<p class="song-lyrics-version-notice">目前來源只收錄遊戲版歌詞，尚未提供完整版；上方選項是不同演唱版本，不代表完整版／遊戲版。</p>'
       : "";
