@@ -571,3 +571,5 @@ body.song-chart-open{overflow:hidden}
   .page[data-page="songs"] .song-difficulty.difficulty-append{border-width:1.8px}
 }
 @media(prefers-reduced-motion:reduce){.page[data-page="songs"] .song-difficulty{transition:none}}
+
+.song-chart-content canvas{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;background:#fff;contain:strict}
