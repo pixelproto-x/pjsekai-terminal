@@ -449,12 +449,12 @@ async function mountChartSvg(svgText, target, requestId) {
   const startedAt = performance.now();
   const allowedHosts = new Set(["asset3.pjsekai.moe","storage.sekai.best","storage.pjsk.moe","storage.exmeaning.com","raw.githubusercontent.com","charts-new.unipjsk.com","viewer.unipjsk.com"]);
   let safeSvg = String(svgText || "")
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi, "")
-    .replace(/<foreignObject\\b[^>]*>[\\s\\S]*?<\\/foreignObject\\s*>/gi, "")
-    .replace(/\\s+on[a-z][\\w:-]*\\s*=\\s*("[^"]*"|'[^']*'|[^\\s>]+)/gi, "");
-  safeSvg = safeSvg.replace(/\\s+(href|xlink:href)\\s*=\\s*(["'])(.*?)\\2/gi, (attribute, name, quote, rawValue) => {
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>/gi, "")
+    .replace(/\s+on[a-z][\w:-]*\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  safeSvg = safeSvg.replace(/\s+(href|xlink:href)\s*=\s*(["'])(.*?)\2/gi, (attribute, name, quote, rawValue) => {
     const value = rawValue.trim();
-    if (value.startsWith("#") || /^data:image\\/(?:png|jpeg|webp|gif);/i.test(value)) return attribute;
+    if (value.startsWith("#") || /^data:image\/(?:png|jpeg|webp|gif);/i.test(value)) return attribute;
     try {
       const url = new URL(value, location.href);
       return url.protocol === "https:" && allowedHosts.has(url.hostname) ? attribute : "";
@@ -469,7 +469,7 @@ async function mountChartSvg(svgText, target, requestId) {
   const height = Number.parseFloat(root.getAttribute("height")) || viewBox[3] || 0;
   if (!width || !height) throw new Error("譜面尺寸資料不正確");
   const rootViewBox = viewBox.length === 4 && viewBox.every(Number.isFinite) ? viewBox : [0, 0, width, height];
-  const remoteUrls = new Set([...root.querySelectorAll("image")].map(node => node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").filter(url => /^https:\\/\\//i.test(url)));
+  const remoteUrls = new Set([...root.querySelectorAll("image")].map(node => node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").filter(url => /^https:\/\//i.test(url)));
   const assets = await Promise.all([...remoteUrls].map(async url => {
     let data = chartSpriteDataUrlCache.get(url);
     if (!data) {
@@ -562,11 +562,12 @@ async function mountChartSvg(svgText, target, requestId) {
     }
   } else {
     const singleSvg = serializer.serializeToString(root);
-    const url = await svgToPngUrl(singleSvg, width, height, requestId);
-    if (requestId !== chartRenderRequest) return false;
+    const url = URL.createObjectURL(new Blob([singleSvg], { type: "image/svg+xml;charset=utf-8" }));
+    chartTileObjectUrls.push(url);
     const image = new Image();
     image.alt = "完整歌曲譜面";
     image.draggable = false;
+    image.decoding = "async";
     image.src = url;
     image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;";
     stack.append(image);
