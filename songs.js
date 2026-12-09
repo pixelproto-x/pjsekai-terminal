@@ -200,7 +200,7 @@ function updateChartViewport() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, wrap.clientWidth, wrap.clientHeight);
-      ctx.drawImage(chartBitmap, x, y, chartViewportState.svgWidth * scale, chartViewportState.svgHeight * scale);
+      ctx.drawImage(chartBitmap, x, y, chartViewportState.svgWidth * scale, chartViewportState.svgHeight * scale * 1.5);
     } else {
       svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
     }
@@ -526,6 +526,8 @@ async function mountChartSvg(svgText, target, requestId) {
           };
           worker.postMessage({ type: "decode", blob: svgBlob });
         });
+      } catch (workerError) {
+        console.warn("[PJSK chart] Worker 解碼失敗，改用瀏覽器圖片解碼：", workerError);
       } finally {
         worker.terminate();
       }
@@ -543,7 +545,7 @@ async function mountChartSvg(svgText, target, requestId) {
         image.draggable = false;
         image.src = objectUrl;
         await image.decode();
-        bitmap = await createImageBitmap(image);
+        bitmap = image;
       } finally {
         URL.revokeObjectURL(objectUrl);
       }
