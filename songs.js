@@ -369,8 +369,10 @@ function closeChartViewer() {
   chartViewerModal.addEventListener("animationend", onEnd);
 }
 
-function mountChartSvg(svgText, target) {
+async function mountChartSvg(svgText, target, requestId) {
+  const startedAt = performance.now();
   const parsed = new DOMParser().parseFromString(svgText, "image/svg+xml");
+  const parsedAt = performance.now();
   if (parsed.querySelector("parsererror") || parsed.documentElement.localName !== "svg") {
     throw new Error("譜面繪製結果格式不正確");
   }
@@ -378,10 +380,21 @@ function mountChartSvg(svgText, target) {
   root.setAttribute("role", "img");
   root.setAttribute("aria-label", "完整歌曲譜面");
   root.querySelectorAll("script, foreignObject").forEach((node) => node.remove());
-  for (const element of [root, ...root.querySelectorAll("*")]) {
-    for (const attribute of [...element.attributes]) {
+
+  // Sanitize in small batches so very large charts do not monopolize the main
+  // thread. The SVG stays detached until the complete security pass finishes.
+  const walker = parsed.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+  const allowedHosts = new Set([
+    "asset3.pjsekai.moe", "storage.sekai.best", "storage.pjsk.moe",
+    "storage.exmeaning.com", "raw.githubusercontent.com",
+    "charts-new.unipjsk.com", "viewer.unipjsk.com",
+  ]);
+  let element = root;
+  let checkedElements = 0;
+  const sanitizeElement = (node) => {
+    for (const attribute of Array.from(node.attributes)) {
       if (/^on/i.test(attribute.name)) {
-        element.removeAttribute(attribute.name);
+        node.removeAttribute(attribute.name);
         continue;
       }
       if (attribute.localName === "href") {
@@ -389,17 +402,38 @@ function mountChartSvg(svgText, target) {
         if (value.startsWith("#") || value.startsWith("data:image/")) continue;
         try {
           const url = new URL(value, location.href);
-          if (url.protocol !== "https:" ||
-              !["asset3.pjsekai.moe", "storage.sekai.best", "storage.pjsk.moe", "storage.exmeaning.com", "raw.githubusercontent.com", "charts-new.unipjsk.com", "viewer.unipjsk.com"].includes(url.hostname)) {
-            element.removeAttribute(attribute.name);
+          if (url.protocol !== "https:" || !allowedHosts.has(url.hostname)) {
+            node.removeAttribute(attribute.name);
           }
         } catch {
-          element.removeAttribute(attribute.name);
+          node.removeAttribute(attribute.name);
         }
       }
     }
+  };
+  sanitizeElement(root);
+  while ((element = walker.nextNode())) {
+    sanitizeElement(element);
+    checkedElements += 1;
+    if (checkedElements % 350 === 0) {
+      if (requestId !== chartRenderRequest) return false;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
   }
-  target.replaceChildren(document.importNode(root, true));
+  if (requestId !== chartRenderRequest) return false;
+
+  // replaceChildren adopts the detached parsed root; importNode(..., true)
+  // would deep-clone every SVG node and temporarily double the DOM work.
+  target.replaceChildren(root);
+  const finishedAt = performance.now();
+  console.info("[PJSK chart performance]", {
+    bytes: new TextEncoder().encode(svgText).length,
+    elements: checkedElements + 1,
+    parseMs: Math.round(parsedAt - startedAt),
+    sanitizeMs: Math.round(finishedAt - parsedAt),
+    totalMs: Math.round(finishedAt - startedAt),
+  });
+  return true;
 }
 
 async function openChartViewer(song, chart) {
@@ -453,7 +487,8 @@ async function openChartViewer(song, chart) {
       }
     }
     if (requestId !== chartRenderRequest) return;
-    mountChartSvg(svgText, content);
+    const mounted = await mountChartSvg(svgText, content, requestId);
+    if (!mounted || requestId !== chartRenderRequest) return;
     content.hidden = false;
     loading.hidden = true;
     requestAnimationFrame(() => fitChartToViewport());
