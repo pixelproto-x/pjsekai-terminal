@@ -132,9 +132,7 @@ assert.match(js, /data-chart-zoom="fit" aria-label="完整顯示譜面寬度">�
 assert.match(js, /song-chart-hint/, "the viewer explains chart navigation gestures");
 assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated styling");
 
-const chartWorker = await readFile(new URL("../../chart-render-worker.js", import.meta.url), "utf8");
-assert.match(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "chart SVG decoding is moved off the main thread");
-assert.match(js, /worker-decoded-canvas/, "large chart sheets use a viewport-sized canvas instead of a full-page image element");
-assert.match(js, /ctx\.drawImage\(chartBitmap/, "pan and zoom redraw only the visible canvas viewport");
-assert.match(chartWorker, /createImageBitmap\(data\.blob\)/, "the worker decodes SVG into a transferable bitmap");
-assert.match(chartWorker, /postMessage\(\{ type: "ready", bitmap \}, \[bitmap\]\)/, "the worker transfers the decoded bitmap without copying it");
+assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
+assert.match(js, /native-svg-image-composited/, "the decoded SVG is composited as one image layer");
+assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
+assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
