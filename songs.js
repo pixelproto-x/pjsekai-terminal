@@ -446,6 +446,9 @@ async function mountChartSvg(svgText, target, requestId) {
   // <img>. Fetch each unique, allowlisted sprite once and embed it as data so
   // the flattened image layer contains the same note artwork as the inline SVG.
   const imageNodes = Array.from(root.querySelectorAll("image"));
+  const noteSpriteRefs = imageNodes.filter((node) => /notes_[0-6]\.png/i.test(
+    node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || ""
+  )).length;
   const remoteImageGroups = new Map();
   for (const node of imageNodes) {
     const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "";
@@ -471,10 +474,6 @@ async function mountChartSvg(svgText, target, requestId) {
   }));
   if (requestId !== chartRenderRequest) return false;
 
-  const noteSpriteRefs = imageNodes.filter((node) => {
-    const href = node.getAttribute("href") || "";
-    return href.startsWith("data:image/") && /notes_[0-6]\.png/i.test(remoteImageGroups.size ? Array.from(remoteImageGroups.keys()).find(url => url.includes("notes_")) || "" : "");
-  }).length;
   const serialized = new XMLSerializer().serializeToString(root);
   const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
   const objectUrl = URL.createObjectURL(blob);
@@ -487,10 +486,7 @@ async function mountChartSvg(svgText, target, requestId) {
   image.dataset.chartWidth = String(width);
   image.dataset.chartHeight = String(height);
   image.dataset.chartImageCount = String(imageNodes.length);
-  image.dataset.chartNoteSpriteRefs = String(imageNodes.filter((node) => {
-    const href = node.getAttribute("href") || "";
-    return href.startsWith("data:image/") && Array.from(remoteImageGroups.keys()).some(url => /notes_[0-6]\.png/i.test(url) && url === Array.from(remoteImageGroups.keys()).find(candidate => candidate === url));
-  }).length);
+  image.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
   image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
   image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
   image.src = objectUrl;
