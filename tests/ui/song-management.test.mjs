@@ -132,7 +132,9 @@ assert.ok(chartMount.includes("backgroundNodes"), "non-note background and metad
 assert.ok(chartMount.includes("renderChartSegment(item, requestId)"), "visible chart sections are rasterized independently on demand");
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
 assert.doesNotMatch(chartMount, /viewBox: \[vx, vy \+ top, vw, cropHeight\]/, "tiles never crop and repeatedly decode the complete SVG tree");
-assert.match(js, /data-chart-zoom="fit" aria-label="完整顯示譜面寬度">全寬/, "the full-width control is clearly labelled");
+assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
+assert.match(css, /\.song-chart-dialog\{width:100vw;height:100dvh/, "chart-only viewer fills the entire viewport");
+assert.ok(js.includes('wrap.addEventListener("wheel"') && js.includes('wrap.addEventListener("pointerdown"'), "zoom and pan remain available through gestures without extra controls");
 assert.match(js, /song-chart-hint/, "the viewer explains chart navigation gestures");
 assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated styling");
 
