@@ -442,6 +442,39 @@ async function mountChartSvg(svgText, target, requestId) {
   // SVG nodes in the live DOM forces Chromium to revisit them during every zoom
   // and pan frame; an image layer keeps the original vector artwork but avoids
   // per-node DOM/layout/paint work during interaction.
+  // External spritesheets may be blocked when an SVG is loaded through an
+  // <img>. Fetch each unique, allowlisted sprite once and embed it as data so
+  // the flattened image layer contains the same note artwork as the inline SVG.
+  const imageNodes = Array.from(root.querySelectorAll("image"));
+  const remoteImageGroups = new Map();
+  for (const node of imageNodes) {
+    const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "";
+    if (!/^https:\/\//i.test(href)) continue;
+    if (!remoteImageGroups.has(href)) remoteImageGroups.set(href, []);
+    remoteImageGroups.get(href).push(node);
+  }
+  const embeddedAssets = await Promise.all(Array.from(remoteImageGroups, async ([url, nodes]) => {
+    const response = await fetch(url, { mode: "cors", cache: "force-cache", signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("譜面音符素材載入失敗（HTTP " + response.status + "）");
+    const assetBlob = await response.blob();
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error || new Error("音符素材讀取失敗"));
+      reader.readAsDataURL(assetBlob);
+    });
+    for (const node of nodes) {
+      node.setAttribute("href", dataUrl);
+      node.removeAttributeNS("http://www.w3.org/1999/xlink", "href");
+    }
+    return { url, nodes: nodes.length };
+  }));
+  if (requestId !== chartRenderRequest) return false;
+
+  const noteSpriteRefs = imageNodes.filter((node) => {
+    const href = node.getAttribute("href") || "";
+    return href.startsWith("data:image/") && /notes_[0-6]\.png/i.test(remoteImageGroups.size ? Array.from(remoteImageGroups.keys()).find(url => url.includes("notes_")) || "" : "");
+  }).length;
   const serialized = new XMLSerializer().serializeToString(root);
   const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
   const objectUrl = URL.createObjectURL(blob);
@@ -453,6 +486,12 @@ async function mountChartSvg(svgText, target, requestId) {
   image.height = height;
   image.dataset.chartWidth = String(width);
   image.dataset.chartHeight = String(height);
+  image.dataset.chartImageCount = String(imageNodes.length);
+  image.dataset.chartNoteSpriteRefs = String(imageNodes.filter((node) => {
+    const href = node.getAttribute("href") || "";
+    return href.startsWith("data:image/") && Array.from(remoteImageGroups.keys()).some(url => /notes_[0-6]\.png/i.test(url) && url === Array.from(remoteImageGroups.keys()).find(candidate => candidate === url));
+  }).length);
+  image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
   image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
   image.src = objectUrl;
   try {
@@ -476,6 +515,7 @@ async function mountChartSvg(svgText, target, requestId) {
     parseMs: Math.round(parsedAt - startedAt),
     sanitizeMs: Math.round(finishedAt - parsedAt),
     serializedBytes: new TextEncoder().encode(serialized).length,
+    embeddedAssets: embeddedAssets.length,
     totalMs: Math.round(finishedAt - startedAt),
     renderMode: "svg-image-layer",
   });
