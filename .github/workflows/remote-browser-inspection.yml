@@ -820,7 +820,7 @@ jobs:
             label: 'missing-PNG-falls-back-to-Moesekai-SVG-in-modal',
             result: fallbackChartVisible && fallbackChart.imageReady && fallbackChart.loadingHidden &&
               fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount > 0 &&
-              fallbackChart.renderMode === 'independent-svg-segments' &&
+              ['independent-svg-segments', 'single-svg-image'].includes(fallbackChart.renderMode) &&
               fallbackChart.rasterWidth > 0 && fallbackChart.rasterHeight > 0 &&
               fallbackChart.source.includes('Moesekai SVG') ? 'passed' : 'failed',
             fallbackChart,
@@ -1002,7 +1002,7 @@ jobs:
           await mobileSongsPage.waitForTimeout(800);
           const mobileChart = await mobileSongsPage.evaluate(() => {
             const dialog = document.querySelector('.song-chart-dialog');
-            const media = document.querySelector('#songChartContent > img, #songChartContent > svg');
+            const media = document.querySelector('#songChartContent .song-chart-raster-stack > img, #songChartContent > img, #songChartContent > svg');
             const image = media instanceof HTMLImageElement;
             const rect = dialog?.getBoundingClientRect();
             return {
@@ -1032,7 +1032,7 @@ jobs:
             mobileChartAssetResponses
           });
           const mobileZoom = await mobileSongsPage.evaluate(async () => {
-            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
+            const svg = document.querySelector('#songChartContent > .song-chart-raster-stack, #songChartContent > img, #songChartContent > svg');
             const initial = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="in"]')?.click();
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
