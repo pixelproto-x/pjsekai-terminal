@@ -484,6 +484,7 @@ async function mountChartSvg(svgText, target, requestId) {
     image.draggable = false;
     image.width = width;
     image.height = height;
+    const rasterStartedAt = performance.now();
     image.src = objectUrl;
     await image.decode();
     if (requestId !== chartRenderRequest) {
