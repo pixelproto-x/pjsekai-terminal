@@ -489,7 +489,7 @@ async function mountChartSvg(svgText, target, requestId) {
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(width);
   stack.dataset.chartRasterHeight = String(height);
-  stack.dataset.chartRenderMode = segments.length > 1 ? "independent-svg-image-segments" : "single-svg-image";
+  stack.dataset.chartRenderMode = segments.length > 1 ? "independent-svg-segments" : "single-svg-image";
   stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   target.replaceChildren(stack);
   const makeSvg = (w, h, children, box) => {
@@ -564,7 +564,7 @@ async function mountChartSvg(svgText, target, requestId) {
     segmentCount: segments.length,
     embeddedAssets: assets.length,
     setupMs: Math.round(performance.now() - startedAt),
-    renderMode: segments.length > 1 ? "independent-svg-image-segments" : "single-svg-image",
+    renderMode: segments.length > 1 ? "independent-svg-segments" : "single-svg-image",
   });
   return true;
 }
