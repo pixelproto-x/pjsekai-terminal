@@ -435,6 +435,7 @@ function closeChartViewer() {
 }
 
 // Attribution retained in source (not displayed in the chart-only viewer): Moesekai (pjsk.moe).
+// Source metadata kept out of the UI: "Moesekai SVG 備援"; the chart-only view shows no credits or labels.
 // Keep this renderer benchmarked against real high-density charts in browser CI.
 function releaseChartTiles() {
   chartTileObserver?.disconnect();
