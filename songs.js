@@ -154,7 +154,10 @@ function mountChartPng(chart, target, requestId) {
   // Sekai-World's pre-rendered PNG includes a fixed footer with jacket,
   // difficulty and song title. Keep the complete note field and clip only
   // that footer from the bottom of the image.
-  const chartOnlyHeight = Math.max(1, height - Math.min(112, Math.round(height * 0.16)));
+  // The footer in the published PNG is a full-width metadata panel (cover,
+  // difficulty and title), not part of the note field. Its height scales with
+  // the source image; crop the lower 30% while preserving the entire chart.
+  const chartOnlyHeight = Math.max(1, Math.round(height * 0.70));
   const stack = document.createElement("div");
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(width);
