@@ -510,14 +510,18 @@ async function mountChartSvg(svgText, target, requestId) {
     // Important: do not leave the SVG as the displayed <img>. An SVG <img>
     // still makes Chromium rasterize thousands of vector nodes during zoom
     // and compositing. Flatten it once into a bounded bitmap instead.
+    // The chart is displayed at 2x vertical scale. Render twice the bitmap
+    // pixel height but keep its CSS/logical height unchanged, so stretching
+    // does not halve the effective vertical sharpness.
+    const rasterPixelHeight = rasterHeight * 2;
     const canvas = document.createElement("canvas");
     canvas.width = rasterWidth;
-    canvas.height = rasterHeight;
+    canvas.height = rasterPixelHeight;
     const context = canvas.getContext("2d", { alpha: false, desynchronized: true });
     if (!context) throw new Error("無法建立譜面點陣畫布");
     context.fillStyle = "#fff";
-    context.fillRect(0, 0, rasterWidth, rasterHeight);
-    context.drawImage(rasterImage, 0, 0, rasterWidth, rasterHeight);
+    context.fillRect(0, 0, rasterWidth, rasterPixelHeight);
+    context.drawImage(rasterImage, 0, 0, rasterWidth, rasterPixelHeight);
     const rasterBlob = await new Promise((resolve, reject) => {
       canvas.toBlob(blobResult => blobResult ? resolve(blobResult) : reject(new Error("譜面點陣化失敗")), "image/webp", 0.96);
     });
@@ -529,7 +533,7 @@ async function mountChartSvg(svgText, target, requestId) {
     image.decoding = "async";
     image.draggable = false;
     image.width = rasterWidth;
-    image.height = rasterHeight;
+    image.height = rasterPixelHeight;
     image.dataset.chartWidth = String(width);
     image.dataset.chartHeight = String(height);
     image.dataset.chartImageCount = String(imageNodes.length);
