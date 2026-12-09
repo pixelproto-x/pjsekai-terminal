@@ -541,7 +541,6 @@ async function mountChartSvg(svgText, target, requestId) {
     const h = Number(node.getAttribute("height")) || 0;
     return Math.max(bottom, y + h);
   }, 0);
-  const viewBoxBottom = rootViewBox[1] + rootViewBox[3];
   const chartOnlyHeight = segmentBottom > rootViewBox[1]
     ? Math.min(rootViewBox[3], Math.max(1, segmentBottom - rootViewBox[1]))
     : Math.max(1, Math.round(rootViewBox[3] * 0.86));
