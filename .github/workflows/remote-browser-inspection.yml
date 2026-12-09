@@ -86,6 +86,57 @@ jobs:
             error: request.failure()?.errorText ?? 'unknown'
           }));
 
+          // Measure real deployed cold navigation and warm refresh independently
+          // from the feature tests; include long tasks and the heaviest resources.
+          const refreshBench = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+          await refreshBench.addInitScript(() => {
+            window.__startupLongTasks = [];
+            try {
+              new PerformanceObserver(list => {
+                for (const entry of list.getEntries()) window.__startupLongTasks.push({
+                  duration: Math.round(entry.duration * 10) / 10,
+                  startTime: Math.round(entry.startTime),
+                  name: entry.name
+                });
+              }).observe({ type: 'longtask', buffered: true });
+            } catch {}
+          });
+          const refreshMetrics = [];
+          for (const mode of ['cold-navigation', 'warm-refresh']) {
+            const started = Date.now();
+            if (mode === 'cold-navigation') {
+              await refreshBench.goto('https://pixelproto-x.github.io/pjsekai-terminal/', { waitUntil: 'load', timeout: 60000 });
+            } else {
+              await refreshBench.reload({ waitUntil: 'load', timeout: 60000 });
+            }
+            const metrics = await refreshBench.evaluate(() => {
+              const nav = performance.getEntriesByType('navigation')[0];
+              const resources = performance.getEntriesByType('resource').map(entry => ({
+                name: entry.name.replace(location.origin, ''),
+                duration: Math.round(entry.duration),
+                transferSize: entry.transferSize || 0,
+                decodedBodySize: entry.decodedBodySize || 0,
+                initiatorType: entry.initiatorType
+              })).sort((a, b) => b.duration - a.duration);
+              return {
+                domInteractive: Math.round(nav?.domInteractive || 0),
+                domContentLoaded: Math.round(nav?.domContentLoadedEventEnd || 0),
+                loadEvent: Math.round(nav?.loadEventEnd || 0),
+                response: Math.round(nav?.responseEnd || 0),
+                transferSize: nav?.transferSize || 0,
+                resourceCount: resources.length,
+                resourceBytes: resources.reduce((sum, item) => sum + item.transferSize, 0),
+                slowestResources: resources.slice(0, 15),
+                longTasks: window.__startupLongTasks || [],
+                pageReady: document.readyState,
+                activePage: document.querySelector('.page.active')?.dataset.page || document.documentElement.dataset.initialPage || ''
+              };
+            });
+            refreshMetrics.push({ mode, wallClockMs: Date.now() - started, ...metrics });
+          }
+          await fs.writeFile('browser-output/refresh-performance.json', JSON.stringify(refreshMetrics, null, 2));
+          console.log('[PJSK refresh performance]', JSON.stringify(refreshMetrics));
+
           // Independent live-chart performance probe: intentionally runs before the
           // rest of the UI suite so unrelated UI failures cannot skip chart diagnostics.
           const chartPerfApiBase = 'https://pjsekai-player-api.a0983439343.workers.dev';
