@@ -191,16 +191,19 @@ function renderDocument(doc, entry, serverLocale, requestId) {
     }).join("");
 
     const controls = [];
-    if (renditions.length > 1) controls.push('<label>演唱版本<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
+    if (renditions.length > 1) controls.push('<label>演唱版本（不同歌手配置）<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
     if (editions.length > 1) controls.push('<label>翻譯版本<select data-lyrics-control="edition">' + editions.map(e => '<option value="' + esc(e.key) + '"' + (e.key === edition?.key ? " selected" : "") + '>' + esc(e.label) + '</option>').join("") + '</select></label>');
     if (doc.version >= 3 && rendition?.full && rendition?.game) controls.push('<label>歌詞範圍<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
+    const versionNotice = doc.version >= 3 && !(rendition?.full && rendition?.game)
+      ? '<p class="song-lyrics-version-notice">目前來源只收錄遊戲版歌詞，尚未提供完整版；上方選項是不同演唱版本，不代表完整版／遊戲版。</p>'
+      : "";
 
 
     const credits = creditsOf(doc, rendition);
     const sourceHtml = credits.sources.map(source => '<a href="' + esc(source.revisionUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(source.title || "歌詞來源") + '</a>' + (source.licenseName ? ' <small>' + esc(source.licenseName) + '</small>' : '')).join("、");
     const translator = [credits.translator && "翻譯：" + esc(credits.translator), credits.proofreader && "校對：" + esc(credits.proofreader)].filter(Boolean).join("　");
     dialog.querySelector("#songLyricsContent").innerHTML =
-      '<div class="song-lyrics-controls">' + controls.join("") + '</div>' +
+      '<div class="song-lyrics-controls">' + controls.join("") + '</div>' + versionNotice +
       (lineHtml || '<p class="song-lyrics-empty">這個版本沒有可顯示的歌詞。</p>') +
       '<footer class="song-lyrics-attribution"><div>資料來源：' + (sourceHtml || "玩家整理資料庫") + '</div>' +
       (translator ? '<div>' + translator + '</div>' : '') +
