@@ -129,7 +129,18 @@ jobs:
                 slowestResources: resources.slice(0, 15),
                 longTasks: window.__startupLongTasks || [],
                 pageReady: document.readyState,
-                activePage: document.querySelector('.page.active')?.dataset.page || document.documentElement.dataset.initialPage || ''
+                activePage: document.querySelector('.page.active')?.dataset.page || document.documentElement.dataset.initialPage || '',
+                slowImageOwners: [...document.querySelectorAll('body *')].map(element => {
+                  const background = getComputedStyle(element).backgroundImage || '';
+                  return background.includes('img_kv_miku_pc.webp') ? {
+                    tag: element.tagName,
+                    id: element.id,
+                    className: typeof element.className === 'string' ? element.className : '',
+                    background: background.slice(0, 300)
+                  } : null;
+                }).filter(Boolean).slice(0, 10),
+                remoteIframes: [...document.querySelectorAll('iframe')].map(frame => frame.src).filter(Boolean),
+                imageElements: [...document.images].map(image => ({ src: image.currentSrc || image.src, loading: image.loading })).filter(image => image.src.includes('img_kv_miku_pc.webp'))
               };
             });
             refreshMetrics.push({ mode, wallClockMs: Date.now() - started, ...metrics });
