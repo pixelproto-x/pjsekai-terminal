@@ -167,36 +167,9 @@ jobs:
               host.remove();
               const imageStarted = performance.now();
               if (!root.hasAttribute('xmlns')) root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-              const imageNodes = [...root.querySelectorAll('image')];
-              const remoteImages = new Map();
-              for (const node of imageNodes) {
-                const href = node.getAttribute('href') || node.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
-                if (/^https:\/\//i.test(href)) {
-                  if (!remoteImages.has(href)) remoteImages.set(href, []);
-                  remoteImages.get(href).push(node);
-                }
-              }
-              const embeddedAssets = await Promise.all([...remoteImages].map(async ([url, nodes]) => {
-                const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal: AbortSignal.timeout(15000) });
-                if (!response.ok) throw new Error('Could not embed chart sprite: ' + response.status);
-                const assetBlob = await response.blob();
-                const dataUrl = await new Promise((resolve, reject) => {
-                  const reader = new FileReader();
-                  reader.onload = () => resolve(String(reader.result));
-                  reader.onerror = () => reject(reader.error || new Error('Could not read chart sprite'));
-                  reader.readAsDataURL(assetBlob);
-                });
-                for (const node of nodes) {
-                  node.setAttribute('href', dataUrl);
-                  node.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
-                }
-                return { url, count: nodes.length };
-              }));
-              const imageEmbeddedAt = performance.now();
               const sourceWidth = Number.parseFloat(root.getAttribute('width')) || 1;
               const sourceHeight = Number.parseFloat(root.getAttribute('height')) || 1;
-              const rasterMax = Math.max(2048, Math.min(3072, Math.round(window.innerWidth * 2.5)));
-              const rasterScale = Math.min(1, rasterMax / Math.max(sourceWidth, sourceHeight));
+              const rasterScale = Math.min(1, 3072 / Math.max(sourceWidth, sourceHeight));
               root.setAttribute('width', String(Math.max(1, Math.round(sourceWidth * rasterScale))));
               root.setAttribute('height', String(Math.max(1, Math.round(sourceHeight * rasterScale))));
               const imageBlob = new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml;charset=utf-8' });
@@ -212,7 +185,7 @@ jobs:
               let imageFrameMaxMs = null;
               try {
                 await image.decode();
-                imageDecodeMs = Math.round(performance.now() - imageEmbeddedAt);
+                imageDecodeMs = Math.round(performance.now() - imageStarted);
                 document.body.append(image);
                 await new Promise(resolve => requestAnimationFrame(resolve));
                 let imageLast = performance.now();
@@ -231,8 +204,6 @@ jobs:
               }
               return {
                 ...metrics,
-                imageEmbedAssetsMs: Math.round(imageEmbeddedAt - imageStarted),
-                embeddedAssets: embeddedAssets.length,
                 imageDecodeMs,
                 imageFrameAvgMs,
                 imageFrameMaxMs,
