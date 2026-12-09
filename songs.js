@@ -106,6 +106,7 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 let chartSvgObjectUrl = null;
+const chartSpriteDataUrlCache = new Map();
 const chartScorePromises = new Map();
 const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
 
@@ -459,15 +460,19 @@ async function mountChartSvg(svgText, target, requestId) {
     remoteImageGroups.get(href).push(node);
   }
   const embeddedAssets = await Promise.all(Array.from(remoteImageGroups, async ([url, nodes]) => {
-    const response = await fetch(url, { mode: "cors", cache: "force-cache", signal: AbortSignal.timeout(15000) });
-    if (!response.ok) throw new Error("譜面音符素材載入失敗（HTTP " + response.status + "）");
-    const assetBlob = await response.blob();
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error || new Error("音符素材讀取失敗"));
-      reader.readAsDataURL(assetBlob);
-    });
+    let dataUrl = chartSpriteDataUrlCache.get(url);
+    if (!dataUrl) {
+      const response = await fetch(url, { mode: "cors", cache: "force-cache", signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error("譜面音符素材載入失敗（HTTP " + response.status + "）");
+      const assetBlob = await response.blob();
+      dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error || new Error("音符素材讀取失敗"));
+        reader.readAsDataURL(assetBlob);
+      });
+      chartSpriteDataUrlCache.set(url, dataUrl);
+    }
     for (const node of nodes) {
       node.setAttribute("href", dataUrl);
       node.removeAttributeNS("http://www.w3.org/1999/xlink", "href");
@@ -475,6 +480,7 @@ async function mountChartSvg(svgText, target, requestId) {
     return { url, nodes: nodes.length };
   }));
   if (requestId !== chartRenderRequest) return false;
+  const assetsEmbeddedAt = performance.now();
 
   const serialized = new XMLSerializer().serializeToString(root);
   const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
@@ -496,8 +502,11 @@ async function mountChartSvg(svgText, target, requestId) {
   image.dataset.chartHasLane = String(!!root.querySelector(".lane"));
   image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
   image.src = objectUrl;
+  const decodeStartedAt = performance.now();
+  let decodedAt = decodeStartedAt;
   try {
     await image.decode();
+    decodedAt = performance.now();
   } catch (error) {
     URL.revokeObjectURL(objectUrl);
     throw new Error("譜面圖片解碼失敗：" + (error?.message || "未知錯誤"));
@@ -515,7 +524,9 @@ async function mountChartSvg(svgText, target, requestId) {
     bytes: new TextEncoder().encode(svgText).length,
     elements: checkedElements + 1,
     parseMs: Math.round(parsedAt - startedAt),
-    sanitizeMs: Math.round(finishedAt - parsedAt),
+    sanitizeMs: Math.round(sanitizedAt - parsedAt),
+    embedAssetsMs: Math.round(assetsEmbeddedAt - sanitizedAt),
+    decodeMs: Math.round(decodedAt - decodeStartedAt),
     serializedBytes: new TextEncoder().encode(serialized).length,
     embeddedAssets: embeddedAssets.length,
     totalMs: Math.round(finishedAt - startedAt),
