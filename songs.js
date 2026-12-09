@@ -105,6 +105,7 @@ function getCharts(songId) {
 const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" };
 let chartViewerModal = null;
 let chartRenderRequest = 0;
+let chartSvgObjectUrl = null;
 const chartScorePromises = new Map();
 const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
 
@@ -179,7 +180,7 @@ function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
     content: $("#songChartContent", chartViewerModal),
-    svg: $("#songChartContent svg", chartViewerModal),
+    svg: $("#songChartContent > img, #songChartContent > svg", chartViewerModal),
     zoom: $("#songChartZoom", chartViewerModal),
   };
 }
@@ -356,6 +357,8 @@ function closeChartViewer() {
     chartViewerModal.hidden = true;
     chartViewerModal.classList.remove("is-closing");
     $("#songChartContent", chartViewerModal).replaceChildren();
+    if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
+    chartSvgObjectUrl = null;
   };
   const onEnd = event => {
     if (event.target === chartViewerModal && event.animationName === "ui-backdrop-out") finish();
@@ -382,8 +385,7 @@ async function mountChartSvg(svgText, target, requestId) {
   root.setAttribute("aria-label", "完整歌曲譜面");
   root.querySelectorAll("script, foreignObject").forEach((node) => node.remove());
 
-  // Sanitize in small batches so very large charts do not monopolize the main
-  // thread. The SVG stays detached until the complete security pass finishes.
+  // Keep the SVG detached and sanitize every element before exposing it as an image.
   const walker = parsed.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
   const allowedHosts = new Set([
     "asset3.pjsekai.moe", "storage.sekai.best", "storage.pjsk.moe",
@@ -392,10 +394,11 @@ async function mountChartSvg(svgText, target, requestId) {
   ]);
   let element = root;
   let checkedElements = 0;
-  const sanitizeElement = (node) => {
-    for (const attribute of Array.from(node.attributes)) {
+  while ((element = walker.nextNode())) {
+    for (let index = element.attributes.length - 1; index >= 0; index -= 1) {
+      const attribute = element.attributes[index];
       if (/^on/i.test(attribute.name)) {
-        node.removeAttribute(attribute.name);
+        element.removeAttribute(attribute.name);
         continue;
       }
       if (attribute.localName === "href") {
@@ -404,35 +407,67 @@ async function mountChartSvg(svgText, target, requestId) {
         try {
           const url = new URL(value, location.href);
           if (url.protocol !== "https:" || !allowedHosts.has(url.hostname)) {
-            node.removeAttribute(attribute.name);
+            element.removeAttribute(attribute.name);
           }
         } catch {
-          node.removeAttribute(attribute.name);
+          element.removeAttribute(attribute.name);
         }
       }
     }
-  };
-  sanitizeElement(root);
-  while ((element = walker.nextNode())) {
-    sanitizeElement(element);
     checkedElements += 1;
-    if (checkedElements % 350 === 0) {
+    if (checkedElements % 1400 === 0) {
       if (requestId !== chartRenderRequest) return false;
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }
   if (requestId !== chartRenderRequest) return false;
 
-  // replaceChildren adopts the detached parsed root; importNode(..., true)
-  // would deep-clone every SVG node and temporarily double the DOM work.
-  target.replaceChildren(root);
+  const viewBox = (root.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
+  const width = Number.parseFloat(root.getAttribute("width")) || viewBox[2] || 0;
+  const height = Number.parseFloat(root.getAttribute("height")) || viewBox[3] || 0;
+  if (!width || !height) throw new Error("譜面尺寸資料不正確");
+  if (!root.hasAttribute("xmlns")) root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+
+  // Render the complete vector sheet as one decoded image layer. Keeping 10k+
+  // SVG nodes in the live DOM forces Chromium to revisit them during every zoom
+  // and pan frame; an image layer keeps the original vector artwork but avoids
+  // per-node DOM/layout/paint work during interaction.
+  const serialized = new XMLSerializer().serializeToString(root);
+  const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
+  const objectUrl = URL.createObjectURL(blob);
+  const image = new Image();
+  image.alt = "完整歌曲譜面";
+  image.decoding = "async";
+  image.draggable = false;
+  image.width = width;
+  image.height = height;
+  image.dataset.chartWidth = String(width);
+  image.dataset.chartHeight = String(height);
+  image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
+  image.src = objectUrl;
+  try {
+    await image.decode();
+  } catch (error) {
+    URL.revokeObjectURL(objectUrl);
+    throw new Error("譜面圖片解碼失敗：" + (error?.message || "未知錯誤"));
+  }
+  if (requestId !== chartRenderRequest) {
+    URL.revokeObjectURL(objectUrl);
+    return false;
+  }
+  const previousUrl = chartSvgObjectUrl;
+  target.replaceChildren(image);
+  chartSvgObjectUrl = objectUrl;
+  if (previousUrl) URL.revokeObjectURL(previousUrl);
   const finishedAt = performance.now();
   console.info("[PJSK chart performance]", {
     bytes: new TextEncoder().encode(svgText).length,
     elements: checkedElements + 1,
     parseMs: Math.round(parsedAt - startedAt),
     sanitizeMs: Math.round(finishedAt - parsedAt),
+    serializedBytes: new TextEncoder().encode(serialized).length,
     totalMs: Math.round(finishedAt - startedAt),
+    renderMode: "svg-image-layer",
   });
   return true;
 }
@@ -451,6 +486,8 @@ async function openChartViewer(song, chart) {
   subtitle.textContent = "難度 " + chart.playLevel + (totalNoteCount > 0 ? " · " + totalNoteCount.toLocaleString("zh-TW") + " notes" : "");
   content.hidden = true;
   content.replaceChildren();
+  if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
+  chartSvgObjectUrl = null;
   loading.hidden = false;
   loading.textContent = "正在取得官方譜面資料…";
   modal.classList.remove("is-closing", "is-opening");
