@@ -124,10 +124,13 @@ assert.ok(!gameToolsJs.includes("到歌曲頁按下「記錄這次遊玩」"), "
 
 assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "opening a chart fits every lane across the viewer without shrinking its full height");
 const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
-assert.ok(!chartMount.includes("DOMParser") && !chartMount.includes("createTreeWalker"), "chart mounting avoids a second full SVG DOM and per-node traversal");
-assert.ok(chartMount.includes("replace(/<script"), "fast SVG sanitization strips script elements");
+assert.ok(chartMount.includes("new DOMParser()"), "chart sections are parsed once so they can be separated without re-rendering the full SVG per tile");
+assert.ok(chartMount.includes('node.localName === "svg"'), "only independent nested SVG chart sections are extracted");
+assert.ok(chartMount.includes("independent-svg-segments"), "segmented charts use independent raster layers");
+assert.ok(chartMount.includes("backgroundNodes"), "non-note background and metadata remain in a separate preserved layer");
+assert.ok(chartMount.includes("renderChartSegment(item, requestId)"), "visible chart sections are rasterized independently on demand");
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
-assert.doesNotMatch(js, /image\.src = objectUrl;\s*await image\.decode\(\);[\s\S]{0,220}image\.src = objectUrl/, "chart SVG is not decoded twice");
+assert.doesNotMatch(chartMount, /viewBox: \[vx, vy \+ top, vw, cropHeight\]/, "tiles never crop and repeatedly decode the complete SVG tree");
 assert.match(js, /data-chart-zoom="fit" aria-label="完整顯示譜面寬度">全寬/, "the full-width control is clearly labelled");
 assert.match(js, /song-chart-hint/, "the viewer explains chart navigation gestures");
 assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated styling");
