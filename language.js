@@ -266,12 +266,27 @@
 
   selectObserver.observe(document.documentElement, { childList: true, subtree: true });
 
-  const script = document.createElement("script");
-  script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-  script.async = true;
-  script.onerror = () => {
-    const status = document.getElementById("interfaceLanguageStatus");
-    if (status) status.textContent = "翻譯服務暫時無法載入 請稍後再試 繁體中文仍可正常使用";
-  };
-  document.head.append(script);
+  let translateScriptPromise = null;
+  function loadGoogleTranslate() {
+    if (window.google?.translate?.TranslateElement) return Promise.resolve();
+    if (translateScriptPromise) return translateScriptPromise;
+    translateScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Google Translate unavailable"));
+      document.head.append(script);
+    }).catch(() => {
+      translateScriptPromise = null;
+      const status = document.getElementById("interfaceLanguageStatus");
+      if (status) status.textContent = "翻譯服務暫時無法載入 請稍後再試 繁體中文仍可正常使用";
+    });
+    return translateScriptPromise;
+  }
+
+  const languageSelect = document.getElementById("interfaceLanguageSelect");
+  languageSelect?.addEventListener("focus", loadGoogleTranslate, { once: true });
+  languageSelect?.addEventListener("pointerdown", loadGoogleTranslate, { once: true });
+  if (activeLanguage !== SOURCE_LANGUAGE) loadGoogleTranslate();
 })();
