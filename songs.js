@@ -151,13 +151,9 @@ function mountChartPng(chart, target, requestId) {
   if (!chart?.image || requestId !== chartRenderRequest) return false;
   const width = chart.image.naturalWidth;
   const height = chart.image.naturalHeight;
-  // Sekai-World's pre-rendered PNG includes a fixed footer with jacket,
-  // difficulty and song title. Keep the complete note field and clip only
-  // that footer from the bottom of the image.
-  // The footer in the published PNG is a full-width metadata panel (cover,
-  // difficulty and title), not part of the note field. Its height scales with
-  // the source image; crop the lower 30% while preserving the entire chart.
-  const chartOnlyHeight = Math.max(1, Math.round(height * 0.70));
+  // The pre-rendered PNG contains a separate metadata footer beneath
+  // the note field (jacket, difficulty and title). Clip only that bottom band.
+  const chartOnlyHeight = Math.max(1, Math.round(height * 0.86));
   const stack = document.createElement("div");
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(width);
@@ -536,12 +532,28 @@ async function mountChartSvg(svgText, target, requestId) {
   const svgNS = "http://www.w3.org/2000/svg";
   const defs = root.querySelector(":scope > defs");
   const segments = [...root.children].filter(node => node.namespaceURI === svgNS && node.localName === "svg" && node.hasAttribute("x") && node.hasAttribute("y") && node.hasAttribute("width") && node.hasAttribute("height"));
+  // The chart renderer places each note-field segment in its own nested SVG.
+  // The jacket/title/difficulty footer is rendered outside these segments.
+  // Use the furthest segment edge as the exact chart boundary instead of a
+  // guessed percentage, so long charts keep every note while footer disappears.
+  const segmentBottom = segments.reduce((bottom, node) => {
+    const y = Number(node.getAttribute("y")) || 0;
+    const h = Number(node.getAttribute("height")) || 0;
+    return Math.max(bottom, y + h);
+  }, 0);
+  const viewBoxBottom = rootViewBox[1] + rootViewBox[3];
+  const chartOnlyHeight = segmentBottom > rootViewBox[1]
+    ? Math.min(rootViewBox[3], Math.max(1, segmentBottom - rootViewBox[1]))
+    : Math.max(1, Math.round(rootViewBox[3] * 0.86));
+  const chartViewBox = [rootViewBox[0], rootViewBox[1], rootViewBox[2], chartOnlyHeight];
+  root.setAttribute("viewBox", chartViewBox.join(" "));
+  root.setAttribute("height", String(chartOnlyHeight));
   const stack = document.createElement("div");
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(width);
-  stack.dataset.chartRasterHeight = String(height);
-  stack.dataset.chartRenderMode = segments.length > 1 ? "independent-svg-segments" : "single-svg-image";
-  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+  stack.dataset.chartRasterHeight = String(chartOnlyHeight);
+  stack.dataset.chartRenderMode = segments.length > 1 ? "independent-svg-segments-chart-only" : "single-svg-image-chart-only";
+  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   target.replaceChildren(stack);
   const makeSvg = (w, h, children, box) => {
     const standalone = parsed.createElementNS(svgNS, "svg");
@@ -558,14 +570,14 @@ async function mountChartSvg(svgText, target, requestId) {
   if (segments.length > 1) {
     const segmentSet = new Set(segments);
     const backgroundNodes = [...root.children].filter(node => node !== defs && !segmentSet.has(node));
-    const backgroundSvg = makeSvg(width, height, backgroundNodes, rootViewBox);
+    const backgroundSvg = makeSvg(width, chartOnlyHeight, backgroundNodes, chartViewBox);
     const backgroundUrl = URL.createObjectURL(new Blob([backgroundSvg], { type: "image/svg+xml;charset=utf-8" }));
     chartTileObjectUrls.push(backgroundUrl);
     const background = new Image();
     background.alt = "";
     background.draggable = false;
     background.src = backgroundUrl;
-    background.style.cssText = "position:absolute;inset:0;width:" + width + "px;height:" + height + "px;max-width:none;";
+    background.style.cssText = "position:absolute;inset:0;width:" + width + "px;height:" + chartOnlyHeight + "px;max-width:none;";
     stack.append(background);
     const items = segments.map((segment, index) => {
       const x = Number(segment.getAttribute("x")) || 0;
