@@ -106,6 +106,7 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 let chartSvgObjectUrl = null;
+let chartBitmap = null;
 const chartSpriteDataUrlCache = new Map();
 const chartScorePromises = new Map();
 const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
@@ -181,7 +182,7 @@ function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
     content: $("#songChartContent", chartViewerModal),
-    svg: $("#songChartContent > img, #songChartContent > svg", chartViewerModal),
+    svg: $("#songChartContent > canvas, #songChartContent > img, #songChartContent > svg", chartViewerModal),
     zoom: $("#songChartZoom", chartViewerModal),
   };
 }
@@ -190,10 +191,19 @@ function updateChartViewport() {
   chartViewportState.frameId = requestAnimationFrame(() => {
     chartViewportState.frameId = 0;
     if (!chartViewerModal || chartViewerModal.hidden) return;
-    const { svg, zoom } = chartViewportElements();
+    const { wrap, svg, zoom } = chartViewportElements();
     if (!svg) return;
     const { scale, x, y } = chartViewportState;
-    svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
+    if (svg.tagName === "CANVAS" && chartBitmap) {
+      const ctx = svg.getContext("2d", { alpha: false, desynchronized: true });
+      const dpr = chartViewportState.rasterScale || 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, wrap.clientWidth, wrap.clientHeight);
+      ctx.drawImage(chartBitmap, x, y, chartViewportState.svgWidth * scale, chartViewportState.svgHeight * scale);
+    } else {
+      svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
+    }
     if (zoom) zoom.textContent = Math.round(scale * 100) + "%";
   });
 }
@@ -209,10 +219,19 @@ function fitChartToViewport() {
   const wrapRect = wrap.getBoundingClientRect();
   chartViewportState.wrapLeft = wrapRect.left;
   chartViewportState.wrapTop = wrapRect.top;
-  svg.setAttribute("width", String(width));
-  svg.setAttribute("height", String(height));
-  svg.style.width = width + "px";
-  svg.style.height = height + "px";
+  if (svg.tagName === "CANVAS") {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    chartViewportState.rasterScale = dpr;
+    svg.width = Math.max(1, Math.round(wrap.clientWidth * dpr));
+    svg.height = Math.max(1, Math.round(wrap.clientHeight * dpr));
+    svg.style.width = "100%";
+    svg.style.height = "100%";
+  } else {
+    svg.setAttribute("width", String(width));
+    svg.setAttribute("height", String(height));
+    svg.style.width = width + "px";
+    svg.style.height = height + "px";
+  }
   const inset = 24;
   const availableWidth = Math.max(80, wrap.clientWidth - inset);
   // Fit every lane across the viewport first. Keep the full chart height
@@ -325,6 +344,14 @@ function setupChartViewport() {
   window.addEventListener("resize", () => {
     if (!chartViewerModal || chartViewerModal.hidden) return;
     const wasAtFit = Math.abs(chartViewportState.scale - chartViewportState.fitScale) < 0.015;
+    const { wrap, svg } = chartViewportElements();
+    if (svg?.tagName === "CANVAS" && wrap) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      chartViewportState.rasterScale = dpr;
+      svg.width = Math.max(1, Math.round(wrap.clientWidth * dpr));
+      svg.height = Math.max(1, Math.round(wrap.clientHeight * dpr));
+      updateChartViewport();
+    }
     if (wasAtFit) requestAnimationFrame(fitChartToViewport);
   });
 }
@@ -373,6 +400,8 @@ function closeChartViewer() {
     $("#songChartContent", chartViewerModal).replaceChildren();
     if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
     chartSvgObjectUrl = null;
+    chartBitmap?.close?.();
+    chartBitmap = null;
   };
   const onEnd = event => {
     if (event.target === chartViewerModal && event.animationName === "ui-backdrop-out") finish();
@@ -474,53 +503,86 @@ async function mountChartSvg(svgText, target, requestId) {
   }
 
   const svgBlob = new Blob([safeSvg], { type: "image/svg+xml;charset=utf-8" });
-  const objectUrl = URL.createObjectURL(svgBlob);
   const rasterStartedAt = performance.now();
   try {
-    const image = new Image();
-    image.alt = "完整歌曲譜面";
-    image.decoding = "async";
-    image.draggable = false;
-    image.width = width;
-    image.height = height;
-    image.src = objectUrl;
-    await image.decode();
+    let bitmap = null;
+    if (typeof Worker === "function" && typeof createImageBitmap === "function") {
+      const worker = new Worker(new URL("./chart-render-worker.js?v=20261209-worker-canvas-v1", import.meta.url), { type: "module" });
+      try {
+        bitmap = await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error("背景譜面解碼逾時")), 30000);
+          worker.onmessage = event => {
+            if (event.data?.type === "ready" && event.data.bitmap) {
+              clearTimeout(timeout);
+              resolve(event.data.bitmap);
+            } else if (event.data?.type === "error") {
+              clearTimeout(timeout);
+              reject(new Error(event.data.message || "背景譜面解碼失敗"));
+            }
+          };
+          worker.onerror = event => {
+            clearTimeout(timeout);
+            reject(new Error(event.message || "譜面背景工作執行緒失敗"));
+          };
+          worker.postMessage({ type: "decode", blob: svgBlob });
+        });
+      } finally {
+        worker.terminate();
+      }
+    }
     if (requestId !== chartRenderRequest) {
-      URL.revokeObjectURL(objectUrl);
+      bitmap?.close?.();
       return false;
     }
-    image.dataset.chartWidth = String(width);
-    image.dataset.chartHeight = String(height);
-    image.dataset.chartImageCount = String(imageTags.length);
-    image.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
-    image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
-    image.dataset.chartHasNotes = /<use\b[^>]*\b(?:href|xlink:href)=["']#notes-/i.test(safeSvg) ? "true" : "false";
-    image.dataset.chartHasLane = /class=["'][^"']*\blane\b/i.test(safeSvg) ? "true" : "false";
-    image.dataset.chartRenderMode = "native-svg-vector-fast-sanitize";
-    image.dataset.chartRasterWidth = String(width);
-    image.dataset.chartRasterHeight = String(height);
-    image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;contain:strict;user-select:none;-webkit-user-drag:none;";
-    const previousUrl = chartSvgObjectUrl;
-    target.replaceChildren(image);
-    chartSvgObjectUrl = objectUrl;
-    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    if (!bitmap) {
+      const objectUrl = URL.createObjectURL(svgBlob);
+      try {
+        const image = new Image();
+        image.alt = "完整歌曲譜面";
+        image.decoding = "async";
+        image.draggable = false;
+        image.src = objectUrl;
+        await image.decode();
+        bitmap = await createImageBitmap(image);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+    if (requestId !== chartRenderRequest) {
+      bitmap?.close?.();
+      return false;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "完整歌曲譜面");
+    canvas.dataset.chartWidth = String(width);
+    canvas.dataset.chartHeight = String(height);
+    canvas.dataset.chartImageCount = String(imageTags.length);
+    canvas.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
+    canvas.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
+    canvas.dataset.chartHasNotes = /<use\b[^>]*\b(?:href|xlink:href)=["']#notes-/i.test(safeSvg) ? "true" : "false";
+    canvas.dataset.chartHasLane = /class=["'][^"']*\blane\b/i.test(safeSvg) ? "true" : "false";
+    canvas.dataset.chartRenderMode = "worker-decoded-canvas";
+    canvas.dataset.chartRasterWidth = String(width);
+    canvas.dataset.chartRasterHeight = String(height);
+    canvas.style.cssText = "position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;contain:strict;user-select:none;";
+    chartBitmap?.close?.();
+    chartBitmap = bitmap;
+    target.replaceChildren(canvas);
     const finishedAt = performance.now();
     console.info("[PJSK chart performance]", {
       bytes: new TextEncoder().encode(svgText).length,
       elements: (safeSvg.match(/</g) || []).length,
-      parseMs: 0,
-      sanitizeMs: Math.round(finishedAt - startedAt),
-      embedAssetsMs: 0,
-      rasterizeMs: Math.round(finishedAt - rasterStartedAt),
+      sanitizeMs: Math.round(rasterStartedAt - startedAt),
+      workerDecodeMs: Math.round(finishedAt - rasterStartedAt),
       rasterWidth: width,
       rasterHeight: height,
       embeddedAssets: embeddedAssets.length,
       totalMs: Math.round(finishedAt - startedAt),
-      renderMode: "native-svg-vector-fast-sanitize",
+      renderMode: "worker-decoded-canvas",
     });
     return true;
   } catch (error) {
-    URL.revokeObjectURL(objectUrl);
     throw new Error("譜面載入失敗：" + (error?.message || "未知錯誤"));
   }
 }
@@ -540,6 +602,8 @@ async function openChartViewer(song, chart) {
   content.replaceChildren();
   if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
   chartSvgObjectUrl = null;
+  chartBitmap?.close?.();
+  chartBitmap = null;
   loading.hidden = false;
   loading.textContent = "正在取得官方譜面資料…";
   modal.classList.remove("is-closing", "is-opening");
