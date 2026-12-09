@@ -217,6 +217,8 @@ function fitChartToViewport() {
   chartViewportState.y = (wrap.clientHeight - height * chartViewportState.scale) / 2;
   content.style.width = "100%";
   content.style.height = "100%";
+  content.style.position = "relative";
+  content.style.overflow = "visible";
   content.style.minWidth = "0";
   content.style.minHeight = "0";
   updateChartViewport();
@@ -492,7 +494,7 @@ async function mountChartSvg(svgText, target, requestId) {
     (node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").startsWith("#notes-")
   ));
   image.dataset.chartHasLane = String(!!root.querySelector(".lane"));
-  image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
+  image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
   image.src = objectUrl;
   try {
     await image.decode();
