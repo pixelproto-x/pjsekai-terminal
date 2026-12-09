@@ -573,3 +573,20 @@ body.song-chart-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.page[data-page="songs"] .song-difficulty{transition:none}}
 
 .song-chart-raster-stack{background:#fff;isolation:isolate}.song-chart-raster-tile{background:#fff;contain:paint}.song-chart-raster-tile img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
+
+
+/* Chart-only viewer: remove all non-chart chrome and use the entire viewport. */
+.song-chart-modal{padding:0;background:#fff;backdrop-filter:none}
+.song-chart-dialog{width:100vw;height:100dvh;min-height:0;max-height:100dvh;border:0;border-radius:0;background:#fff;color:#111;box-shadow:none}
+.song-chart-content-wrap{width:100%;height:100%;flex:1 1 auto;padding:0;background:#fff}
+.song-chart-content{background:#fff}
+.song-chart-loading{background:#fff;color:#303746}
+.song-chart-modal .song-chart-header,
+.song-chart-modal .song-chart-hint,
+.song-chart-modal .song-chart-footer,
+.song-chart-modal .song-chart-controls,
+.song-chart-modal .song-chart-close{display:none!important}
+@media(max-width:640px){
+  .song-chart-dialog{width:100vw;height:100dvh;max-height:100dvh}
+  .song-chart-content-wrap{padding:0}
+}
