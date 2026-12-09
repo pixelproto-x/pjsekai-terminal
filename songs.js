@@ -450,8 +450,13 @@ async function mountChartSvg(svgText, target, requestId) {
   const rasterScale = Math.min(1, rasterMax / Math.max(width, height));
   const rasterWidth = Math.max(1, Math.round(width * rasterScale));
   const rasterHeight = Math.max(1, Math.round(height * rasterScale));
+  // Render the SVG itself at the final 2x vertical pixel density.
+  // preserveAspectRatio="none" matches the viewer's intentional 2x vertical
+  // display transform without enlarging an already low-resolution bitmap.
+  const rasterPixelHeight = rasterHeight * 2;
   root.setAttribute("width", String(rasterWidth));
-  root.setAttribute("height", String(rasterHeight));
+  root.setAttribute("height", String(rasterPixelHeight));
+  root.setAttribute("preserveAspectRatio", "none");
 
   // Render the complete vector sheet as one decoded image layer. Keeping 10k+
   // SVG nodes in the live DOM forces Chromium to revisit them during every zoom
@@ -510,10 +515,9 @@ async function mountChartSvg(svgText, target, requestId) {
     // Important: do not leave the SVG as the displayed <img>. An SVG <img>
     // still makes Chromium rasterize thousands of vector nodes during zoom
     // and compositing. Flatten it once into a bounded bitmap instead.
-    // The chart is displayed at 2x vertical scale. Render twice the bitmap
-    // pixel height but keep its CSS/logical height unchanged, so stretching
-    // does not halve the effective vertical sharpness.
-    const rasterPixelHeight = rasterHeight * 2;
+    // The SVG was decoded directly at the final 2x vertical pixel density.
+    // Do not upscale a lower-resolution decoded image here: that would blur
+    // every note head, lane edge, and chart button.
     const canvas = document.createElement("canvas");
     canvas.width = rasterWidth;
     canvas.height = rasterPixelHeight;
@@ -567,6 +571,7 @@ async function mountChartSvg(svgText, target, requestId) {
       rasterizeMs: Math.round(finishedAt - rasterStartedAt),
       rasterWidth,
       rasterHeight,
+      rasterPixelHeight,
       rasterBytes: rasterBlob.size,
       embeddedAssets: embeddedAssets.length,
       totalMs: Math.round(finishedAt - startedAt),
