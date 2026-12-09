@@ -176,7 +176,7 @@ async function fetchChartScore(musicId, difficulty, region) {
   return task;
 }
 
-const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0 };
+const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0, rasterScale: 1, wrapLeft: 0, wrapTop: 0, frameId: 0 };
 function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
@@ -186,24 +186,29 @@ function chartViewportElements() {
   };
 }
 function updateChartViewport() {
-  if (!chartViewerModal) return;
-  const { svg, content, zoom } = chartViewportElements();
-  if (!svg || !content) return;
-  const { scale, x, y } = chartViewportState;
-  // Give each chart lane 1.5x vertical length while keeping horizontal lane
-  // width unchanged, matching the requested taller note-column presentation.
-  svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
-  if (zoom) zoom.textContent = Math.round(scale / Math.max(chartViewportState.fitScale, 0.001) * 100) + "%";
+  if (!chartViewerModal || chartViewportState.frameId) return;
+  chartViewportState.frameId = requestAnimationFrame(() => {
+    chartViewportState.frameId = 0;
+    if (!chartViewerModal || chartViewerModal.hidden) return;
+    const { svg, zoom } = chartViewportElements();
+    if (!svg) return;
+    const { scale, x, y } = chartViewportState;
+    svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
+    if (zoom) zoom.textContent = Math.round(scale / Math.max(chartViewportState.fitScale, 0.001) * 100) + "%";
+  });
 }
 function fitChartToViewport() {
   const { wrap, content, svg } = chartViewportElements();
   if (!wrap || !content || !svg) return;
   const viewBox = (svg.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
-  const width = Number(svg.getAttribute("width")) || viewBox[2] || svg.getBBox().width;
-  const height = Number(svg.getAttribute("height")) || viewBox[3] || svg.getBBox().height;
+  const width = Number(svg.dataset.chartRasterWidth) || Number(svg.getAttribute("width")) || viewBox[2] || svg.getBBox().width;
+  const height = Number(svg.dataset.chartRasterHeight) || Number(svg.getAttribute("height")) || viewBox[3] || svg.getBBox().height;
   if (!width || !height) return;
   chartViewportState.svgWidth = width;
   chartViewportState.svgHeight = height;
+  const wrapRect = wrap.getBoundingClientRect();
+  chartViewportState.wrapLeft = wrapRect.left;
+  chartViewportState.wrapTop = wrapRect.top;
   svg.setAttribute("width", String(width));
   svg.setAttribute("height", String(height));
   svg.style.width = width + "px";
@@ -230,9 +235,8 @@ function fitChartToViewport() {
 function zoomChartAt(nextScale, clientX, clientY) {
   const { wrap } = chartViewportElements();
   if (!wrap || !chartViewportState.svgWidth) return;
-  const rect = wrap.getBoundingClientRect();
-  const px = clientX == null ? wrap.clientWidth / 2 : clientX - rect.left;
-  const py = clientY == null ? wrap.clientHeight / 2 : clientY - rect.top;
+  const px = clientX == null ? wrap.clientWidth / 2 : clientX - chartViewportState.wrapLeft;
+  const py = clientY == null ? wrap.clientHeight / 2 : clientY - chartViewportState.wrapTop;
   const oldScale = chartViewportState.scale;
   const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale, nextScale));
   const ratio = scale / oldScale;
@@ -259,6 +263,9 @@ function setupChartViewport() {
   }, { passive: false });
   wrap.addEventListener("pointerdown", event => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    const rect = wrap.getBoundingClientRect();
+    chartViewportState.wrapLeft = rect.left;
+    chartViewportState.wrapTop = rect.top;
     event.preventDefault();
     wrap.setPointerCapture?.(event.pointerId);
     chartViewportState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -521,8 +528,8 @@ async function mountChartSvg(svgText, target, requestId) {
     image.alt = "完整歌曲譜面";
     image.decoding = "async";
     image.draggable = false;
-    image.width = width;
-    image.height = height;
+    image.width = rasterWidth;
+    image.height = rasterHeight;
     image.dataset.chartWidth = String(width);
     image.dataset.chartHeight = String(height);
     image.dataset.chartImageCount = String(imageNodes.length);
@@ -535,7 +542,7 @@ async function mountChartSvg(svgText, target, requestId) {
     image.dataset.chartRenderMode = "webp-raster";
     image.dataset.chartRasterWidth = String(rasterWidth);
     image.dataset.chartRasterHeight = String(rasterHeight);
-    image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
+    image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + rasterWidth + "px;height:" + rasterHeight + "px;max-width:none;transform-origin:0 0;will-change:transform;contain:strict;user-select:none;-webkit-user-drag:none;";
     image.src = objectUrl;
     await image.decode();
     if (requestId !== chartRenderRequest) {
