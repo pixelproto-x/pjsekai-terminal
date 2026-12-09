@@ -212,7 +212,7 @@ function fitChartToViewport() {
   const fit = Math.min(availableWidth / width, availableHeight / height);
   chartViewportState.fitScale = Math.min(1, fit);
   chartViewportState.minScale = Math.max(0.01, chartViewportState.fitScale * 0.5);
-  chartViewportState.maxScale = Math.max(chartViewportState.fitScale, Math.min(6, chartViewportState.fitScale * 8));
+  chartViewportState.maxScale = Math.max(chartViewportState.fitScale, Math.min(6, chartViewportState.fitScale * 6));
   chartViewportState.scale = chartViewportState.fitScale;
   chartViewportState.x = (wrap.clientWidth - width * chartViewportState.scale) / 2;
   chartViewportState.y = (wrap.clientHeight - height * chartViewportState.scale) / 2;
@@ -435,7 +435,8 @@ async function mountChartSvg(svgText, target, requestId) {
   // Cap the SVG image's intrinsic raster surface. The source viewBox remains
   // untouched, so the entire chart and its proportions are preserved; this
   // prevents 50k×70k intrinsic SVG surfaces from exhausting browser memory.
-  const rasterScale = Math.min(1, 4096 / Math.max(width, height));
+  const rasterMax = Math.max(2048, Math.min(3072, Math.round(window.innerWidth * 2.5)));
+  const rasterScale = Math.min(1, rasterMax / Math.max(width, height));
   const rasterWidth = Math.max(1, Math.round(width * rasterScale));
   const rasterHeight = Math.max(1, Math.round(height * rasterScale));
   root.setAttribute("width", String(rasterWidth));
