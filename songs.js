@@ -151,12 +151,16 @@ function mountChartPng(chart, target, requestId) {
   if (!chart?.image || requestId !== chartRenderRequest) return false;
   const width = chart.image.naturalWidth;
   const height = chart.image.naturalHeight;
+  // Sekai-World's pre-rendered PNG includes a fixed footer with jacket,
+  // difficulty and song title. Keep the complete note field and clip only
+  // that footer from the bottom of the image.
+  const chartOnlyHeight = Math.max(1, height - Math.min(112, Math.round(height * 0.16)));
   const stack = document.createElement("div");
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(width);
-  stack.dataset.chartRasterHeight = String(height);
-  stack.dataset.chartRenderMode = "prebuilt-png";
-  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+  stack.dataset.chartRasterHeight = String(chartOnlyHeight);
+  stack.dataset.chartRenderMode = "prebuilt-png-chart-only";
+  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   chart.image.width = width;
   chart.image.height = height;
   chart.image.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;max-width:none;";
