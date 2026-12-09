@@ -637,7 +637,7 @@ jobs:
           } catch {}
           await songsPage.waitForTimeout(1200);
           const renderedChart = await songsPage.evaluate(() => {
-            const svg = document.querySelector('#songChartContent svg');
+            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
             const loading = document.querySelector('#songChartLoading');
             return {
               exists: !!svg,
@@ -665,7 +665,7 @@ jobs:
           });
           if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-primary-svg-modal.png', fullPage: false });
           const desktopZoom = await songsPage.evaluate(() => {
-            const svg = document.querySelector('#songChartContent svg');
+            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
             const initial = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="in"]')?.click();
             const zoomed = svg?.style.transform || '';
@@ -686,7 +686,7 @@ jobs:
           } catch {}
           await songsPage.waitForTimeout(1200);
           const fallbackChart = await songsPage.evaluate(() => {
-            const svg = document.querySelector('#songChartContent svg');
+            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
             const source = document.querySelector('.song-chart-footer span:first-child');
             return {
               exists: !!svg,
@@ -883,7 +883,7 @@ jobs:
           await mobileSongsPage.waitForTimeout(800);
           const mobileChart = await mobileSongsPage.evaluate(() => {
             const dialog = document.querySelector('.song-chart-dialog');
-            const svg = document.querySelector('#songChartContent svg');
+            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
             const rect = dialog?.getBoundingClientRect();
             return {
               exists: !!svg,
@@ -907,7 +907,7 @@ jobs:
             mobileChartAssetResponses
           });
           const mobileZoom = await mobileSongsPage.evaluate(() => {
-            const svg = document.querySelector('#songChartContent svg');
+            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
             const initial = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="in"]')?.click();
             const zoomed = svg?.style.transform || '';
