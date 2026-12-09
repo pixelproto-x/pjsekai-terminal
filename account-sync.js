@@ -332,7 +332,7 @@ async function initializeGoogleSignIn() {
 button?.addEventListener("click", () => {
   if (button.disabled) return;
   showStatus("正在載入 Google 登入元件…");
-  restoreSession();
+  initializeGoogleSignIn();
 });
 
 async function restoreSession() {
@@ -367,4 +367,4 @@ signOutButton?.addEventListener("click", () => {
   if (!window.confirm("確定要登出 Google 帳號嗎？登出後將停止雲端同步。")) return;
   signOut();
 });
-initializeGoogleSignIn();
+restoreSession();
