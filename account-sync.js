@@ -280,14 +280,10 @@ window.addEventListener("storage", (event) => {
   if (SYNC_KEYS.includes(event.key)) scheduleSync();
 });
 window.addEventListener("focus", () => {
-  if (!idToken) promptForGoogleAccount();
-  else pullCloudChanges();
+  if (idToken) pullCloudChanges();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") {
-    if (!idToken) promptForGoogleAccount();
-    else pullCloudChanges();
-  }
+  if (document.visibilityState === "visible" && idToken) pullCloudChanges();
 });
 
 function promptForGoogleAccount() {
@@ -297,42 +293,47 @@ function promptForGoogleAccount() {
   window.google.accounts.id.prompt();
 }
 
+let googleSignInPromise = null;
+
 async function initializeGoogleSignIn() {
   if (!button) return;
+  if (!googleSignInPromise) {
+    googleSignInPromise = (async () => {
+      if (!window.google?.accounts?.id) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://accounts.google.com/gsi/client";
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.append(script);
+        });
+      }
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: onGoogleCredential,
+        auto_select: true,
+        use_fedcm_for_prompt: true,
+        cancel_on_tap_outside: false
+      });
+    })().catch((error) => {
+      googleSignInPromise = null;
+      throw error;
+    });
+  }
   try {
-    await new Promise((resolve, reject) => {
-      if (window.google?.accounts?.id) return resolve();
-      const script = document.createElement("script");
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.append(script);
-    });
-
-    window.google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: onGoogleCredential,
-      auto_select: true,
-      use_fedcm_for_prompt: true,
-      cancel_on_tap_outside: false
-    });
-
-    button.addEventListener("click", () => {
-      if (button.disabled) return;
-      showStatus("正在開啟 Google 帳號登入視窗…");
-      promptForGoogleAccount();
-    });
-
-    await restoreSession();
-    if (!idToken) {
-      showStatus("正在確認是否有已授權的 Google 帳號…");
-      promptForGoogleAccount();
-    }
+    await googleSignInPromise;
+    promptForGoogleAccount();
   } catch {
-    showStatus("Google 登入元件載入失敗，請檢查網路後重新整理");
+    showStatus("Google 登入元件載入失敗，請檢查網路後重試");
   }
 }
+
+button?.addEventListener("click", () => {
+  if (button.disabled) return;
+  showStatus("正在載入 Google 登入元件…");
+  restoreSession();
+});
 
 async function restoreSession() {
   const savedToken = sessionStorage.getItem(ID_TOKEN_SESSION_KEY);
