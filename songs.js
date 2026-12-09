@@ -106,6 +106,8 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 let chartSvgObjectUrl = null;
+let chartTileObjectUrls = [];
+let chartTileObserver = null;
 const chartSpriteDataUrlCache = new Map();
 const chartScorePromises = new Map();
 const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
@@ -181,7 +183,7 @@ function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
     content: $("#songChartContent", chartViewerModal),
-    svg: $("#songChartContent > img, #songChartContent > svg", chartViewerModal),
+    svg: $("#songChartContent > .song-chart-raster-stack", chartViewerModal),
     zoom: $("#songChartZoom", chartViewerModal),
   };
 }
@@ -389,140 +391,155 @@ function closeChartViewer() {
 }
 
 // Keep this renderer benchmarked against real high-density charts in browser CI.
+function releaseChartTiles() {
+  chartTileObserver?.disconnect();
+  chartTileObserver = null;
+  chartTileObjectUrls.forEach(url => URL.revokeObjectURL(url));
+  chartTileObjectUrls = [];
+}
+async function renderChartTile(svgText, rootTag, viewBox, width, top, tileHeight, tile, requestId) {
+  if (tile.dataset.rendered || tile.dataset.rendering) return;
+  tile.dataset.rendering = "true";
+  let svgUrl = "";
+  try {
+    if (requestId !== chartRenderRequest) return;
+    const [vx, vy, vw, vh] = viewBox;
+    const cropHeight = Math.min(tileHeight, vh - top);
+    let tileRoot = rootTag;
+    const attrs = { width, height: cropHeight, viewBox: [vx, vy + top, vw, cropHeight].join(" "), preserveAspectRatio: "none" };
+    for (const [name, value] of Object.entries(attrs)) {
+      const pattern = new RegExp("\\s+" + name + "\\s*=\\s*(['\"])(.*?)\\1", "i");
+      if (pattern.test(tileRoot)) tileRoot = tileRoot.replace(pattern, " " + name + "=\"" + value + "\"");
+      else tileRoot = tileRoot.replace(/>$/, " " + name + "=\"" + value + "\">");
+    }
+    svgUrl = URL.createObjectURL(new Blob([svgText.replace(rootTag, tileRoot)], { type: "image/svg+xml;charset=utf-8" }));
+    const source = new Image();
+    source.decoding = "async";
+    source.src = svgUrl;
+    await source.decode();
+    URL.revokeObjectURL(svgUrl);
+    svgUrl = "";
+    if (requestId !== chartRenderRequest) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = cropHeight;
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("瀏覽器不支援譜面圖片繪製");
+    context.drawImage(source, 0, 0, width, cropHeight);
+    const png = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("譜面圖片轉換失敗")), "image/png"));
+    canvas.width = 0;
+    canvas.height = 0;
+    if (requestId !== chartRenderRequest) return;
+    const pngUrl = URL.createObjectURL(png);
+    chartTileObjectUrls.push(pngUrl);
+    const output = new Image();
+    output.alt = "歌曲譜面第 " + (Number(tile.dataset.tileIndex) + 1) + " 段";
+    output.draggable = false;
+    output.src = pngUrl;
+    output.style.cssText = "display:block;width:" + width + "px;height:" + cropHeight + "px;max-width:none;";
+    tile.replaceChildren(output);
+    tile.style.height = cropHeight + "px";
+    tile.dataset.rendered = "true";
+  } catch (error) {
+    tile.textContent = "此段譜面載入失敗：" + (error?.message || "未知錯誤");
+    tile.dataset.renderError = "true";
+  } finally {
+    if (svgUrl) URL.revokeObjectURL(svgUrl);
+    delete tile.dataset.rendering;
+  }
+}
 async function mountChartSvg(svgText, target, requestId) {
   const startedAt = performance.now();
-  const allowedHosts = new Set([
-    "asset3.pjsekai.moe", "storage.sekai.best", "storage.pjsk.moe",
-    "storage.exmeaning.com", "raw.githubusercontent.com",
-    "charts-new.unipjsk.com", "viewer.unipjsk.com",
-  ]);
-
-  // The renderer is our local WASM module. Sanitize the generated markup as text
-  // instead of allocating a second XML DOM containing every note and path.
+  const allowedHosts = new Set(["asset3.pjsekai.moe","storage.sekai.best","storage.pjsk.moe","storage.exmeaning.com","raw.githubusercontent.com","charts-new.unipjsk.com","viewer.unipjsk.com"]);
   let safeSvg = String(svgText || "")
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
     .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>/gi, "")
     .replace(/\s+on[a-z][\w:-]*\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-
   safeSvg = safeSvg.replace(/\s+(href|xlink:href)\s*=\s*(["'])(.*?)\2/gi, (attribute, name, quote, rawValue) => {
     const value = rawValue.trim();
     if (value.startsWith("#") || /^data:image\/(?:png|jpeg|webp|gif);/i.test(value)) return attribute;
     try {
       const url = new URL(value, location.href);
       return url.protocol === "https:" && allowedHosts.has(url.hostname) ? attribute : "";
-    } catch {
-      return "";
-    }
+    } catch { return ""; }
   });
   if (requestId !== chartRenderRequest) return false;
-
-  const rootMatch = safeSvg.match(/<svg\b[^>]*>/i);
-  if (!rootMatch || /<parsererror/i.test(safeSvg)) throw new Error("譜面繪製結果格式不正確");
-  let rootTag = rootMatch[0];
-  const readRootAttr = (name) => {
-    const match = rootTag.match(new RegExp("\\b" + name + "\\s*=\\s*([\"'])(.*?)\\1", "i"));
-    return match ? match[2] : "";
-  };
-  const viewBox = readRootAttr("viewBox").trim().split(/[ ,]+/).map(Number);
-  const width = Number.parseFloat(readRootAttr("width")) || viewBox[2] || 0;
-  const height = Number.parseFloat(readRootAttr("height")) || viewBox[3] || 0;
+  const rootTag = safeSvg.match(/<svg\b[^>]*>/i)?.[0];
+  if (!rootTag || /<parsererror/i.test(safeSvg)) throw new Error("譜面繪製結果格式不正確");
+  const read = name => rootTag.match(new RegExp("\\b" + name + "\\s*=\\s*(['\"])(.*?)\\1", "i"))?.[2] || "";
+  const vb = read("viewBox").trim().split(/[ ,]+/).map(Number);
+  const width = Number.parseFloat(read("width")) || vb[2] || 0;
+  const height = Number.parseFloat(read("height")) || vb[3] || 0;
   if (!width || !height) throw new Error("譜面尺寸資料不正確");
-  const setRootAttr = (name, value) => {
-    const pattern = new RegExp("\\s+" + name + "\\s*=\\s*([\"'])(.*?)\\1", "i");
-    if (pattern.test(rootTag)) rootTag = rootTag.replace(pattern, " " + name + "=\"" + value + "\"");
-    else rootTag = rootTag.replace(/>$/, " " + name + "=\"" + value + "\">");
-  };
-  setRootAttr("role", "img");
-  setRootAttr("aria-label", "完整歌曲譜面");
-  setRootAttr("xmlns", "http://www.w3.org/2000/svg");
-  setRootAttr("width", String(width));
-  setRootAttr("height", String(height));
-  setRootAttr("preserveAspectRatio", "none");
-  safeSvg = safeSvg.replace(rootMatch[0], rootTag);
-
-  const imageTags = Array.from(safeSvg.matchAll(/<image\b[^>]*>/gi), (match) => match[0]);
-  const noteSpriteRefs = imageTags.filter((tag) => /notes_[0-6]\.png/i.test(tag)).length;
-  const remoteImageGroups = new Map();
+  const viewBox = vb.length === 4 && vb.every(Number.isFinite) ? vb : [0,0,width,height];
+  const imageTags = [...safeSvg.matchAll(/<image\b[^>]*>/gi)].map(m => m[0]);
+  const remoteUrls = new Set();
   for (const tag of imageTags) {
-    const hrefMatch = tag.match(/\b(?:href|xlink:href)\s*=\s*(["'])(.*?)\1/i);
-    const href = hrefMatch?.[2] || "";
-    if (!/^https:\/\//i.test(href)) continue;
-    if (!remoteImageGroups.has(href)) remoteImageGroups.set(href, 0);
-    remoteImageGroups.set(href, remoteImageGroups.get(href) + 1);
+    const href = tag.match(/\b(?:href|xlink:href)\s*=\s*(["'])(.*?)\1/i)?.[2] || "";
+    if (/^https:\/\//i.test(href)) remoteUrls.add(href);
   }
-
-  const embeddedAssets = await Promise.all(Array.from(remoteImageGroups, async ([url, count]) => {
-    let dataUrl = chartSpriteDataUrlCache.get(url);
-    if (!dataUrl) {
-      const response = await fetch(url, { mode: "cors", cache: "force-cache", signal: AbortSignal.timeout(15000) });
+  const assets = await Promise.all([...remoteUrls].map(async url => {
+    let data = chartSpriteDataUrlCache.get(url);
+    if (!data) {
+      const response = await fetch(url, { mode:"cors", cache:"force-cache", signal:AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error("譜面音符素材載入失敗（HTTP " + response.status + "）");
-      const assetBlob = await response.blob();
-      dataUrl = await new Promise((resolve, reject) => {
+      const blob = await response.blob();
+      data = await new Promise((resolve,reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
         reader.onerror = () => reject(reader.error || new Error("音符素材讀取失敗"));
-        reader.readAsDataURL(assetBlob);
+        reader.readAsDataURL(blob);
       });
-      chartSpriteDataUrlCache.set(url, dataUrl);
+      chartSpriteDataUrlCache.set(url,data);
     }
-    return { url, dataUrl, count };
+    return {url,data};
   }));
   if (requestId !== chartRenderRequest) return false;
-
-  for (const asset of embeddedAssets) {
-    safeSvg = safeSvg
-      .replaceAll('href="' + asset.url + '"', 'href="' + asset.dataUrl + '"')
-      .replaceAll("href='" + asset.url + "'", "href='" + asset.dataUrl + "'");
+  for (const asset of assets) safeSvg = safeSvg.replaceAll('href="' + asset.url + '"','href="' + asset.data + '"').replaceAll("href='" + asset.url + "'","href='" + asset.data + "'");
+  let normalizedRoot = rootTag;
+  const setAttr = (name,value) => {
+    const pattern = new RegExp("\\s+" + name + "\\s*=\\s*(['\"])(.*?)\\1", "i");
+    if (pattern.test(normalizedRoot)) normalizedRoot = normalizedRoot.replace(pattern," " + name + "=\"" + value + "\"");
+    else normalizedRoot = normalizedRoot.replace(/>$/," " + name + "=\"" + value + "\">");
+  };
+  setAttr("xmlns","http://www.w3.org/2000/svg");
+  setAttr("viewBox",viewBox.join(" "));
+  setAttr("preserveAspectRatio","none");
+  safeSvg = safeSvg.replace(rootTag,normalizedRoot);
+  const tileHeight = 1024;
+  const tileCount = Math.ceil(viewBox[3] / tileHeight);
+  const stack = document.createElement("div");
+  stack.className = "song-chart-raster-stack";
+  stack.dataset.chartRasterWidth = String(width);
+  stack.dataset.chartRasterHeight = String(height);
+  stack.dataset.chartRenderMode = "progressive-png-tiles";
+  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;";
+  const tiles = [];
+  for (let i=0;i<tileCount;i++) {
+    const top = i * tileHeight;
+    const tile = document.createElement("div");
+    tile.className = "song-chart-raster-tile";
+    tile.dataset.tileIndex = String(i);
+    tile.style.cssText = "position:relative;width:" + width + "px;height:" + Math.min(tileHeight,viewBox[3]-top) + "px;overflow:hidden;background:#fff;";
+    stack.append(tile);
+    tiles.push({tile,top});
   }
-
-  const svgBlob = new Blob([safeSvg], { type: "image/svg+xml;charset=utf-8" });
-  const objectUrl = URL.createObjectURL(svgBlob);
-  try {
-    const image = new Image();
-    image.alt = "完整歌曲譜面";
-    image.decoding = "async";
-    image.draggable = false;
-    image.width = width;
-    image.height = height;
-    const rasterStartedAt = performance.now();
-    image.src = objectUrl;
-    await image.decode();
-    if (requestId !== chartRenderRequest) {
-      URL.revokeObjectURL(objectUrl);
-      return false;
-    }
-    image.dataset.chartWidth = String(width);
-    image.dataset.chartHeight = String(height);
-    image.dataset.chartImageCount = String(imageTags.length);
-    image.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
-    image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
-    image.dataset.chartHasNotes = /<use\b[^>]*\b(?:href|xlink:href)=["']#notes-/i.test(safeSvg) ? "true" : "false";
-    image.dataset.chartHasLane = /class=["'][^"']*\blane\b/i.test(safeSvg) ? "true" : "false";
-    image.dataset.chartRenderMode = "native-svg-image-composited";
-    image.dataset.chartRasterWidth = String(width);
-    image.dataset.chartRasterHeight = String(height);
-    image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;will-change:transform;contain:strict;user-select:none;-webkit-user-drag:none;";
-    const previousUrl = chartSvgObjectUrl;
-    target.replaceChildren(image);
-    chartSvgObjectUrl = objectUrl;
-    if (previousUrl) URL.revokeObjectURL(previousUrl);
-    const finishedAt = performance.now();
-    console.info("[PJSK chart performance]", {
-      bytes: new TextEncoder().encode(svgText).length,
-      elements: (safeSvg.match(/</g) || []).length,
-      sanitizeMs: Math.round(rasterStartedAt - startedAt),
-      imageDecodeMs: Math.round(finishedAt - rasterStartedAt),
-      rasterWidth: width,
-      rasterHeight: height,
-      embeddedAssets: embeddedAssets.length,
-      totalMs: Math.round(finishedAt - startedAt),
-      renderMode: "native-svg-image-composited",
-    });
-    return true;
-  } catch (error) {
-    URL.revokeObjectURL(objectUrl);
-    throw new Error("譜面載入失敗：" + (error?.message || "未知錯誤"));
+  target.replaceChildren(stack);
+  const wrap = chartViewportElements().wrap;
+  if (typeof IntersectionObserver === "function" && wrap) {
+    chartTileObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const item = tiles[Number(entry.target.dataset.tileIndex)];
+        if (item) void renderChartTile(safeSvg,normalizedRoot,viewBox,width,item.top,tileHeight,item.tile,requestId);
+      }
+    },{root:wrap,rootMargin:"900px 0px"});
+    tiles.forEach(item => chartTileObserver.observe(item.tile));
+  } else {
+    for (const item of tiles.slice(0,3)) await renderChartTile(safeSvg,normalizedRoot,viewBox,width,item.top,tileHeight,item.tile,requestId);
   }
+  console.info("[PJSK chart performance]",{bytes:new TextEncoder().encode(svgText).length,rasterWidth:width,rasterHeight:height,tileHeight,tileCount,embeddedAssets:assets.length,setupMs:Math.round(performance.now()-startedAt),renderMode:"progressive-png-tiles"});
+  return true;
 }
 async function openChartViewer(song, chart) {
   const modal = ensureChartViewerModal();
