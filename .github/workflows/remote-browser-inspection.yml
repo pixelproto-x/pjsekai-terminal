@@ -774,12 +774,14 @@ jobs:
             chartAssetResponses
           });
           if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-primary-svg-modal.png', fullPage: false });
-          const desktopZoom = await songsPage.evaluate(() => {
+          const desktopZoom = await songsPage.evaluate(async () => {
             const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
             const initial = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="in"]')?.click();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const zoomed = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="fit"]')?.click();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const fitted = svg?.style.transform || '';
             const values = value => (value.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0px\)\s*scale\(([-\d.]+)\)/) || []).slice(1).map(Number);
             const a = values(initial), b = values(fitted);
@@ -1033,12 +1035,14 @@ jobs:
             mobileChart,
             mobileChartAssetResponses
           });
-          const mobileZoom = await mobileSongsPage.evaluate(() => {
+          const mobileZoom = await mobileSongsPage.evaluate(async () => {
             const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
             const initial = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="in"]')?.click();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const zoomed = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="fit"]')?.click();
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const fitted = svg?.style.transform || '';
             const values = value => (value.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0px\)\s*scale\(([-\d.]+)\)/) || []).slice(1).map(Number);
             const a = values(initial), b = values(fitted);
