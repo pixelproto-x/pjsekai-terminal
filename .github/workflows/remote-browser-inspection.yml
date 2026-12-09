@@ -632,7 +632,7 @@ jobs:
           await songsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="master"]').click();
           let chartSvgVisible = false;
           try {
-            await songsPage.waitForSelector('#songChartContent svg', { timeout: 15000 });
+            await songsPage.waitForSelector('#songChartContent > img, #songChartContent > svg', { timeout: 15000 });
             chartSvgVisible = true;
           } catch {}
           await songsPage.waitForTimeout(1200);
@@ -681,7 +681,7 @@ jobs:
           await songsPage.locator('#songList .song-card[data-song-id="696"] [data-action="chart"][data-chart-difficulty="easy"]').click();
           let fallbackChartVisible = false;
           try {
-            await songsPage.waitForSelector('#songChartContent svg', { timeout: 20000 });
+            await songsPage.waitForSelector('#songChartContent > img, #songChartContent > svg', { timeout: 20000 });
             fallbackChartVisible = true;
           } catch {}
           await songsPage.waitForTimeout(1200);
@@ -877,7 +877,7 @@ jobs:
           await mobileSongsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="expert"]').click();
           let mobileChartVisible = false;
           try {
-            await mobileSongsPage.waitForSelector('#songChartContent svg', { timeout: 20000 });
+            await mobileSongsPage.waitForSelector('#songChartContent > img, #songChartContent > svg', { timeout: 20000 });
             mobileChartVisible = true;
           } catch {}
           await mobileSongsPage.waitForTimeout(800);
