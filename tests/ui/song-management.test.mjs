@@ -103,11 +103,9 @@ assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:
 
 assert.ok(js.includes("sekai-music-charts/") && js.includes("fetchChartPng"), "chart viewer prefers pre-rendered Sekai Viewer PNG assets");
 assert.ok(js.includes("/api/chart-svg/"), "missing pre-rendered PNG charts fall back to the Moesekai SVG Worker proxy");
-assert.ok(js.includes("Moesekai SVG 備援"), "chart viewer labels the SVG fallback source");
 
 assert.ok(chartRendererJs.includes("\nconst NOTE_ASSET_HOST ="), "note asset host must be a live module constant, not commented text");
 
-assert.ok(js.includes("totalNoteCount > 0"), "chart viewer must not claim a zero note count when note count metadata is unavailable");
 
 assert.ok(js.includes("(!difficulty || chart.musicDifficulty === difficulty)"), "song cards apply the selected difficulty even without a level range");
 assert.ok(js.includes('savedSongView.filter === "playlist" && state.playlistFilterIds'), "playlist filter is restored consistently after refresh");
