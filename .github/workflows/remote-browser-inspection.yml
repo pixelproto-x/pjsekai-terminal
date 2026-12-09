@@ -732,24 +732,28 @@ jobs:
           } catch {}
           await songsPage.waitForTimeout(1200);
           const fallbackChart = await songsPage.evaluate(() => {
-            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
+            const media = document.querySelector('#songChartContent > img, #songChartContent > svg');
+            const image = media instanceof HTMLImageElement;
             const source = document.querySelector('.song-chart-footer span:first-child');
             return {
-              exists: !!svg,
-              width: Number(svg?.getAttribute('width')) || 0,
-              height: Number(svg?.getAttribute('height')) || 0,
-              imageCount: svg?.querySelectorAll('image').length || 0,
-              noteSpriteRefs: [...(svg?.querySelectorAll('image') || [])].map(image => image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).filter(value => value && value.includes('notes_')).length,
-              source: source?.textContent || '',
-              loadingText: document.querySelector('#songChartLoading')?.textContent || ''
+              exists: !!media,
+              imageReady: image ? media.complete && media.naturalWidth > 0 : !!media,
+              loadingHidden: !!document.querySelector('#songChartLoading')?.hidden,
+              width: Number(media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
+              height: Number(media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
+              imageCount: Number(media?.dataset.chartImageCount) || media?.querySelectorAll('image').length || 0,
+              noteSpriteRefs: Number(media?.dataset.chartNoteSpriteRefs) || 0,
+              embeddedAssets: Number(media?.dataset.chartEmbeddedAssets) || 0,
+              source: source?.textContent || ''
             };
           });
           const fallbackSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
             label: 'missing-SUS-chart-falls-back-to-Moesekai-SVG-in-modal',
-            result: fallbackChartVisible && fallbackChart.width > 0 && fallbackChart.height > 0 &&
-              fallbackChart.imageCount > 0 && fallbackChart.noteSpriteRefs > 0 &&
-              fallbackSpritesLoaded && fallbackChart.source.includes('Moesekai SVG') ? 'passed' : 'failed',
+            result: fallbackChartVisible && fallbackChart.imageReady && fallbackChart.loadingHidden &&
+              fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount > 0 &&
+              fallbackChart.noteSpriteRefs > 0 && fallbackChart.embeddedAssets > 0 &&
+              fallbackChart.source.includes('Moesekai SVG') ? 'passed' : 'failed',
             fallbackChart,
             chartWorkerResponses,
             chartSvgWorkerResponses,
