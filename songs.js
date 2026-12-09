@@ -324,8 +324,8 @@ function setupChartViewport() {
   wrap.addEventListener("pointercancel", endPointer);
   window.addEventListener("resize", () => {
     if (!chartViewerModal || chartViewerModal.hidden) return;
-    const wasAt100 = Math.abs(chartViewportState.scale - 1) < 0.015;
-    if (wasAt100) requestAnimationFrame(fitChartToViewport);
+    const wasAtFit = Math.abs(chartViewportState.scale - chartViewportState.fitScale) < 0.015;
+    if (wasAtFit) requestAnimationFrame(fitChartToViewport);
   });
 }
 
