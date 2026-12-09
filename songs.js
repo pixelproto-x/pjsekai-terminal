@@ -488,6 +488,8 @@ async function mountChartSvg(svgText, target, requestId) {
   image.dataset.chartImageCount = String(imageNodes.length);
   image.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
   image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
+  image.dataset.chartHasNotes = String(!!root.querySelector('use[href^="#notes-"], use[*|href^="#notes-"]'));
+  image.dataset.chartHasLane = String(!!root.querySelector(".lane"));
   image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
   image.src = objectUrl;
   try {
