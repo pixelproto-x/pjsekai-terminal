@@ -127,7 +127,17 @@ async function fetchChartPng(musicId, difficulty, region, requestId) {
     image.draggable = false;
     image.src = url;
     try {
-      await image.decode();
+      let timeoutId = 0;
+      try {
+        await Promise.race([
+          image.decode(),
+          new Promise((_, reject) => {
+            timeoutId = window.setTimeout(() => reject(new Error("PNG 譜面載入逾時")), 12000);
+          }),
+        ]);
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
       if (requestId !== chartRenderRequest) return null;
       if (!image.naturalWidth || !image.naturalHeight) continue;
       return { image, url, assetRegion, sourceType: "png" };
@@ -678,11 +688,19 @@ async function openChartViewer(song, chart) {
     loading.hidden = true;
     requestAnimationFrame(() => fitChartToViewport());
     const sourceLabel = $(".song-chart-footer span:first-child", modal);
+    const rendererLabel = $(".song-chart-footer span:nth-child(2)", modal);
+    const assetLabel = $(".song-chart-footer span:nth-child(3)", modal);
     if (sourceLabel) sourceLabel.textContent = score.sourceType === "png"
       ? "譜面資料：Sekai Viewer 預繪 PNG"
       : score.sourceType === "svg"
         ? "譜面資料：Moesekai SVG 備援"
         : "譜面資料：" + (score.assetRegion === "jp" ? "日服" : REGION_NAMES[score.assetRegion] || score.assetRegion) + "官方素材鏡像";
+    if (rendererLabel) rendererLabel.textContent = score.sourceType === "png"
+      ? "顯示方式：CDN 預繪圖片"
+      : "SVG 繪製：本機 pjsekai-scores-rs WASM";
+    if (assetLabel) assetLabel.textContent = score.sourceType === "png"
+      ? "圖片來源：Sekai Viewer / Sekai-World"
+      : "音符素材：Moesekai (pjsk.moe)";
   } catch (error) {
     if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
