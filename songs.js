@@ -106,7 +106,7 @@ const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" }
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 let chartSvgObjectUrl = null;
-const chartSpriteDataUrlCache = new Map();
+const chartSpriteObjectUrlCache = new Map();
 const chartScorePromises = new Map();
 const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
 
@@ -460,21 +460,15 @@ async function mountChartSvg(svgText, target, requestId) {
     remoteImageGroups.get(href).push(node);
   }
   const embeddedAssets = await Promise.all(Array.from(remoteImageGroups, async ([url, nodes]) => {
-    let dataUrl = chartSpriteDataUrlCache.get(url);
-    if (!dataUrl) {
+    let assetObjectUrl = chartSpriteObjectUrlCache.get(url);
+    if (!assetObjectUrl) {
       const response = await fetch(url, { mode: "cors", cache: "force-cache", signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error("譜面音符素材載入失敗（HTTP " + response.status + "）");
-      const assetBlob = await response.blob();
-      dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error || new Error("音符素材讀取失敗"));
-        reader.readAsDataURL(assetBlob);
-      });
-      chartSpriteDataUrlCache.set(url, dataUrl);
+      assetObjectUrl = URL.createObjectURL(await response.blob());
+      chartSpriteObjectUrlCache.set(url, assetObjectUrl);
     }
     for (const node of nodes) {
-      node.setAttribute("href", dataUrl);
+      node.setAttribute("href", assetObjectUrl);
       node.removeAttributeNS("http://www.w3.org/1999/xlink", "href");
     }
     return { url, nodes: nodes.length };
