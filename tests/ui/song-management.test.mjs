@@ -121,3 +121,10 @@ assert.ok(lyricsJs.includes('addEventListener("close", () => { openLyricsGenerat
 const gameToolsJs = await readFile(new URL("../../game-tools.js", import.meta.url), "utf8");
 assert.ok(!gameToolsJs.includes("到歌曲頁按下「記錄這次遊玩」"), "play history no longer points to a song-page action that does not exist");
 
+
+assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "opening a chart fits every lane across the viewer without shrinking its full height");
+assert.match(js, /checkedElements % 400 === 0/, "large SVG sanitization yields frequently to keep low-end devices responsive");
+assert.doesNotMatch(js, /image\.src = objectUrl;\s*await image\.decode\(\);[\s\S]{0,220}image\.src = objectUrl/, "chart SVG is not decoded twice");
+assert.match(js, /data-chart-zoom="fit" aria-label="完整顯示譜面寬度">全寬/, "the full-width control is clearly labelled");
+assert.match(js, /song-chart-hint/, "the viewer explains chart navigation gestures");
+assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated styling");
