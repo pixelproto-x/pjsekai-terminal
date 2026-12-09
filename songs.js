@@ -210,7 +210,8 @@ function fitChartToViewport() {
   const availableHeight = Math.max(80, wrap.clientHeight - inset);
   const fit = Math.min(availableWidth / width, availableHeight / height);
   chartViewportState.fitScale = Math.min(1, fit);
-  chartViewportState.minScale = Math.max(0.025, chartViewportState.fitScale * 0.5);
+  chartViewportState.minScale = Math.max(0.01, chartViewportState.fitScale * 0.5);
+  chartViewportState.maxScale = Math.max(chartViewportState.fitScale, Math.min(6, chartViewportState.fitScale * 8));
   chartViewportState.scale = chartViewportState.fitScale;
   chartViewportState.x = (wrap.clientWidth - width * chartViewportState.scale) / 2;
   chartViewportState.y = (wrap.clientHeight - height * chartViewportState.scale) / 2;
@@ -427,6 +428,15 @@ async function mountChartSvg(svgText, target, requestId) {
   const height = Number.parseFloat(root.getAttribute("height")) || viewBox[3] || 0;
   if (!width || !height) throw new Error("譜面尺寸資料不正確");
   if (!root.hasAttribute("xmlns")) root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+
+  // Cap the SVG image's intrinsic raster surface. The source viewBox remains
+  // untouched, so the entire chart and its proportions are preserved; this
+  // prevents 50k×70k intrinsic SVG surfaces from exhausting browser memory.
+  const rasterScale = Math.min(1, 4096 / Math.max(width, height));
+  const rasterWidth = Math.max(1, Math.round(width * rasterScale));
+  const rasterHeight = Math.max(1, Math.round(height * rasterScale));
+  root.setAttribute("width", String(rasterWidth));
+  root.setAttribute("height", String(rasterHeight));
 
   // Render the complete vector sheet as one decoded image layer. Keeping 10k+
   // SVG nodes in the live DOM forces Chromium to revisit them during every zoom
