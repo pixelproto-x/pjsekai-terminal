@@ -123,7 +123,7 @@ assert.ok(!gameToolsJs.includes("到歌曲頁按下「記錄這次遊玩」"), "
 
 
 assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "opening a chart fits every lane across the viewer without shrinking its full height");
-const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\\nasync function openChartViewer("));
+const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
 assert.ok(!chartMount.includes("DOMParser") && !chartMount.includes("createTreeWalker"), "chart mounting avoids a second full SVG DOM and per-node traversal");
 assert.ok(chartMount.includes("replace(/<script\\\\b"), "fast SVG sanitization strips script elements");
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
