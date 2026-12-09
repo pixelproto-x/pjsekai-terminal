@@ -88,13 +88,13 @@ jobs:
 
           // Independent live-chart performance probe: intentionally runs before the
           // rest of the UI suite so unrelated UI failures cannot skip chart diagnostics.
-          const chartApiBase = 'https://pjsekai-player-api.a0983439343.workers.dev';
+          const chartPerfApiBase = 'https://pjsekai-player-api.a0983439343.workers.dev';
           const chartBenchPage = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
           await chartBenchPage.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
           const chartBenchmarks = [];
           for (const chart of [{ id: 315, difficulty: 'master', title: "What's up? Pop!", notes: 2362 }, { id: 329, difficulty: 'master', title: 'YAMINABE!!!!', notes: 2015 }]) {
             const downloadStarted = performance.now();
-            const response = await fetch(chartApiBase + '/api/chart-svg/' + chart.id + '/' + chart.difficulty, {
+            const response = await fetch(chartPerfApiBase + '/api/chart-svg/' + chart.id + '/' + chart.difficulty, {
               headers: { Origin: 'https://pixelproto-x.github.io', Accept: 'image/svg+xml,*/*' },
               signal: AbortSignal.timeout(45000)
             });
