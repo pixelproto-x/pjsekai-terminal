@@ -190,7 +190,9 @@ function updateChartViewport() {
   const { svg, content, zoom } = chartViewportElements();
   if (!svg || !content) return;
   const { scale, x, y } = chartViewportState;
-  svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ")";
+  // Give each chart lane 1.5x vertical length while keeping horizontal lane
+  // width unchanged, matching the requested taller note-column presentation.
+  svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
   if (zoom) zoom.textContent = Math.round(scale / Math.max(chartViewportState.fitScale, 0.001) * 100) + "%";
 }
 function fitChartToViewport() {
@@ -209,13 +211,14 @@ function fitChartToViewport() {
   const inset = 24;
   const availableWidth = Math.max(80, wrap.clientWidth - inset);
   const availableHeight = Math.max(80, wrap.clientHeight - inset);
-  const fit = Math.min(availableWidth / width, availableHeight / height);
+  const displayHeight = height * 1.5;
+  const fit = Math.min(availableWidth / width, availableHeight / displayHeight);
   chartViewportState.fitScale = Math.min(1, fit);
   chartViewportState.minScale = Math.max(0.01, chartViewportState.fitScale * 0.5);
   chartViewportState.maxScale = Math.max(chartViewportState.fitScale, Math.min(6, chartViewportState.fitScale * 6));
   chartViewportState.scale = chartViewportState.fitScale;
   chartViewportState.x = (wrap.clientWidth - width * chartViewportState.scale) / 2;
-  chartViewportState.y = (wrap.clientHeight - height * chartViewportState.scale) / 2;
+  chartViewportState.y = (wrap.clientHeight - displayHeight * chartViewportState.scale) / 2;
   content.style.width = "100%";
   content.style.height = "100%";
   content.style.position = "relative";
