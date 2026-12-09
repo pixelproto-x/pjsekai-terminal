@@ -101,7 +101,8 @@ assert.ok(js.includes("Moesekai (pjsk.moe)"), "chart viewer credits the public n
 assert.ok(css.includes(".song-chart-content{width:max-content;min-width:100%"), "long charts keep their natural full-size width inside the scrollable viewer");
 assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "full-size chart image layers are not shrunk to fit the modal width");
 
-assert.ok(js.includes("/api/chart-svg/"), "missing SUS charts fall back to the Moesekai SVG Worker proxy");
+assert.ok(js.includes("sekai-music-charts/") && js.includes("fetchChartPng"), "chart viewer prefers pre-rendered Sekai Viewer PNG assets");
+assert.ok(js.includes("/api/chart-svg/"), "missing pre-rendered PNG charts fall back to the Moesekai SVG Worker proxy");
 assert.ok(js.includes("Moesekai SVG 備援"), "chart viewer labels the SVG fallback source");
 
 assert.ok(chartRendererJs.includes("\nconst NOTE_ASSET_HOST ="), "note asset host must be a live module constant, not commented text");
