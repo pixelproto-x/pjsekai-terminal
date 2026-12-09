@@ -398,41 +398,26 @@ function releaseChartTiles() {
   chartTileObjectUrls.forEach(url => URL.revokeObjectURL(url));
   chartTileObjectUrls = [];
 }
-async function svgToPngUrl(svgText, width, height, requestId) {
-  const svgUrl = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }));
-  try {
-    const source = new Image();
-    source.decoding = "async";
-    source.src = svgUrl;
-    await source.decode();
-    if (requestId !== chartRenderRequest) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.ceil(width);
-    canvas.height = Math.ceil(height);
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw new Error("瀏覽器不支援譜面圖片繪製");
-    context.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const png = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("譜面圖片轉換失敗")), "image/png"));
-    canvas.width = 0;
-    canvas.height = 0;
-    if (requestId !== chartRenderRequest) return null;
-    const url = URL.createObjectURL(png);
-    chartTileObjectUrls.push(url);
-    return url;
-  } finally {
-    URL.revokeObjectURL(svgUrl);
-  }
+function createChartSegmentImage(item, requestId) {
+  if (requestId !== chartRenderRequest) return null;
+  // Keep each sentence as its own SVG image. The browser rasterizes these small
+  // independent images asynchronously; avoid a full-size Canvas + PNG encode
+  // on the main thread, which duplicates pixel buffers and blocks interaction.
+  const url = URL.createObjectURL(new Blob([item.svgText], { type: "image/svg+xml;charset=utf-8" }));
+  chartTileObjectUrls.push(url);
+  return url;
 }
 async function renderChartSegment(item, requestId) {
   if (item.rendered || item.rendering) return;
   item.rendering = true;
   try {
     if (requestId !== chartRenderRequest) return;
-    const url = await svgToPngUrl(item.svgText, item.width, item.height, requestId);
+    const url = createChartSegmentImage(item, requestId);
     if (!url || requestId !== chartRenderRequest) return;
     const output = new Image();
     output.alt = "歌曲譜面區段";
     output.draggable = false;
+    output.decoding = "async";
     output.src = url;
     output.style.cssText = "position:absolute;left:" + item.x + "px;top:" + item.y + "px;width:" + item.width + "px;height:" + item.height + "px;max-width:none;";
     item.stack.append(output);
@@ -504,7 +489,7 @@ async function mountChartSvg(svgText, target, requestId) {
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(width);
   stack.dataset.chartRasterHeight = String(height);
-  stack.dataset.chartRenderMode = segments.length > 1 ? "independent-svg-segments" : "single-svg-raster";
+  stack.dataset.chartRenderMode = segments.length > 1 ? "independent-svg-image-segments" : "single-svg-image";
   stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   target.replaceChildren(stack);
   const makeSvg = (w, h, children, box) => {
@@ -579,7 +564,7 @@ async function mountChartSvg(svgText, target, requestId) {
     segmentCount: segments.length,
     embeddedAssets: assets.length,
     setupMs: Math.round(performance.now() - startedAt),
-    renderMode: segments.length > 1 ? "independent-svg-segments" : "single-svg-raster",
+    renderMode: segments.length > 1 ? "independent-svg-image-segments" : "single-svg-image",
   });
   return true;
 }
