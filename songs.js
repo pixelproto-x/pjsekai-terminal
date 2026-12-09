@@ -485,56 +485,85 @@ async function mountChartSvg(svgText, target, requestId) {
   const assetsEmbeddedAt = performance.now();
 
   const serialized = new XMLSerializer().serializeToString(root);
-  const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
-  const objectUrl = URL.createObjectURL(blob);
-  const image = new Image();
-  image.alt = "完整歌曲譜面";
-  image.decoding = "async";
-  image.draggable = false;
-  image.width = width;
-  image.height = height;
-  image.dataset.chartWidth = String(width);
-  image.dataset.chartHeight = String(height);
-  image.dataset.chartImageCount = String(imageNodes.length);
-  image.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
-  image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
-  image.dataset.chartHasNotes = String(Array.from(root.querySelectorAll("use")).some((node) =>
-    (node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").startsWith("#notes-")
-  ));
-  image.dataset.chartHasLane = String(!!root.querySelector(".lane"));
-  image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
-  image.src = objectUrl;
-  const decodeStartedAt = performance.now();
-  let decodedAt = decodeStartedAt;
+  const svgBlob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
+  const svgUrl = URL.createObjectURL(svgBlob);
+  const rasterImage = new Image();
+  rasterImage.decoding = "async";
+  rasterImage.src = svgUrl;
+  const rasterStartedAt = performance.now();
   try {
+    await rasterImage.decode();
+    if (requestId !== chartRenderRequest) {
+      URL.revokeObjectURL(svgUrl);
+      return false;
+    }
+    // Important: do not leave the SVG as the displayed <img>. An SVG <img>
+    // still makes Chromium rasterize thousands of vector nodes during zoom
+    // and compositing. Flatten it once into a bounded bitmap instead.
+    const canvas = document.createElement("canvas");
+    canvas.width = rasterWidth;
+    canvas.height = rasterHeight;
+    const context = canvas.getContext("2d", { alpha: false, desynchronized: true });
+    if (!context) throw new Error("無法建立譜面點陣畫布");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, rasterWidth, rasterHeight);
+    context.drawImage(rasterImage, 0, 0, rasterWidth, rasterHeight);
+    const rasterBlob = await new Promise((resolve, reject) => {
+      canvas.toBlob(blobResult => blobResult ? resolve(blobResult) : reject(new Error("譜面點陣化失敗")), "image/webp", 0.96);
+    });
+    URL.revokeObjectURL(svgUrl);
+    if (requestId !== chartRenderRequest) return false;
+    const objectUrl = URL.createObjectURL(rasterBlob);
+    const image = new Image();
+    image.alt = "完整歌曲譜面";
+    image.decoding = "async";
+    image.draggable = false;
+    image.width = width;
+    image.height = height;
+    image.dataset.chartWidth = String(width);
+    image.dataset.chartHeight = String(height);
+    image.dataset.chartImageCount = String(imageNodes.length);
+    image.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
+    image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
+    image.dataset.chartHasNotes = String(Array.from(root.querySelectorAll("use")).some((node) =>
+      (node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").startsWith("#notes-")
+    ));
+    image.dataset.chartHasLane = String(!!root.querySelector(".lane"));
+    image.dataset.chartRenderMode = "webp-raster";
+    image.dataset.chartRasterWidth = String(rasterWidth);
+    image.dataset.chartRasterHeight = String(rasterHeight);
+    image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
+    image.src = objectUrl;
     await image.decode();
-    decodedAt = performance.now();
+    if (requestId !== chartRenderRequest) {
+      URL.revokeObjectURL(objectUrl);
+      return false;
+    }
+    const previousUrl = chartSvgObjectUrl;
+    target.replaceChildren(image);
+    chartSvgObjectUrl = objectUrl;
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    const finishedAt = performance.now();
+    console.info("[PJSK chart performance]", {
+      bytes: new TextEncoder().encode(svgText).length,
+      elements: checkedElements + 1,
+      parseMs: Math.round(parsedAt - startedAt),
+      sanitizeMs: Math.round(sanitizedAt - parsedAt),
+      embedAssetsMs: Math.round(assetsEmbeddedAt - sanitizedAt),
+      rasterizeMs: Math.round(finishedAt - rasterStartedAt),
+      rasterWidth,
+      rasterHeight,
+      rasterBytes: rasterBlob.size,
+      embeddedAssets: embeddedAssets.length,
+      totalMs: Math.round(finishedAt - startedAt),
+      renderMode: "webp-raster",
+    });
+    return true;
   } catch (error) {
-    URL.revokeObjectURL(objectUrl);
-    throw new Error("譜面圖片解碼失敗：" + (error?.message || "未知錯誤"));
+    URL.revokeObjectURL(svgUrl);
+    throw new Error("譜面點陣化失敗：" + (error?.message || "未知錯誤"));
   }
-  if (requestId !== chartRenderRequest) {
-    URL.revokeObjectURL(objectUrl);
-    return false;
-  }
-  const previousUrl = chartSvgObjectUrl;
-  target.replaceChildren(image);
-  chartSvgObjectUrl = objectUrl;
-  if (previousUrl) URL.revokeObjectURL(previousUrl);
-  const finishedAt = performance.now();
-  console.info("[PJSK chart performance]", {
-    bytes: new TextEncoder().encode(svgText).length,
-    elements: checkedElements + 1,
-    parseMs: Math.round(parsedAt - startedAt),
-    sanitizeMs: Math.round(sanitizedAt - parsedAt),
-    embedAssetsMs: Math.round(assetsEmbeddedAt - sanitizedAt),
-    decodeMs: Math.round(decodedAt - decodeStartedAt),
-    serializedBytes: new TextEncoder().encode(serialized).length,
-    embeddedAssets: embeddedAssets.length,
-    totalMs: Math.round(finishedAt - startedAt),
-    renderMode: "svg-image-layer",
-  });
-  return true;
+
 }
 
 async function openChartViewer(song, chart) {
