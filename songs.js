@@ -369,6 +369,7 @@ function closeChartViewer() {
   chartViewerModal.addEventListener("animationend", onEnd);
 }
 
+// Keep this renderer benchmarked against real high-density charts in browser CI.
 async function mountChartSvg(svgText, target, requestId) {
   const startedAt = performance.now();
   const parsed = new DOMParser().parseFromString(svgText, "image/svg+xml");
