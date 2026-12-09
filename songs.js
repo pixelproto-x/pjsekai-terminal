@@ -391,20 +391,11 @@ function ensureChartViewerModal() {
   chartViewerModal.className = "song-chart-modal";
   chartViewerModal.hidden = true;
   chartViewerModal.innerHTML =
-    '<section class="song-chart-dialog" role="dialog" aria-modal="true" aria-labelledby="songChartTitle">' +
-      '<header class="song-chart-header"><div class="song-chart-heading"><strong id="songChartTitle">譜面檢視</strong><small id="songChartSubtitle"></small></div>' +
-      '<div class="song-chart-controls" role="group" aria-label="譜面縮放控制">' +
-        '<button type="button" data-chart-zoom="out" aria-label="縮小譜面">−</button>' +
-        '<output id="songChartZoom" aria-live="polite">100%</output>' +
-        '<button type="button" data-chart-zoom="in" aria-label="放大譜面">＋</button>' +
-        '<button type="button" data-chart-zoom="fit" aria-label="完整顯示譜面寬度">全寬</button>' +
-      '</div>' +
-      '<button type="button" class="song-chart-close" data-chart-close aria-label="關閉譜面">✕</button></header>' +
-      '<div class="song-chart-hint">全譜寬度顯示 · 拖曳查看上下區段 · 滾輪或雙指縮放</div><div class="song-chart-content-wrap" id="songChartContentWrap">' +
+    '<section class="song-chart-dialog" role="dialog" aria-modal="true" aria-label="歌曲譜面">' +
+      '<div class="song-chart-content-wrap" id="songChartContentWrap">' +
         '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
         '<div class="song-chart-content" id="songChartContent" hidden></div>' +
       '</div>' +
-      '<footer class="song-chart-footer"><span>譜面資料：官方 SUS 素材鏡像</span><span>SVG 繪製：本機 pjsekai-scores-rs WASM</span><span>音符素材：Moesekai (pjsk.moe)</span></footer>' +
     '</section>';
   document.body.append(chartViewerModal);
   setupChartViewport();
@@ -624,15 +615,10 @@ async function openChartViewer(song, chart) {
   const modal = ensureChartViewerModal();
   const requestId = ++chartRenderRequest;
   releaseChartTiles();
-  const title = $("#songChartTitle", modal);
-  const subtitle = $("#songChartSubtitle", modal);
   const loading = $("#songChartLoading", modal);
   const content = $("#songChartContent", modal);
   const difficulty = String(chart.musicDifficulty || "").toLowerCase();
   if (!difficultyNames[difficulty]) return window.PJSEKAI?.toast("這個難度目前沒有可用的譜面資料");
-  title.textContent = song.title + " · " + difficultyNames[difficulty];
-  const totalNoteCount = Number(chart.totalNoteCount) || 0;
-  subtitle.textContent = "難度 " + chart.playLevel + (totalNoteCount > 0 ? " · " + totalNoteCount.toLocaleString("zh-TW") + " notes" : "");
   content.hidden = true;
   content.replaceChildren();
   if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
@@ -687,20 +673,6 @@ async function openChartViewer(song, chart) {
     content.hidden = false;
     loading.hidden = true;
     requestAnimationFrame(() => fitChartToViewport());
-    const sourceLabel = $(".song-chart-footer span:first-child", modal);
-    const rendererLabel = $(".song-chart-footer span:nth-child(2)", modal);
-    const assetLabel = $(".song-chart-footer span:nth-child(3)", modal);
-    if (sourceLabel) sourceLabel.textContent = score.sourceType === "png"
-      ? "譜面資料：Sekai Viewer 預繪 PNG"
-      : score.sourceType === "svg"
-        ? "譜面資料：Moesekai SVG 備援"
-        : "譜面資料：" + (score.assetRegion === "jp" ? "日服" : REGION_NAMES[score.assetRegion] || score.assetRegion) + "官方素材鏡像";
-    if (rendererLabel) rendererLabel.textContent = score.sourceType === "png"
-      ? "顯示方式：CDN 預繪圖片"
-      : "SVG 繪製：本機 pjsekai-scores-rs WASM";
-    if (assetLabel) assetLabel.textContent = score.sourceType === "png"
-      ? "圖片來源：Sekai Viewer / Sekai-World"
-      : "音符素材：Moesekai (pjsk.moe)";
   } catch (error) {
     if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
