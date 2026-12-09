@@ -193,7 +193,7 @@ function updateChartViewport() {
     const { svg, zoom } = chartViewportElements();
     if (!svg) return;
     const { scale, x, y } = chartViewportState;
-    svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
+    svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(2)";
     if (zoom) zoom.textContent = Math.round(scale / Math.max(chartViewportState.fitScale, 0.001) * 100) + "%";
   });
 }
@@ -216,7 +216,7 @@ function fitChartToViewport() {
   const inset = 24;
   const availableWidth = Math.max(80, wrap.clientWidth - inset);
   const availableHeight = Math.max(80, wrap.clientHeight - inset);
-  const displayHeight = height * 1.5;
+  const displayHeight = height * 2;
   const fit = Math.min(availableWidth / width, availableHeight / displayHeight);
   chartViewportState.fitScale = Math.min(1, fit);
   chartViewportState.minScale = Math.max(0.01, chartViewportState.fitScale * 0.5);
