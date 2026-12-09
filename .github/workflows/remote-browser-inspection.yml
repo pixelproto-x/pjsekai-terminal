@@ -165,8 +165,43 @@ jobs:
               const bounds = root.getBBox();
               const bboxMs = performance.now() - bboxStarted;
               host.remove();
+              const imageStarted = performance.now();
+              if (!root.hasAttribute('xmlns')) root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+              const imageBlob = new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml;charset=utf-8' });
+              const imageUrl = URL.createObjectURL(imageBlob);
+              const image = new Image();
+              image.decoding = 'async';
+              image.width = Number.parseFloat(root.getAttribute('width')) || 1;
+              image.height = Number.parseFloat(root.getAttribute('height')) || 1;
+              image.style.cssText = 'position:fixed;left:0;top:0;width:' + image.width + 'px;height:' + image.height + 'px;transform:scale(0.2);transform-origin:0 0;';
+              image.src = imageUrl;
+              let imageDecodeMs = null;
+              let imageFrameAvgMs = null;
+              let imageFrameMaxMs = null;
+              try {
+                await image.decode();
+                imageDecodeMs = Math.round(performance.now() - imageStarted);
+                document.body.append(image);
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                let imageLast = performance.now();
+                const imageFrames = [];
+                for (let frame = 0; frame < 20; frame++) {
+                  await new Promise(resolve => requestAnimationFrame(resolve));
+                  const now = performance.now();
+                  imageFrames.push(now - imageLast);
+                  imageLast = now;
+                }
+                imageFrameAvgMs = Math.round(imageFrames.reduce((sum, value) => sum + value, 0) / imageFrames.length * 10) / 10;
+                imageFrameMaxMs = Math.round(Math.max(...imageFrames) * 10) / 10;
+              } finally {
+                image.remove();
+                URL.revokeObjectURL(imageUrl);
+              }
               return {
                 ...metrics,
+                imageDecodeMs,
+                imageFrameAvgMs,
+                imageFrameMaxMs,
                 parseMs: Math.round(parsedAt - started),
                 removeUnsafeNodesMs: Math.round(forbiddenRemovalAt - parsedAt),
                 sanitizeMs: Math.round(sanitizedAt - forbiddenRemovalAt),
