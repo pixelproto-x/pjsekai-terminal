@@ -352,7 +352,7 @@
 
 /* Keep song cards and their difficulty chips comfortably separated. */
 .page[data-page="songs"] .song-list{
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));
   column-gap:18px;
   row-gap:18px;
   align-items:start;
