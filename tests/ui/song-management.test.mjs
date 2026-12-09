@@ -133,8 +133,10 @@ assert.match(js, /song-chart-hint/, "the viewer explains chart navigation gestur
 assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated styling");
 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
-assert.match(js, /native-svg-image-composited/, "the decoded SVG is composited as one image layer");
-assert.match(js, /const rasterStartedAt = performance\.now\(\);[\s\S]*?image\.src = objectUrl;[\s\S]*?await image\.decode\(\);/, "SVG raster timing is initialized before image decoding");
-assert.match(js, /imageDecodeMs: Math\.round\(finishedAt - rasterStartedAt\)/, "chart performance logging uses the initialized raster start timestamp");
+assert.match(js, /progressive-png-tiles/, "the chart is displayed as progressively rendered PNG tiles");
+assert.match(js, /new IntersectionObserver/, "only visible chart sections are rasterized initially");
+assert.match(js, /canvas\\.toBlob|canvas\.toBlob/, "each chart section is converted into a standalone PNG image");
+assert.match(js, /viewBox: \\[vx, vy \\+ top, vw, cropHeight\\]/, "each PNG tile renders only its own vertical section");
+assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
 assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
