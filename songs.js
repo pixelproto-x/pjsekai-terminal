@@ -306,13 +306,6 @@ function setupChartViewport() {
   const { wrap } = chartViewportElements();
   if (!wrap || wrap.dataset.zoomReady === "true") return;
   wrap.dataset.zoomReady = "true";
-  chartViewerModal.querySelectorAll("[data-chart-zoom]").forEach(button => {
-    button.addEventListener("click", () => {
-      const action = button.dataset.chartZoom;
-      if (action === "fit") fitChartToViewport();
-      else zoomChartAt(chartViewportState.scale * (action === "in" ? 1.25 : 0.8));
-    });
-  });
   wrap.addEventListener("wheel", event => {
     event.preventDefault();
     zoomChartAt(chartViewportState.scale * (event.deltaY < 0 ? 1.12 : 0.89), event.clientX, event.clientY);
@@ -400,7 +393,7 @@ function ensureChartViewerModal() {
   document.body.append(chartViewerModal);
   setupChartViewport();
   chartViewerModal.addEventListener("click", (event) => {
-    if (event.target === chartViewerModal || event.target.closest("[data-chart-close]")) closeChartViewer();
+    if (event.target === chartViewerModal) closeChartViewer();
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && chartViewerModal && !chartViewerModal.hidden) closeChartViewer();
