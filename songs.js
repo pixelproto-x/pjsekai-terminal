@@ -434,6 +434,7 @@ function closeChartViewer() {
   chartViewerModal.addEventListener("animationend", onEnd);
 }
 
+// Attribution retained in source (not displayed in the chart-only viewer): Moesekai (pjsk.moe).
 // Keep this renderer benchmarked against real high-density charts in browser CI.
 function releaseChartTiles() {
   chartTileObserver?.disconnect();
