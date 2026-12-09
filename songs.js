@@ -147,6 +147,8 @@ function mountChartPng(chart, target, requestId) {
   stack.dataset.chartRasterHeight = String(height);
   stack.dataset.chartRenderMode = "prebuilt-png";
   stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+  chart.image.width = width;
+  chart.image.height = height;
   chart.image.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;max-width:none;";
   stack.append(chart.image);
   target.replaceChildren(stack);
