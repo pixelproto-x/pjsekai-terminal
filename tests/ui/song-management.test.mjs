@@ -133,7 +133,6 @@ assert.doesNotMatch(chartMount, /viewBox: \[vx, vy \+ top, vw, cropHeight\]/, "t
 assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
 assert.match(css, /\.song-chart-dialog\{[^}]*width:100vw;[^}]*height:100dvh/, "chart-only viewer fills the entire viewport");
 assert.ok(js.includes('wrap.addEventListener("wheel"') && js.includes('wrap.addEventListener("pointerdown"'), "zoom and pan remain available through gestures without extra controls");
-assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated styling");
 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
 assert.match(js, /independent-svg-segments/, "charts with independent SVG sections use separate lightweight raster layers");
