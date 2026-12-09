@@ -86,6 +86,105 @@ jobs:
             error: request.failure()?.errorText ?? 'unknown'
           }));
 
+          // Independent live-chart performance probe: intentionally runs before the
+          // rest of the UI suite so unrelated UI failures cannot skip chart diagnostics.
+          const chartApiBase = 'https://pjsekai-player-api.a0983439343.workers.dev';
+          const chartBenchPage = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+          await chartBenchPage.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+          const chartBenchmarks = [];
+          for (const chart of [{ id: 315, difficulty: 'master', title: "What's up? Pop!", notes: 2362 }, { id: 329, difficulty: 'master', title: 'YAMINABE!!!!', notes: 2015 }]) {
+            const downloadStarted = performance.now();
+            const response = await fetch(chartApiBase + '/api/chart-svg/' + chart.id + '/' + chart.difficulty, {
+              headers: { Origin: 'https://pixelproto-x.github.io', Accept: 'image/svg+xml,*/*' },
+              signal: AbortSignal.timeout(45000)
+            });
+            const svgText = await response.text();
+            const downloadMs = performance.now() - downloadStarted;
+            if (!response.ok || !/<svg\\b/i.test(svgText)) {
+              chartBenchmarks.push({ ...chart, status: response.status, downloadMs: Math.round(downloadMs), bytes: svgText.length, error: 'SVG endpoint did not return a chart' });
+              continue;
+            }
+            const measured = await chartBenchPage.evaluate(async ({ svgText }) => {
+              const started = performance.now();
+              const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+              const parsedAt = performance.now();
+              const root = parsed.documentElement;
+              if (parsed.querySelector('parsererror') || root.localName !== 'svg') throw new Error('Invalid SVG in performance probe');
+              root.querySelectorAll('script, foreignObject').forEach(node => node.remove());
+              const forbiddenRemovalAt = performance.now();
+              const walker = parsed.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+              const allowedHosts = new Set(['asset3.pjsekai.moe', 'storage.sekai.best', 'storage.pjsk.moe', 'storage.exmeaning.com', 'raw.githubusercontent.com', 'charts-new.unipjsk.com', 'viewer.unipjsk.com']);
+              let node = root;
+              let elements = 0;
+              let attributes = 0;
+              while ((node = walker.nextNode())) {
+                elements++;
+                for (const attribute of Array.from(node.attributes)) {
+                  attributes++;
+                  if (/^on/i.test(attribute.name)) node.removeAttribute(attribute.name);
+                  else if (attribute.localName === 'href') {
+                    const value = attribute.value.trim();
+                    if (value.startsWith('#') || value.startsWith('data:image/')) continue;
+                    try {
+                      const url = new URL(value, location.href);
+                      if (url.protocol !== 'https:' || !allowedHosts.has(url.hostname)) node.removeAttribute(attribute.name);
+                    } catch { node.removeAttribute(attribute.name); }
+                  }
+                }
+                if (elements % 350 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+              }
+              const sanitizedAt = performance.now();
+              const metrics = {
+                elements: elements + 1,
+                attributes,
+                images: root.querySelectorAll('image').length,
+                uses: root.querySelectorAll('use').length,
+                paths: root.querySelectorAll('path').length,
+                rects: root.querySelectorAll('rect').length,
+                externalImageRefs: [...root.querySelectorAll('image')].filter(image => {
+                  const href = image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
+                  return /^https:\\/\\//i.test(href);
+                }).length
+              };
+              const host = document.createElement('div');
+              host.style.cssText = 'position:fixed;inset:0;overflow:auto;background:#101522;contain:layout paint;';
+              document.body.append(host);
+              host.append(root);
+              const mountedAt = performance.now();
+              await new Promise(resolve => requestAnimationFrame(() => resolve()));
+              const firstFrameAt = performance.now();
+              const frames = [];
+              let last = firstFrameAt;
+              for (let i = 0; i < 20; i++) {
+                await new Promise(resolve => requestAnimationFrame(() => resolve()));
+                const now = performance.now();
+                frames.push(now - last);
+                last = now;
+              }
+              const bboxStarted = performance.now();
+              const bounds = root.getBBox();
+              const bboxMs = performance.now() - bboxStarted;
+              host.remove();
+              return {
+                ...metrics,
+                parseMs: Math.round(parsedAt - started),
+                removeUnsafeNodesMs: Math.round(forbiddenRemovalAt - parsedAt),
+                sanitizeMs: Math.round(sanitizedAt - forbiddenRemovalAt),
+                mountMs: Math.round(mountedAt - sanitizedAt),
+                firstFrameMs: Math.round(firstFrameAt - mountedAt),
+                frameAvgMs: Math.round(frames.reduce((sum, value) => sum + value, 0) / frames.length * 10) / 10,
+                frameMaxMs: Math.round(Math.max(...frames) * 10) / 10,
+                getBBoxMs: Math.round(bboxMs),
+                svgWidth: bounds.width,
+                svgHeight: bounds.height
+              };
+            }, { svgText });
+            chartBenchmarks.push({ ...chart, status: response.status, bytes: new TextEncoder().encode(svgText).length, downloadMs: Math.round(downloadMs), ...measured });
+          }
+          await fs.writeFile('browser-output/chart-performance.json', JSON.stringify(chartBenchmarks, null, 2));
+          console.log('[PJSK live chart performance]', JSON.stringify(chartBenchmarks));
+          await chartBenchPage.close();
+
           const url = 'http://127.0.0.1:4173/#game-tools';
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
           await page.waitForTimeout(12000);
