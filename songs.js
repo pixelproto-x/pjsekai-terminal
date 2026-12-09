@@ -392,6 +392,11 @@ function ensureChartViewerModal() {
       '</div>' +
     '</section>';
   document.body.append(chartViewerModal);
+  $(".song-chart-exit", chartViewerModal).addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    closeChartViewer();
+  });
   setupChartViewport();
   chartViewerModal.addEventListener("click", (event) => {
     if (event.target === chartViewerModal) closeChartViewer();
