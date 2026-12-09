@@ -425,6 +425,7 @@ async function mountChartSvg(svgText, target, requestId) {
     }
   }
   if (requestId !== chartRenderRequest) return false;
+  const sanitizedAt = performance.now();
 
   const viewBox = (root.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
   const width = Number.parseFloat(root.getAttribute("width")) || viewBox[2] || 0;
