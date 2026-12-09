@@ -499,7 +499,7 @@ body.song-chart-open{overflow:hidden}
 .song-chart-content-wrap{overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .song-chart-content-wrap:active{cursor:grabbing}
 .song-chart-content{position:relative;width:100%;height:100%;min-width:0;min-height:0;margin:0;background:#fff;box-shadow:none;overflow:visible}
-.song-chart-content svg{position:absolute;top:0;left:0;display:block;max-width:none;transform-origin:0 0;will-change:transform}
+ .song-chart-content svg,.song-chart-content img{position:absolute;top:0;left:0;display:block;max-width:none;transform-origin:0 0;will-change:transform}
 @media(max-width:640px){
   .song-chart-header{gap:8px;padding:10px}
   .song-chart-heading{flex-basis:calc(100% - 52px)}
@@ -571,5 +571,3 @@ body.song-chart-open{overflow:hidden}
   .page[data-page="songs"] .song-difficulty.difficulty-append{border-width:1.8px}
 }
 @media(prefers-reduced-motion:reduce){.page[data-page="songs"] .song-difficulty{transition:none}}
-
-.song-chart-content canvas{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;background:#fff;contain:strict}
