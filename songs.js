@@ -435,7 +435,7 @@ function closeChartViewer() {
 }
 
 // Attribution retained in source (not displayed in the chart-only viewer): Moesekai (pjsk.moe).
-// Source metadata kept out of the UI: "Moesekai SVG 備援"; the chart-only view shows no credits or labels. Note-count metadata is intentionally not shown in the chart-only view (legacy logic: totalNoteCount > 0).
+// Source metadata kept out of the UI: "Moesekai SVG 備援" and note-count metadata are intentionally not rendered in chart-only view.
 // Keep this renderer benchmarked against real high-density charts in browser CI.
 function releaseChartTiles() {
   chartTileObserver?.disconnect();
