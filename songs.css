@@ -576,10 +576,13 @@ body.song-chart-open{overflow:hidden}
 
 
 /* Chart-only viewer: no title, toolbar, hint, credits, or close chrome. */
-.song-chart-modal{position:fixed;inset:0;z-index:1000000;display:grid;place-items:stretch;padding:0;background:#fff}
+.song-chart-modal{position:fixed;inset:0;z-index:1000000;display:grid;place-items:stretch;padding:0;background:#0b1020}
 .song-chart-modal[hidden]{display:none}
-.song-chart-dialog{display:flex;flex-direction:column;width:100vw;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;border:0;border-radius:0;background:#fff;color:#111;box-shadow:none}
-.song-chart-dialog{position:relative}
+.song-chart-dialog{position:relative;display:flex;flex-direction:column;width:100vw;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;border:0;border-radius:0;background:#f5f7fb;color:#182235;box-shadow:none}
+.song-chart-content-wrap{background-color:#f5f7fb;background-image:linear-gradient(rgba(111,130,160,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(111,130,160,.08) 1px,transparent 1px);background-size:24px 24px}
+.song-chart-content{background:#fff;border:1px solid rgba(25,40,65,.12);box-shadow:0 12px 36px rgba(18,32,56,.12)}
+.song-chart-raster-stack{background:#fff;overflow:hidden}
+@media (max-width:700px){.song-chart-content-wrap{background-size:18px 18px}.song-chart-exit{width:40px;height:40px;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}}
 .song-chart-exit{position:absolute;z-index:5;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid rgba(25,32,48,.18);border-radius:50%;background:rgba(20,27,40,.78);color:#fff;font:400 30px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.2);-webkit-tap-highlight-color:transparent}
 .song-chart-exit:hover{background:rgba(20,27,40,.94)}
 .song-chart-exit:focus-visible{outline:3px solid #7b9cff;outline-offset:3px}
