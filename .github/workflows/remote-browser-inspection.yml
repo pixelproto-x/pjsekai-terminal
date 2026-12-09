@@ -739,7 +739,7 @@ jobs:
           } catch {}
           await songsPage.waitForTimeout(1200);
           const renderedChart = await songsPage.evaluate(() => {
-            const media = document.querySelector('#songChartContent > img, #songChartContent > svg');
+            const media = document.querySelector('#songChartContent .song-chart-raster-stack > img, #songChartContent > img, #songChartContent > svg');
             const image = media instanceof HTMLImageElement;
             const loading = document.querySelector('#songChartLoading');
             return {
@@ -775,7 +775,7 @@ jobs:
           });
           if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-primary-svg-modal.png', fullPage: false });
           const desktopZoom = await songsPage.evaluate(async () => {
-            const svg = document.querySelector('#songChartContent > img, #songChartContent > svg');
+            const svg = document.querySelector('#songChartContent > .song-chart-raster-stack, #songChartContent > img, #songChartContent > svg');
             const initial = svg?.style.transform || '';
             document.querySelector('[data-chart-zoom="in"]')?.click();
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -1000,7 +1000,7 @@ jobs:
           await mobileSongsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="expert"]').click();
           let mobileChartVisible = false;
           try {
-            await mobileSongsPage.waitForSelector('#songChartContent > img, #songChartContent > svg', { timeout: 20000 });
+            await mobileSongsPage.waitForSelector('#songChartContent .song-chart-raster-stack > img, #songChartContent > img, #songChartContent > svg', { timeout: 20000 });
             mobileChartVisible = true;
           } catch {}
           await mobileSongsPage.waitForTimeout(800);
@@ -1017,8 +1017,8 @@ jobs:
               dialogHeight: rect?.height || 0,
               viewportWidth: window.innerWidth,
               viewportHeight: window.innerHeight,
-              svgWidth: Number(media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
-              svgHeight: Number(media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
+              svgWidth: Number(media?.naturalWidth || media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
+              svgHeight: Number(media?.naturalHeight || media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
               noteImages: Number(media?.dataset.chartImageCount) || media?.querySelectorAll('image').length || 0,
               noteSpriteRefs: Number(media?.dataset.chartNoteSpriteRefs) || 0,
               embeddedAssets: Number(media?.dataset.chartEmbeddedAssets) || 0,
@@ -1030,8 +1030,8 @@ jobs:
             label: 'mobile-chart-modal-renders-and-fits-screen',
             result: mobileChartVisible && mobileChart.imageReady && mobileChart.loadingHidden &&
               mobileChart.dialogWidth <= mobileChart.viewportWidth && mobileChart.dialogHeight <= mobileChart.viewportHeight &&
-              mobileChart.noteImages > 0 && mobileChart.noteSpriteRefs > 0 && mobileChart.embeddedAssets > 0 &&
-              mobileChart.sourceLabel.includes('Moesekai SVG') ? 'passed' : 'failed',
+              mobileChart.svgWidth > 0 && mobileChart.svgHeight > 0 &&
+              mobileChart.sourceLabel.includes('Sekai Viewer') ? 'passed' : 'failed',
             mobileChart,
             mobileChartAssetResponses
           });
