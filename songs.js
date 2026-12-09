@@ -193,8 +193,8 @@ function updateChartViewport() {
     const { svg, zoom } = chartViewportElements();
     if (!svg) return;
     const { scale, x, y } = chartViewportState;
-    svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(2)";
-    if (zoom) zoom.textContent = Math.round(scale / Math.max(chartViewportState.fitScale, 0.001) * 100) + "%";
+    svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
+    if (zoom) zoom.textContent = Math.round(scale * 100) + "%";
   });
 }
 function fitChartToViewport() {
@@ -216,14 +216,14 @@ function fitChartToViewport() {
   const inset = 24;
   const availableWidth = Math.max(80, wrap.clientWidth - inset);
   const availableHeight = Math.max(80, wrap.clientHeight - inset);
-  const displayHeight = height * 2;
-  const fit = Math.min(availableWidth / width, availableHeight / displayHeight);
-  chartViewportState.fitScale = Math.min(1, fit);
-  chartViewportState.minScale = Math.max(0.01, chartViewportState.fitScale * 0.5);
-  chartViewportState.maxScale = Math.max(chartViewportState.fitScale, Math.min(6, chartViewportState.fitScale * 6));
-  chartViewportState.scale = chartViewportState.fitScale;
-  chartViewportState.x = (wrap.clientWidth - width * chartViewportState.scale) / 2;
-  chartViewportState.y = (wrap.clientHeight - displayHeight * chartViewportState.scale) / 2;
+  const displayHeight = height * 1.5;
+  // 100% means native chart scale, not fit-to-screen.
+  chartViewportState.fitScale = 1;
+  chartViewportState.minScale = 0.1;
+  chartViewportState.maxScale = 6;
+  chartViewportState.scale = 1;
+  chartViewportState.x = (wrap.clientWidth - width) / 2;
+  chartViewportState.y = 12;
   content.style.width = "100%";
   content.style.height = "100%";
   content.style.position = "relative";
@@ -324,8 +324,8 @@ function setupChartViewport() {
   wrap.addEventListener("pointercancel", endPointer);
   window.addEventListener("resize", () => {
     if (!chartViewerModal || chartViewerModal.hidden) return;
-    const wasFitted = Math.abs(chartViewportState.scale - chartViewportState.fitScale) < 0.015;
-    if (wasFitted) requestAnimationFrame(fitChartToViewport);
+    const wasAt100 = Math.abs(chartViewportState.scale - 1) < 0.015;
+    if (wasAt100) requestAnimationFrame(fitChartToViewport);
   });
 }
 
@@ -443,19 +443,13 @@ async function mountChartSvg(svgText, target, requestId) {
   if (!width || !height) throw new Error("譜面尺寸資料不正確");
   if (!root.hasAttribute("xmlns")) root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
 
-  // Cap the SVG image's intrinsic raster surface. The source viewBox remains
-  // untouched, so the entire chart and its proportions are preserved; this
-  // prevents 50k×70k intrinsic SVG surfaces from exhausting browser memory.
-  const rasterMax = Math.max(2048, Math.min(3072, Math.round(window.innerWidth * 2.5)));
-  const rasterScale = Math.min(1, rasterMax / Math.max(width, height));
-  const rasterWidth = Math.max(1, Math.round(width * rasterScale));
-  const rasterHeight = Math.max(1, Math.round(height * rasterScale));
-  // Render the SVG itself at the final 2x vertical pixel density.
-  // preserveAspectRatio="none" matches the viewer's intentional 2x vertical
-  // display transform without enlarging an already low-resolution bitmap.
-  const rasterPixelHeight = rasterHeight * 2;
-  root.setAttribute("width", String(rasterWidth));
-  root.setAttribute("height", String(rasterPixelHeight));
+  // Preserve native SVG dimensions. As a single SVG image layer, the browser
+  // can rasterize note artwork sharply at the current zoom without a capped,
+  // downsampled WebP bitmap.
+  const rasterWidth = width;
+  const rasterHeight = height;
+  root.setAttribute("width", String(width));
+  root.setAttribute("height", String(height));
   root.setAttribute("preserveAspectRatio", "none");
 
   // Render the complete vector sheet as one decoded image layer. Keeping 10k+
@@ -501,43 +495,21 @@ async function mountChartSvg(svgText, target, requestId) {
 
   const serialized = new XMLSerializer().serializeToString(root);
   const svgBlob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
-  const svgUrl = URL.createObjectURL(svgBlob);
-  const rasterImage = new Image();
-  rasterImage.decoding = "async";
-  rasterImage.src = svgUrl;
+  const objectUrl = URL.createObjectURL(svgBlob);
   const rasterStartedAt = performance.now();
   try {
-    await rasterImage.decode();
-    if (requestId !== chartRenderRequest) {
-      URL.revokeObjectURL(svgUrl);
-      return false;
-    }
-    // Important: do not leave the SVG as the displayed <img>. An SVG <img>
-    // still makes Chromium rasterize thousands of vector nodes during zoom
-    // and compositing. Flatten it once into a bounded bitmap instead.
-    // The SVG was decoded directly at the final 2x vertical pixel density.
-    // Do not upscale a lower-resolution decoded image here: that would blur
-    // every note head, lane edge, and chart button.
-    const canvas = document.createElement("canvas");
-    canvas.width = rasterWidth;
-    canvas.height = rasterPixelHeight;
-    const context = canvas.getContext("2d", { alpha: false, desynchronized: true });
-    if (!context) throw new Error("無法建立譜面點陣畫布");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, rasterWidth, rasterPixelHeight);
-    context.drawImage(rasterImage, 0, 0, rasterWidth, rasterPixelHeight);
-    const rasterBlob = await new Promise((resolve, reject) => {
-      canvas.toBlob(blobResult => blobResult ? resolve(blobResult) : reject(new Error("譜面點陣化失敗")), "image/webp", 0.96);
-    });
-    URL.revokeObjectURL(svgUrl);
-    if (requestId !== chartRenderRequest) return false;
-    const objectUrl = URL.createObjectURL(rasterBlob);
     const image = new Image();
     image.alt = "完整歌曲譜面";
     image.decoding = "async";
     image.draggable = false;
     image.width = rasterWidth;
-    image.height = rasterPixelHeight;
+    image.height = rasterHeight;
+    image.src = objectUrl;
+    await image.decode();
+    if (requestId !== chartRenderRequest) {
+      URL.revokeObjectURL(objectUrl);
+      return false;
+    }
     image.dataset.chartWidth = String(width);
     image.dataset.chartHeight = String(height);
     image.dataset.chartImageCount = String(imageNodes.length);
@@ -547,7 +519,7 @@ async function mountChartSvg(svgText, target, requestId) {
       (node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").startsWith("#notes-")
     ));
     image.dataset.chartHasLane = String(!!root.querySelector(".lane"));
-    image.dataset.chartRenderMode = "webp-raster";
+    image.dataset.chartRenderMode = "native-svg-vector";
     image.dataset.chartRasterWidth = String(rasterWidth);
     image.dataset.chartRasterHeight = String(rasterHeight);
     image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + rasterWidth + "px;height:" + rasterHeight + "px;max-width:none;transform-origin:0 0;will-change:transform;contain:strict;user-select:none;-webkit-user-drag:none;";
@@ -571,16 +543,14 @@ async function mountChartSvg(svgText, target, requestId) {
       rasterizeMs: Math.round(finishedAt - rasterStartedAt),
       rasterWidth,
       rasterHeight,
-      rasterPixelHeight,
-      rasterBytes: rasterBlob.size,
       embeddedAssets: embeddedAssets.length,
       totalMs: Math.round(finishedAt - startedAt),
-      renderMode: "webp-raster",
+      renderMode: "native-svg-vector",
     });
     return true;
   } catch (error) {
-    URL.revokeObjectURL(svgUrl);
-    throw new Error("譜面點陣化失敗：" + (error?.message || "未知錯誤"));
+    URL.revokeObjectURL(objectUrl);
+    throw new Error("譜面載入失敗：" + (error?.message || "未知錯誤"));
   }
 
 }
