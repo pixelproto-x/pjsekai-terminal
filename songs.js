@@ -488,7 +488,9 @@ async function mountChartSvg(svgText, target, requestId) {
   image.dataset.chartImageCount = String(imageNodes.length);
   image.dataset.chartNoteSpriteRefs = String(noteSpriteRefs);
   image.dataset.chartEmbeddedAssets = String(embeddedAssets.length);
-  image.dataset.chartHasNotes = String(!!root.querySelector('use[href^="#notes-"], use[*|href^="#notes-"]'));
+  image.dataset.chartHasNotes = String(Array.from(root.querySelectorAll("use")).some((node) =>
+    (node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").startsWith("#notes-")
+  ));
   image.dataset.chartHasLane = String(!!root.querySelector(".lane"));
   image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;";
   image.src = objectUrl;
