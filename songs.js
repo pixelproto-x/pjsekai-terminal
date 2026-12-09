@@ -215,14 +215,14 @@ function fitChartToViewport() {
   svg.style.height = height + "px";
   const inset = 24;
   const availableWidth = Math.max(80, wrap.clientWidth - inset);
-  const availableHeight = Math.max(80, wrap.clientHeight - inset);
-  const displayHeight = height * 1.5;
-  // 100% means native chart scale, not fit-to-screen.
-  chartViewportState.fitScale = 1;
-  chartViewportState.minScale = 0.1;
+  // Fit every lane across the viewport first. Keep the full chart height
+  // navigable by dragging instead of shrinking it into an unreadable thumbnail.
+  const fitScale = Math.min(1, availableWidth / width);
+  chartViewportState.fitScale = fitScale;
+  chartViewportState.minScale = Math.min(0.08, fitScale);
   chartViewportState.maxScale = 6;
-  chartViewportState.scale = 1;
-  chartViewportState.x = (wrap.clientWidth - width) / 2;
+  chartViewportState.scale = fitScale;
+  chartViewportState.x = (wrap.clientWidth - width * fitScale) / 2;
   chartViewportState.y = 12;
   content.style.width = "100%";
   content.style.height = "100%";
@@ -341,10 +341,10 @@ function ensureChartViewerModal() {
         '<button type="button" data-chart-zoom="out" aria-label="縮小譜面">−</button>' +
         '<output id="songChartZoom" aria-live="polite">100%</output>' +
         '<button type="button" data-chart-zoom="in" aria-label="放大譜面">＋</button>' +
-        '<button type="button" data-chart-zoom="fit" aria-label="完整顯示譜面">完整</button>' +
+        '<button type="button" data-chart-zoom="fit" aria-label="完整顯示譜面寬度">全寬</button>' +
       '</div>' +
       '<button type="button" class="song-chart-close" data-chart-close aria-label="關閉譜面">✕</button></header>' +
-      '<div class="song-chart-content-wrap" id="songChartContentWrap">' +
+      '<div class="song-chart-hint">全譜寬度顯示 · 拖曳查看上下區段 · 滾輪或雙指縮放</div><div class="song-chart-content-wrap" id="songChartContentWrap">' +
         '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
         '<div class="song-chart-content" id="songChartContent" hidden></div>' +
       '</div>' +
@@ -429,7 +429,7 @@ async function mountChartSvg(svgText, target, requestId) {
       }
     }
     checkedElements += 1;
-    if (checkedElements % 1400 === 0) {
+    if (checkedElements % 400 === 0) {
       if (requestId !== chartRenderRequest) return false;
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
@@ -522,13 +522,7 @@ async function mountChartSvg(svgText, target, requestId) {
     image.dataset.chartRenderMode = "native-svg-vector";
     image.dataset.chartRasterWidth = String(rasterWidth);
     image.dataset.chartRasterHeight = String(rasterHeight);
-    image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + rasterWidth + "px;height:" + rasterHeight + "px;max-width:none;transform-origin:0 0;will-change:transform;contain:strict;user-select:none;-webkit-user-drag:none;";
-    image.src = objectUrl;
-    await image.decode();
-    if (requestId !== chartRenderRequest) {
-      URL.revokeObjectURL(objectUrl);
-      return false;
-    }
+    image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + rasterWidth + "px;height:" + rasterHeight + "px;max-width:none;transform-origin:0 0;contain:strict;user-select:none;-webkit-user-drag:none;";
     const previousUrl = chartSvgObjectUrl;
     target.replaceChildren(image);
     chartSvgObjectUrl = objectUrl;
