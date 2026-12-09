@@ -138,8 +138,8 @@ assert.match(css, /\.song-chart-hint/, "chart navigation guidance has dedicated 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
 assert.match(js, /independent-svg-segments/, "charts with independent SVG sections use separate lightweight raster layers");
 assert.match(js, /new IntersectionObserver/, "only visible chart sections are rasterized initially");
-assert.match(js, /canvas\\.toBlob|canvas\.toBlob/, "each chart section is converted into a standalone PNG image");
-assert.ok(js.includes("svgToPngUrl") && js.includes("renderChartSegment"), "each independent section is converted to a PNG once instead of repeatedly rasterizing the full chart");
+assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
+assert.ok(js.includes("createChartSegmentImage") && js.includes("renderChartSegment"), "each visible independent sentence is mounted as its own SVG image");
 assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
 assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
