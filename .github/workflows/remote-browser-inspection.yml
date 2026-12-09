@@ -734,12 +734,13 @@ jobs:
           await songsPage.locator('#songList .song-card[data-song-id="1"] [data-action="chart"][data-chart-difficulty="master"]').click();
           let chartSvgVisible = false;
           try {
-            await songsPage.waitForSelector('#songChartContent > img, #songChartContent > svg', { timeout: 15000 });
+            await songsPage.waitForSelector('#songChartContent .song-chart-raster-stack > img, #songChartContent > img, #songChartContent > svg', { timeout: 15000 });
             chartSvgVisible = true;
           } catch {}
           await songsPage.waitForTimeout(1200);
           const renderedChart = await songsPage.evaluate(() => {
             const media = document.querySelector('#songChartContent .song-chart-raster-stack > img, #songChartContent > img, #songChartContent > svg');
+            const stack = media?.closest('.song-chart-raster-stack');
             const image = media instanceof HTMLImageElement;
             const loading = document.querySelector('#songChartLoading');
             return {
@@ -747,28 +748,24 @@ jobs:
               imageReady: image ? media.complete && media.naturalWidth > 0 : !!media,
               loadingHidden: !!loading?.hidden,
               modalHidden: document.querySelector('.song-chart-modal')?.hidden ?? true,
-              width: Number(media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
-              height: Number(media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
-              imageCount: Number(media?.dataset.chartImageCount) || media?.querySelectorAll('image').length || 0,
-              noteSpriteRefs: Number(media?.dataset.chartNoteSpriteRefs) || 0,
-              embeddedAssets: Number(media?.dataset.chartEmbeddedAssets) || 0,
-              hasLane: media?.dataset.chartHasLane === 'true' || !!media?.querySelector('.lane'),
-              hasNotes: media?.dataset.chartHasNotes === 'true' || !!media?.querySelector('use[href^="#notes-"]'),
-              renderMode: media?.dataset.chartRenderMode || '',
-              rasterWidth: Number(media?.dataset.chartRasterWidth) || 0,
-              rasterHeight: Number(media?.dataset.chartRasterHeight) || 0,
+              width: Number(media?.naturalWidth || media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
+              height: Number(media?.naturalHeight || media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
+              imageCount: stack?.querySelectorAll('img').length || 0,
+              renderMode: stack?.dataset.chartRenderMode || media?.dataset.chartRenderMode || '',
+              rasterWidth: Number(stack?.dataset.chartRasterWidth) || 0,
+              rasterHeight: Number(stack?.dataset.chartRasterHeight) || 0,
+              imageUrl: image ? media.currentSrc : '',
               sourceLabel: document.querySelector('.song-chart-footer span:first-child')?.textContent || ''
             };
           });
-          const noteSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
-            label: 'live-complete-svg-chart-and-visible-note-heads',
+            label: 'live-prebuilt-PNG-chart-and-visible-image',
             result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
-              renderedChart.imageReady && renderedChart.loadingHidden && renderedChart.imageCount > 0 &&
-              renderedChart.noteSpriteRefs > 0 && renderedChart.embeddedAssets > 0 &&
-              renderedChart.hasNotes && renderedChart.renderMode === 'webp-raster' &&
+              renderedChart.imageReady && renderedChart.loadingHidden &&
+              renderedChart.renderMode === 'prebuilt-png' &&
               renderedChart.rasterWidth > 0 && renderedChart.rasterHeight > 0 &&
-              renderedChart.sourceLabel.includes('Moesekai SVG') ? 'passed' : 'failed',
+              renderedChart.imageUrl.includes('/sekai-music-charts/') &&
+              renderedChart.sourceLabel.includes('Sekai Viewer') ? 'passed' : 'failed',
             renderedChart,
             chartWorkerResponses,
             chartAssetResponses
@@ -790,43 +787,42 @@ jobs:
           });
           interactions.push({ label: 'desktop-chart-zoom-and-fit-controls', result: !!desktopZoom.initial && desktopZoom.zoomed !== desktopZoom.initial && desktopZoom.fitRestored && desktopZoom.controls ? 'passed' : 'failed', desktopZoom });
           if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
+          await songsPage.route('https://storage.sekai.best/sekai-music-charts/**', route => route.abort());
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPickerForFallback.locator('.server-picker-trigger').click();
           await songRegionPickerForFallback.locator('.server-picker-option[data-value="tw"]').click();
           await songsPage.locator('#songList .song-card[data-song-id="696"] [data-action="chart"][data-chart-difficulty="easy"]').click();
           let fallbackChartVisible = false;
           try {
-            await songsPage.waitForSelector('#songChartContent > img, #songChartContent > svg', { timeout: 20000 });
+            await songsPage.waitForSelector('#songChartContent .song-chart-raster-stack > img, #songChartContent > img, #songChartContent > svg', { timeout: 20000 });
             fallbackChartVisible = true;
           } catch {}
           await songsPage.waitForTimeout(1200);
           const fallbackChart = await songsPage.evaluate(() => {
-            const media = document.querySelector('#songChartContent > img, #songChartContent > svg');
+            const media = document.querySelector('#songChartContent .song-chart-raster-stack > img, #songChartContent > img, #songChartContent > svg');
+            const stack = media?.closest('.song-chart-raster-stack');
             const image = media instanceof HTMLImageElement;
             const source = document.querySelector('.song-chart-footer span:first-child');
             return {
               exists: !!media,
               imageReady: image ? media.complete && media.naturalWidth > 0 : !!media,
               loadingHidden: !!document.querySelector('#songChartLoading')?.hidden,
-              width: Number(media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
-              height: Number(media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
-              imageCount: Number(media?.dataset.chartImageCount) || media?.querySelectorAll('image').length || 0,
-              noteSpriteRefs: Number(media?.dataset.chartNoteSpriteRefs) || 0,
-              embeddedAssets: Number(media?.dataset.chartEmbeddedAssets) || 0,
-              renderMode: media?.dataset.chartRenderMode || '',
-              rasterWidth: Number(media?.dataset.chartRasterWidth) || 0,
-              rasterHeight: Number(media?.dataset.chartRasterHeight) || 0,
+              width: Number(media?.naturalWidth || media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
+              height: Number(media?.naturalHeight || media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
+              imageCount: stack?.querySelectorAll('img').length || 0,
+              renderMode: stack?.dataset.chartRenderMode || media?.dataset.chartRenderMode || '',
+              rasterWidth: Number(stack?.dataset.chartRasterWidth) || 0,
+              rasterHeight: Number(stack?.dataset.chartRasterHeight) || 0,
               source: source?.textContent || ''
             };
           });
-          const fallbackSpritesLoaded = chartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
           interactions.push({
-            label: 'missing-SUS-chart-falls-back-to-Moesekai-SVG-in-modal',
+            label: 'missing-PNG-falls-back-to-Moesekai-SVG-in-modal',
             result: fallbackChartVisible && fallbackChart.imageReady && fallbackChart.loadingHidden &&
               fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount > 0 &&
-              fallbackChart.noteSpriteRefs > 0 && fallbackChart.embeddedAssets > 0 &&
-              fallbackChart.renderMode === 'webp-raster' && fallbackChart.rasterWidth > 0 &&
-              fallbackChart.rasterHeight > 0 && fallbackChart.source.includes('Moesekai SVG') ? 'passed' : 'failed',
+              fallbackChart.renderMode === 'independent-svg-segments' &&
+              fallbackChart.rasterWidth > 0 && fallbackChart.rasterHeight > 0 &&
+              fallbackChart.source.includes('Moesekai SVG') ? 'passed' : 'failed',
             fallbackChart,
             chartWorkerResponses,
             chartSvgWorkerResponses,
