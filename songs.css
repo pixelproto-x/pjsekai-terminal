@@ -575,22 +575,20 @@ body.song-chart-open{overflow:hidden}
 .song-chart-raster-stack{background:#fff;isolation:isolate}.song-chart-raster-tile{background:#fff;contain:paint}.song-chart-raster-tile img{display:block;max-width:none;user-select:none;-webkit-user-drag:none}
 
 
-/* Chart-only viewer: no title, toolbar, hint, credits, or close chrome. */
-.song-chart-modal{position:fixed;inset:0;z-index:1000000;display:grid;place-items:stretch;padding:0;background:#0b1020}
+/* Full-screen chart preview styling. Keep the note field clean and readable. */
+.song-chart-modal{position:fixed;inset:0;z-index:1000000;display:grid;place-items:stretch;padding:0;background:#101827}
 .song-chart-modal[hidden]{display:none}
-.song-chart-dialog{position:relative;display:flex;flex-direction:column;width:100vw;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;border:0;border-radius:0;background:#f5f7fb;color:#182235;box-shadow:none}
-.song-chart-content-wrap{background-color:#f5f7fb;background-image:linear-gradient(rgba(111,130,160,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(111,130,160,.08) 1px,transparent 1px);background-size:24px 24px}
-.song-chart-content{background:#fff;border:1px solid rgba(25,40,65,.12);box-shadow:0 12px 36px rgba(18,32,56,.12)}
-.song-chart-raster-stack{background:#fff;overflow:hidden}
-@media (max-width:700px){.song-chart-content-wrap{background-size:18px 18px}.song-chart-exit{width:40px;height:40px;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}}
-.song-chart-exit{position:absolute;z-index:5;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid rgba(25,32,48,.18);border-radius:50%;background:rgba(20,27,40,.78);color:#fff;font:400 30px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.2);-webkit-tap-highlight-color:transparent}
-.song-chart-exit:hover{background:rgba(20,27,40,.94)}
-.song-chart-exit:focus-visible{outline:3px solid #7b9cff;outline-offset:3px}
-.song-chart-exit:active{transform:scale(.94)}
-.song-chart-content-wrap{position:relative;flex:1 1 auto;width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:contain;padding:0;background:#fff;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.song-chart-dialog{position:relative;display:flex;flex-direction:column;width:100vw;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;border:0;border-radius:0;background:#eef2f8;color:#172033;box-shadow:none}
+.song-chart-content-wrap{position:relative;flex:1 1 auto;width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:contain;padding:0;background-color:#eef2f8;background-image:linear-gradient(rgba(105,125,155,.10) 1px,transparent 1px),linear-gradient(90deg,rgba(105,125,155,.10) 1px,transparent 1px);background-size:24px 24px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .song-chart-content-wrap:active{cursor:grabbing}
-.song-chart-content{position:relative;width:100%;height:100%;min-width:0;min-height:0;margin:0;overflow:visible;background:#fff;box-shadow:none}
+.song-chart-content{position:relative;width:100%;height:100%;min-width:0;min-height:0;margin:0;overflow:visible;background:transparent;box-shadow:none}
 .song-chart-content svg,.song-chart-content img{position:absolute;top:0;left:0;display:block;max-width:none;transform-origin:0 0;will-change:transform}
-.song-chart-loading{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:24px;background:#fff;color:#303746;font-size:13px;text-align:center}
+.song-chart-raster-stack{position:absolute;top:0;left:0;overflow:hidden;background:#fff;border:1px solid rgba(34,49,75,.14);box-shadow:0 8px 30px rgba(25,39,62,.14);isolation:isolate}
+.song-chart-loading{position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:24px;background:rgba(238,242,248,.96);color:#303b50;font-size:14px;font-weight:600;text-align:center}
 .song-chart-loading[hidden],.song-chart-content[hidden]{display:none}
 body.song-chart-open{overflow:hidden}
+.song-chart-exit{position:absolute;z-index:5;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(20,29,44,.84);color:#fff;font:400 30px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.24);backdrop-filter:blur(10px);-webkit-tap-highlight-color:transparent}
+.song-chart-exit:hover{background:rgba(20,29,44,.98)}
+.song-chart-exit:focus-visible{outline:3px solid #7b9cff;outline-offset:3px}
+.song-chart-exit:active{transform:scale(.94)}
+@media(max-width:700px){.song-chart-content-wrap{background-size:18px 18px}.song-chart-exit{width:40px;height:40px;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}}
