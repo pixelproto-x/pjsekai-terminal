@@ -385,6 +385,7 @@ function ensureChartViewerModal() {
   chartViewerModal.hidden = true;
   chartViewerModal.innerHTML =
     '<section class="song-chart-dialog" role="dialog" aria-modal="true" aria-label="歌曲譜面">' +
+      '<button class="song-chart-exit" type="button" aria-label="退出譜面" title="退出譜面">×</button>' +
       '<div class="song-chart-content-wrap" id="songChartContentWrap">' +
         '<div class="song-chart-loading" id="songChartLoading">正在載入譜面…</div>' +
         '<div class="song-chart-content" id="songChartContent" hidden></div>' +
