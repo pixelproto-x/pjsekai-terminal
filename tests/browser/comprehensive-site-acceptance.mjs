@@ -24,6 +24,18 @@ async function selectStyledOption(page, selector, value) {
   const optionIndex = await nativeSelect.evaluate((element, wanted) =>
     [...element.options].findIndex(option => option.value === wanted), value);
   if (optionIndex < 0) throw new Error("Missing option " + value + " for " + selector);
+  await wrapper.evaluate(root => {
+    const trigger = root.querySelector(".styled-select-trigger");
+    const trace = [];
+    trigger._testTrace = trace;
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"]) {
+      trigger.addEventListener(type, event => trace.push({ type, target: event.target.tagName }), true);
+    }
+    trigger.addEventListener("click", () => trace.push({ type: "target-after", expanded: trigger.getAttribute("aria-expanded") }));
+    document.addEventListener("click", event => {
+      if (trigger === event.target || trigger.contains(event.target)) trace.push({ type: "document-after", expanded: trigger.getAttribute("aria-expanded") });
+    });
+  });
   await wrapper.locator(".styled-select-trigger:visible").first().click();
   await page.waitForFunction(id => {
     const root = document.querySelector('.styled-select[data-styled-select-for="' + id + '"]');
@@ -41,7 +53,8 @@ async function selectStyledOption(page, selector, value) {
         menuClass: menu?.className,
         triggerDisabled: trigger?.disabled,
         triggerRect: rect ? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom } : null,
-        activeElement: document.activeElement?.outerHTML?.slice(0, 180)
+        activeElement: document.activeElement?.outerHTML?.slice(0, 180),
+        eventTrace: trigger?._testTrace || []
       };
     }).catch(() => ({ state: "wrapper-unavailable" }));
     const before = await inspect();
