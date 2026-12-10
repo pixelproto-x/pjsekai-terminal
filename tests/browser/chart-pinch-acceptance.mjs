@@ -55,7 +55,7 @@ try {
     const node = document.querySelector("#songChartContent .song-chart-raster-stack");
     const r = wrap.getBoundingClientRect();
     const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
-    return { left: r.left, top: r.top, scale: m.a, x: m.e, y: m.f };
+    return { left: r.left, top: r.top, scale: m.a, x: m.e, y: m.f, minScale: 0.08, maxScale: 6 };
   });
   const anchor = { x: (midpoint.x - initial.left - initial.x) / initial.scale, y: (midpoint.y - initial.top - initial.y) / initial.scale };
 
@@ -71,7 +71,7 @@ try {
       return { scale: m.a, x: m.e, y: m.f };
     });
     const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-    const expectedScale = initial.scale * expectedDistanceRatio;
+    const expectedScale = Math.max(initial.minScale, Math.min(initial.maxScale, initial.scale * expectedDistanceRatio));
     const expectedX = mid.x - initial.left - anchor.x * expectedScale;
     const expectedY = mid.y - initial.top - anchor.y * expectedScale;
     const delta = Math.max(Math.abs(current.scale - expectedScale), Math.abs(current.x - expectedX), Math.abs(current.y - expectedY));
@@ -97,8 +97,32 @@ try {
     0.6,
     "reverse-to-pinch-in"
   );
+  const minClamp = await move(
+    { x: midpoint.x - 10, y: midpoint.y },
+    { x: midpoint.x + 10, y: midpoint.y },
+    0.1,
+    "reach-min-zoom"
+  );
+  const reverseFromMin = await move(
+    { x: midpoint.x - 30, y: midpoint.y },
+    { x: midpoint.x + 30, y: midpoint.y },
+    0.3,
+    "reverse-from-min-zoom"
+  );
+  const maxClamp = await move(
+    { x: midpoint.x - 1800, y: midpoint.y },
+    { x: midpoint.x + 1800, y: midpoint.y },
+    18,
+    "reach-max-zoom"
+  );
+  const reverseFromMax = await move(
+    { x: midpoint.x - 1500, y: midpoint.y },
+    { x: midpoint.x + 1500, y: midpoint.y },
+    15,
+    "reverse-from-max-zoom"
+  );
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  console.log(JSON.stringify({ initial, inward, outward, inwardAgain }, null, 2));
+  console.log(JSON.stringify({ initial, inward, outward, inwardAgain, minClamp, reverseFromMin, maxClamp, reverseFromMax }, null, 2));
 } catch (error) {
   failures.push(error.stack || String(error));
 } finally {
