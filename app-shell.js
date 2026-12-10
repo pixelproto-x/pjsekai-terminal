@@ -168,16 +168,28 @@ export function go(route, updateHash = true, options = {}) {
 }
 window.PJSEKAI = { go, toast };
 
-// The honor catalogue is only needed on the player page. Loading it globally
-// caused four large master-data requests on every visit, including the home page.
-let honorSearchModulePromise = null;
+// Load page-only modules when their page is first opened. This keeps their
+// download, parse, and initialization work out of ordinary home-page refreshes.
+const PAGE_MODULES = {
+  profile: ["./honor-search.js?v=20261210-lazy-honor-search-v1"],
+  songs: [
+    "./songs-mobile.js?v=20261210-lazy-songs-mobile-v1",
+    "./song-lyrics.js?v=20261210-lazy-song-lyrics-v1"
+  ],
+  "game-tools": ["./game-tools.js?v=20261210-lazy-game-tools-v1"],
+  community: ["./community.js?v=20261210-lazy-community-v1"],
+  dojo: ["./dojo.js?v=20261210-lazy-dojo-v1"]
+};
+const pageModulePromises = new Map();
 window.addEventListener("pjsekai:pagechange", (event) => {
-  if (event.detail?.page !== "profile" || honorSearchModulePromise) return;
-  honorSearchModulePromise = import("./honor-search.js?v=20261210-lazy-honor-search-v1")
-    .catch((error) => {
-      honorSearchModulePromise = null;
-      console.error("[PJSK] Honor search module failed to load:", error);
+  for (const source of PAGE_MODULES[event.detail?.page] || []) {
+    if (pageModulePromises.has(source)) continue;
+    const promise = import(source).catch((error) => {
+      pageModulePromises.delete(source);
+      console.error("[PJSK] Page module failed to load:", source, error);
     });
+    pageModulePromises.set(source, promise);
+  }
 });
 
 function toast(message) {
