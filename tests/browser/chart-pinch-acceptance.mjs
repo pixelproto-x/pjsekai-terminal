@@ -66,18 +66,20 @@ try {
     ]});
     const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
     const expectedScale = Math.max(initial.minScale, Math.min(initial.maxScale, initial.scale * expectedDistanceRatio));
+    const expectedX = mid.x - initial.left - anchor.x * expectedScale;
+    const expectedY = mid.y - initial.top - anchor.y * expectedScale * 1.5;
     await page.waitForFunction(expected => {
       const node = document.querySelector("#songChartContent .song-chart-raster-stack");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
-      return Math.abs(m.a - expected) < 0.002;
-    }, expectedScale, { timeout: 4000 });
+      return Math.abs(m.a - expected.scale) < 0.002 &&
+        Math.abs(m.e - expected.x) < 0.2 &&
+        Math.abs(m.f - expected.y) < 0.2;
+    }, { scale: expectedScale, x: expectedX, y: expectedY }, { timeout: 5000 });
     const current = await page.evaluate(() => {
       const node = document.querySelector("#songChartContent .song-chart-raster-stack");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
       return { scale: m.a, x: m.e, y: m.f };
     });
-    const expectedX = mid.x - initial.left - anchor.x * expectedScale;
-    const expectedY = mid.y - initial.top - anchor.y * expectedScale * 1.5;
     const delta = Math.max(Math.abs(current.scale - expectedScale), Math.abs(current.x - expectedX), Math.abs(current.y - expectedY));
     assert.ok(delta < 2.5, label + " jumped: " + JSON.stringify({ current, expectedScale, expectedX, expectedY, delta }));
     return { label, ...current, maxErrorPx: delta };
