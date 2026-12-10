@@ -8,6 +8,7 @@ const context = await browser.newContext({
   deviceScaleFactor: 1,
   isMobile: true,
   hasTouch: true,
+  locale: "zh-TW",
 });
 const page = await context.newPage();
 const pageErrors = [];
