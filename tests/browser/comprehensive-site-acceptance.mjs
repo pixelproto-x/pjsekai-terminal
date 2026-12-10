@@ -304,7 +304,7 @@ await record("language-auto-detection-and-manual-switch", async () => {
   return { automatic, manual, translateWidget };
 });
 
-await record("mobile-layout-all-pages", async () => {
+await record("responsive-layout-all-pages-all-orientations", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   await page.route(/^https:\/\/raw\.githubusercontent\.com\/Sekai-World\//, route => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.route("https://sekai-world.github.io/**/musics.json", route => route.fulfill({
@@ -325,46 +325,56 @@ await record("mobile-layout-all-pages", async () => {
   await page.goto(base + "/#home", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go));
   const routes = await page.evaluate(() => [...new Set([...document.querySelectorAll(".page[data-page]")].map(page => page.dataset.page))]);
+  const viewports = [
+    { name: "phone-portrait", width: 390, height: 844 },
+    { name: "phone-landscape", width: 844, height: 390 },
+    { name: "tablet-portrait", width: 768, height: 1024 },
+    { name: "tablet-landscape", width: 1024, height: 768 }
+  ];
   const layouts = [];
-  for (const route of routes) {
-    await page.evaluate(value => window.PJSEKAI.go(value), route);
-    await page.waitForFunction(value => document.querySelector(".page.active")?.dataset.page === value, route);
-    await page.waitForTimeout(100);
-    const layout = await page.evaluate(() => {
-      const active = document.querySelector(".page.active");
-      const viewport = document.documentElement.clientWidth;
-      const overflowing = [...(active?.querySelectorAll("*") || [])].map(element => {
-        const rect = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
+  for (const viewport of viewports) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    for (const route of routes) {
+      await page.evaluate(value => window.PJSEKAI.go(value), route);
+      await page.waitForFunction(value => document.querySelector(".page.active")?.dataset.page === value, route);
+      await page.waitForTimeout(100);
+      const layout = await page.evaluate(viewportName => {
+        const active = document.querySelector(".page.active");
+        const viewportWidth = document.documentElement.clientWidth;
+        const overflowing = [...(active?.querySelectorAll("*") || [])].map(element => {
+          const rect = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return {
+            tag: element.tagName,
+            id: element.id,
+            className: typeof element.className === "string" ? element.className : "",
+            left: Math.round(rect.left * 10) / 10,
+            right: Math.round(rect.right * 10) / 10,
+            width: Math.round(rect.width * 10) / 10,
+            scrollWidth: element.scrollWidth,
+            clientWidth: element.clientWidth,
+            position: style.position,
+            whiteSpace: style.whiteSpace,
+            minWidth: style.minWidth
+          };
+        }).filter(item => item.right > viewportWidth + 1 || item.left < -1 || item.scrollWidth > item.clientWidth + 2)
+          .sort((a, b) => b.right - a.right).slice(0, 12);
         return {
-          tag: element.tagName,
-          id: element.id,
-          className: typeof element.className === "string" ? element.className : "",
-          left: Math.round(rect.left * 10) / 10,
-          right: Math.round(rect.right * 10) / 10,
-          width: Math.round(rect.width * 10) / 10,
-          scrollWidth: element.scrollWidth,
-          clientWidth: element.clientWidth,
-          position: style.position,
-          whiteSpace: style.whiteSpace,
-          minWidth: style.minWidth
+          viewportName,
+          page: active?.dataset.page,
+          viewport: viewportWidth,
+          document: document.documentElement.scrollWidth,
+          body: document.body.scrollWidth,
+          overflowing
         };
-      }).filter(item => item.right > viewport + 1 || item.left < -1 || item.scrollWidth > item.clientWidth + 2)
-        .sort((a, b) => b.right - a.right).slice(0, 18);
-      return {
-        page: active?.dataset.page,
-        viewport,
-        document: document.documentElement.scrollWidth,
-        body: document.body.scrollWidth,
-        overflowing
-      };
-    });
-    layouts.push(layout);
+      }, viewport.name);
+      layouts.push(layout);
+    }
   }
   const overflow = layouts.filter(item => item.document > item.viewport + 1 || item.body > item.viewport + 1);
-  if (overflow.length) throw new Error("Mobile horizontal overflow: " + JSON.stringify(overflow));
+  if (overflow.length) throw new Error("Responsive horizontal overflow: " + JSON.stringify(overflow));
   await page.close();
-  return layouts;
+  return { viewports, pages: routes, checks: layouts.length, layouts };
 });
 
 await record("community-remains-hidden-but-retained", async () => {
