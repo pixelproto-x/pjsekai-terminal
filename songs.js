@@ -340,8 +340,15 @@ function setupChartViewport() {
       const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
       const oldMidpoint = chartViewportState.pinchMidpoint;
-      zoomChartAt(chartViewportState.pinchScale * distance / Math.max(chartViewportState.pinchDistance, 1), midpoint.x, midpoint.y);
+      // Zoom around the previous midpoint, then translate by the midpoint
+      // movement once. Anchoring at the new midpoint and translating again
+      // double-counted the gesture movement and made the chart jump away.
       if (oldMidpoint) {
+        zoomChartAt(
+          chartViewportState.pinchScale * distance / Math.max(chartViewportState.pinchDistance, 1),
+          oldMidpoint.x,
+          oldMidpoint.y
+        );
         chartViewportState.x += midpoint.x - oldMidpoint.x;
         chartViewportState.y += midpoint.y - oldMidpoint.y;
       }
