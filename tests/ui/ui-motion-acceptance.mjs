@@ -257,7 +257,7 @@ async function runMobile() {
   record('mobile: chart modal opens with visible motion', await chartModal.isVisible() && chartOpeningFrames.visiblyChanging, { visualFrames: chartOpeningFrames });
 
   await beginVisualMotionCapture(page, '.song-chart-modal.is-closing');
-  await page.locator('.song-chart-close').click();
+  await page.locator('.song-chart-exit').click();
   const chartClosingFrames = await finishVisualMotionCapture(page, 'song chart modal exit');
   await page.waitForFunction(() => document.querySelector('.song-chart-modal')?.hidden === true, null, { timeout: 3000 });
   record('mobile: chart modal exits before hiding', chartClosingFrames.visiblyChanging);
