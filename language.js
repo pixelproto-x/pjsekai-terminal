@@ -105,6 +105,7 @@
     select.tabIndex = -1;
     select.setAttribute("aria-hidden", "true");
 
+    let closeAnimationHandler = null;
     const close = (restoreFocus = false) => {
       if (menu.hidden || menu.classList.contains("is-closing")) return;
       trigger.setAttribute("aria-expanded", "false");
@@ -112,12 +113,15 @@
       menu.classList.remove("is-entering");
       if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
       const finish = () => {
-        menu.removeEventListener("animationend", onEnd);
+        if (closeAnimationHandler) {
+          menu.removeEventListener("animationend", closeAnimationHandler);
+          closeAnimationHandler = null;
+        }
         menu.hidden = true;
         menu.classList.remove("is-closing");
         if (menu.parentNode !== wrapper) wrapper.append(menu);
       };
-      const onEnd = event => {
+      closeAnimationHandler = event => {
         if (event.target === menu && event.animationName === "ui-dropdown-out") finish();
       };
       if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
@@ -125,8 +129,7 @@
         return;
       }
       menu.classList.add("is-closing");
-      menu.addEventListener("animationend", onEnd);
-      // Avoid leaving a menu visible if CSS animations are unavailable or overridden.
+      menu.addEventListener("animationend", closeAnimationHandler);
     };
 
     const refresh = () => {
@@ -155,9 +158,20 @@
     };
 
     trigger.addEventListener("click", () => {
-      const opening = menu.hidden;
-      document.querySelectorAll(".styled-select.is-open").forEach((other) => other._closeStyledSelect?.());
-      if (!opening) return;
+      // A just-closed menu remains unhidden until its exit animation ends.
+      // Treat that state as closed so an immediate second tap can reopen it.
+      const opening = menu.hidden || menu.classList.contains("is-closing");
+      document.querySelectorAll(".styled-select.is-open").forEach((other) => {
+        if (other !== wrapper) other._closeStyledSelect?.();
+      });
+      if (!opening) {
+        close();
+        return;
+      }
+      if (closeAnimationHandler) {
+        menu.removeEventListener("animationend", closeAnimationHandler);
+        closeAnimationHandler = null;
+      }
       refresh();
       menu.classList.remove("is-closing");
       menu.hidden = false;
