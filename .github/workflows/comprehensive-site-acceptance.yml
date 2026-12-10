@@ -47,7 +47,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install chromium
       - name: Start local site
         run: |
           python3 -m http.server 4173 --directory . >/tmp/pjsekai-http.log 2>&1 &
