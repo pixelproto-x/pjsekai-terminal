@@ -10,6 +10,8 @@ const context = await browser.newContext({
   hasTouch: true,
 });
 const page = await context.newPage();
+const pageErrors = [];
+page.on("pageerror", error => pageErrors.push(error.message));
 const failures = [];
 try {
   await page.route("**/musics.json", route =>
