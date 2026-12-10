@@ -48,7 +48,12 @@ function hasReadableLyrics(doc, id) {
 }
 
 function setCardLyricsAvailability(card, available) {
-  card.querySelector("[data-song-lyrics-open], [data-song-lyrics-status]")?.remove();
+  const currentButton = card.querySelector("[data-song-lyrics-open]");
+  const currentStatus = card.querySelector("[data-song-lyrics-status]");
+  if (available && currentButton) return;
+  if (!available && currentStatus) return;
+  currentButton?.remove();
+  currentStatus?.remove();
   const id = Number(card.dataset.songId);
   if (available) {
     const button = document.createElement("button");
