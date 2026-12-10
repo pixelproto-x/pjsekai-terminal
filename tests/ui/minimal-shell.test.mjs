@@ -29,8 +29,15 @@ assert.match(html, /grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/, "bottom 
 assert.match(shell, /function syncTabIndicator\(\)/, "bottom selection bubble is positioned from the active tab");
 assert.match(shell, /lowResourceSignals/, "low-resource devices are detected for adaptive rendering");
 assert.match(shell, /pjsekai:pagechange/, "page navigation notifies lazy-loaded features");
-assert.doesNotMatch(html, /<script type="module" src="honor-search\\.js/, "honor search module is not downloaded on every page");
-assert.ok(shell.includes('import("./honor-search.js?v=20261210-lazy-honor-search-v1")'), "honor search module loads only after entering the player page");
+assert.doesNotMatch(html, /<script type="module" src="(?:honor-search|songs-mobile|song-lyrics|game-tools|community|dojo)\\.js/, "page-only feature modules are not downloaded on every page");
+for (const moduleUrl of [
+  "./honor-search.js?v=20261210-lazy-honor-search-v1",
+  "./songs-mobile.js?v=20261210-lazy-songs-mobile-v1",
+  "./song-lyrics.js?v=20261210-lazy-song-lyrics-v1",
+  "./game-tools.js?v=20261210-lazy-game-tools-v1",
+  "./community.js?v=20261210-lazy-community-v1",
+  "./dojo.js?v=20261210-lazy-dojo-v1"
+]) assert.ok(shell.includes(moduleUrl), moduleUrl + " is loaded by its page route");
 assert.match(html, /html\.low-performance[\s\S]*?backdrop-filter:\s*none !important/, "low-resource mode disables expensive glass blur effects");
 assert.match(shell, /tabIndicator\.style\.left = left \+ "px"/, "bottom selection bubble receives its horizontal position directly");
 assert.match(html, /pointer-events:none;touch-action:pan-y;cursor:default/, "selection bubble never blocks navigation labels or vertical scrolling");
