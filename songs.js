@@ -233,7 +233,7 @@ async function fetchChartScore(musicId, difficulty, region) {
   return task;
 }
 
-const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, pinchAnchor: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0, rasterScale: 1, wrapLeft: 0, wrapTop: 0, frameId: 0 };
+const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, displayScale: 1, displayX: 0, displayY: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, pinchAnchor: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0, rasterScale: 1, wrapLeft: 0, wrapTop: 0, frameId: 0 };
 function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
@@ -249,11 +249,32 @@ function updateChartViewport() {
     if (!chartViewerModal || chartViewerModal.hidden) return;
     const { svg, zoom } = chartViewportElements();
     if (!svg) return;
-    const { scale, x, y } = chartViewportState;
-    // Let the browser compositor move the already-decoded SVG image layer.
-    // Do not redraw a full-length chart into Canvas on every pointer frame.
-    svg.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ") scaleY(1.5)";
-    if (zoom) zoom.textContent = Math.round(scale * 100) + "%";
+
+    // Pointer events can arrive in large bursts when the user pinches quickly.
+    // Keep the target transform exact, but ease the compositor transform toward
+    // it with a bounded per-frame scale change so a fast gesture cannot snap.
+    const state = chartViewportState;
+    const scaleRatio = state.scale / Math.max(0.0001, state.displayScale);
+    const boundedRatio = Math.max(0.82, Math.min(1.22, scaleRatio));
+    state.displayScale *= boundedRatio;
+    if (Math.abs(state.scale - state.displayScale) < 0.0008) state.displayScale = state.scale;
+
+    const positionEase = 0.42;
+    state.displayX += (state.x - state.displayX) * positionEase;
+    state.displayY += (state.y - state.displayY) * positionEase;
+    if (Math.abs(state.x - state.displayX) < 0.08) state.displayX = state.x;
+    if (Math.abs(state.y - state.displayY) < 0.08) state.displayY = state.y;
+
+    // Let the browser compositor move the already-decoded chart image layer.
+    // No canvas redraw or full-chart rasterization occurs during a gesture.
+    svg.style.transform = "translate3d(" + state.displayX + "px," + state.displayY + "px,0) scale(" + state.displayScale + ") scaleY(1.5)";
+    if (zoom) zoom.textContent = Math.round(state.displayScale * 100) + "%";
+
+    if (Math.abs(state.scale - state.displayScale) >= 0.0008 ||
+        Math.abs(state.x - state.displayX) >= 0.08 ||
+        Math.abs(state.y - state.displayY) >= 0.08) {
+      updateChartViewport();
+    }
   });
 }
 function fitChartToViewport() {
@@ -283,6 +304,9 @@ function fitChartToViewport() {
   chartViewportState.scale = fitScale;
   chartViewportState.x = (wrap.clientWidth - width * fitScale) / 2;
   chartViewportState.y = 12;
+  chartViewportState.displayScale = fitScale;
+  chartViewportState.displayX = chartViewportState.x;
+  chartViewportState.displayY = chartViewportState.y;
   content.style.width = "100%";
   content.style.height = "100%";
   content.style.position = "relative";
