@@ -1,0 +1,103 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const base = process.env.PJSK_BASE_URL || "http://127.0.0.1:4173";
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+  isMobile: true,
+  hasTouch: true,
+});
+const page = await context.newPage();
+const failures = [];
+try {
+  await page.route("https://sekai-world.github.io/sekai-master-db-tc-diff/musics.json", route =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test" }]) }));
+  await page.route("https://sekai-world.github.io/sekai-master-db-tc-diff/musicDifficulties.json", route =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
+  await page.route("https://storage.sekai.best/sekai-music-charts/tc/0001/expert.png", route =>
+    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2400"><rect width="1000" height="2400" fill="white"/><path d="M0 0V2400 M100 0V2400 M200 0V2400 M300 0V2400 M400 0V2400 M500 0V2400 M600 0V2400 M700 0V2400 M800 0V2400 M900 0V2400" stroke="#aaa"/></svg>' }));
+  await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
+  await page.waitForSelector('#songList [data-action="chart"]', { timeout: 60000 });
+  await page.locator('#songList [data-action="chart"]').first().click();
+  await page.waitForFunction(() => {
+    const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
+    return !document.querySelector("#songChartLoading")?.hidden === false && image?.complete && image.naturalWidth > 0;
+  }, null, { timeout: 30000 }).catch(async () => {
+    await page.waitForFunction(() => {
+      const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
+      return Boolean(image?.complete && image.naturalWidth > 0);
+    }, null, { timeout: 30000 });
+  });
+  const wrap = page.locator("#songChartContentWrap");
+  await assert.doesNotReject(() => wrap.waitFor({ state: "visible" }));
+  const box = await wrap.boundingBox();
+  assert.ok(box && box.width > 100 && box.height > 200, "chart viewport did not become visible");
+
+  const cdp = await context.newCDPSession(page);
+  const start = { p1: { x: box.x + 90, y: box.y + 240 }, p2: { x: box.x + 290, y: box.y + 240 } };
+  const midpoint = { x: (start.p1.x + start.p2.x) / 2, y: (start.p1.y + start.p2.y) / 2 };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [
+    { id: 1, x: start.p1.x, y: start.p1.y, radiusX: 2, radiusY: 2, force: 1 },
+    { id: 2, x: start.p2.x, y: start.p2.y, radiusX: 2, radiusY: 2, force: 1 }
+  ]});
+  const initial = await page.evaluate(() => {
+    const wrap = document.querySelector("#songChartContentWrap");
+    const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+    const r = wrap.getBoundingClientRect();
+    const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+    return { left: r.left, top: r.top, scale: m.a, x: m.e, y: m.f };
+  });
+  const anchor = { x: (midpoint.x - initial.left - initial.x) / initial.scale, y: (midpoint.y - initial.top - initial.y) / initial.scale };
+
+  async function move(p1, p2, expectedDistanceRatio, label) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+      { id: 1, x: p1.x, y: p1.y, radiusX: 2, radiusY: 2, force: 1 },
+      { id: 2, x: p2.x, y: p2.y, radiusX: 2, radiusY: 2, force: 1 }
+    ]});
+    await page.waitForTimeout(80);
+    const current = await page.evaluate(() => {
+      const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+      const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      return { scale: m.a, x: m.e, y: m.f };
+    });
+    const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    const expectedScale = initial.scale * expectedDistanceRatio;
+    const expectedX = mid.x - initial.left - anchor.x * expectedScale;
+    const expectedY = mid.y - initial.top - anchor.y * expectedScale;
+    const delta = Math.max(Math.abs(current.scale - expectedScale), Math.abs(current.x - expectedX), Math.abs(current.y - expectedY));
+    assert.ok(delta < 2.5, label + " jumped: " + JSON.stringify({ current, expectedScale, expectedX, expectedY, delta }));
+    return { label, ...current, maxErrorPx: delta };
+  }
+
+  const inward = await move(
+    { x: box.x + 130, y: box.y + 250 },
+    { x: box.x + 250, y: box.y + 250 },
+    0.6,
+    "pinch-in"
+  );
+  const outward = await move(
+    { x: box.x + 50, y: box.y + 250 },
+    { x: box.x + 330, y: box.y + 250 },
+    1.4,
+    "pinch-out"
+  );
+  const inwardAgain = await move(
+    { x: box.x + 130, y: box.y + 250 },
+    { x: box.x + 250, y: box.y + 250 },
+    0.6,
+    "reverse-to-pinch-in"
+  );
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  console.log(JSON.stringify({ initial, inward, outward, inwardAgain }, null, 2));
+} catch (error) {
+  failures.push(error.stack || String(error));
+} finally {
+  await context.close();
+  await browser.close();
+}
+if (failures.length) {
+  console.error(failures.join("\n"));
+  process.exitCode = 1;
+}
