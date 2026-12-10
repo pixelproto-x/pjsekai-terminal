@@ -12,16 +12,22 @@ const context = await browser.newContext({
 const page = await context.newPage();
 const failures = [];
 try {
-  await page.route("https://sekai-world.github.io/sekai-master-db-tc-diff/musics.json", route =>
+  await page.route("**/musics.json", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test" }]) }));
-  await page.route("https://sekai-world.github.io/sekai-master-db-tc-diff/musicDifficulties.json", route =>
+  await page.route("**/musicDifficulties.json", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
   await page.route("https://storage.sekai.best/sekai-music-charts/tc/0001/expert.png", route =>
     route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2400"><rect width="1000" height="2400" fill="white"/><path d="M0 0V2400 M100 0V2400 M200 0V2400 M300 0V2400 M400 0V2400 M500 0V2400 M600 0V2400 M700 0V2400 M800 0V2400 M900 0V2400" stroke="#aaa"/></svg>' }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
-  await page.evaluate(() => window.PJSEKAI.go("songs"));
-  await page.waitForFunction(() => /歌曲資料已更新/.test(document.querySelector("#songDataStatus")?.textContent || ""), null, { timeout: 60000 });
+  await page.evaluate(() => {
+    document.querySelectorAll(".page.active").forEach(node => node.classList.remove("active"));
+    document.querySelector('.page[data-page="songs"]')?.classList.add("active");
+    window.dispatchEvent(new CustomEvent("pjsekai:pagechange", { detail: { page: "songs" } }));
+  });
+  await page.waitForFunction(() => /歌曲資料已更新|歌曲資料來源暫時無法連線/.test(document.querySelector("#songDataStatus")?.textContent || ""), null, { timeout: 60000 });
+  const songStatus = await page.locator("#songDataStatus").innerText();
+  assert.match(songStatus, /歌曲資料已更新/, "song data failed to load: " + songStatus);
   await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
   await page.locator('#songList [data-action="chart"]').first().click();
   await page.waitForFunction(() => {
