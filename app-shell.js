@@ -168,6 +168,18 @@ export function go(route, updateHash = true, options = {}) {
 }
 window.PJSEKAI = { go, toast };
 
+// The honor catalogue is only needed on the player page. Loading it globally
+// caused four large master-data requests on every visit, including the home page.
+let honorSearchModulePromise = null;
+window.addEventListener("pjsekai:pagechange", (event) => {
+  if (event.detail?.page !== "profile" || honorSearchModulePromise) return;
+  honorSearchModulePromise = import("./honor-search.js?v=20261210-lazy-honor-search-v1")
+    .catch((error) => {
+      honorSearchModulePromise = null;
+      console.error("[PJSK] Honor search module failed to load:", error);
+    });
+});
+
 function toast(message) {
   const node = $("#toast");
   if (!node) return;
