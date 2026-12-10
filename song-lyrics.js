@@ -297,6 +297,7 @@ document.getElementById("songList")?.addEventListener("click", event => {
 });
 const songList = document.getElementById("songList");
 if (songList && "MutationObserver" in window) new MutationObserver(updateButtons).observe(songList, { childList: true, subtree: true });
+updateButtons();
 loadIndex().catch(() => {});
 window.addEventListener("pjsekai:pagechange", event => {
   if (event.detail?.page === "songs") { updateStatus(); loadIndex().then(updateButtons).catch(() => {}); }
