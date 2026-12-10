@@ -17,6 +17,23 @@ async function record(name, fn) {
   }
 }
 
+async function selectStyledOption(page, selector, value) {
+  const selectId = selector.replace(/^#/, "");
+  const wrapper = page.locator('.styled-select[data-styled-select-for="' + selectId + '"]:visible').first();
+  const nativeSelect = wrapper.locator("select").first();
+  const optionIndex = await nativeSelect.evaluate((element, wanted) =>
+    [...element.options].findIndex(option => option.value === wanted), value);
+  if (optionIndex < 0) throw new Error("Missing option " + value + " for " + selector);
+  await wrapper.locator(".styled-select-trigger:visible").first().click();
+  await page.waitForFunction(id => {
+    const root = document.querySelector('.styled-select[data-styled-select-for="' + id + '"]');
+    return root?.querySelector(".styled-select-trigger")?.getAttribute("aria-expanded") === "true" &&
+      root?.querySelector(".styled-select-menu") && !root.querySelector(".styled-select-menu").hidden;
+  }, selectId, { timeout: 5000 });
+  await wrapper.locator(".styled-select-option:visible").nth(optionIndex).evaluate(option => option.click());
+  await page.waitForFunction(({ id, value }) => document.getElementById(id)?.value === value, { id: selectId, value }, { timeout: 5000 });
+}
+
 await record("five-region-live-game-database", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
   const pageErrors = [];
@@ -42,7 +59,7 @@ await record("five-region-live-game-database", async () => {
   const checked = [];
   for (const region of ["jp", "tw", "en", "kr", "cn"]) {
     process.stderr.write("Loading regional database: " + region + "\n");
-    await page.locator("#gtRegion").selectOption(region);
+    await selectStyledOption(page, "#gtRegion", region);
     await page.waitForFunction(value => {
       const status = document.querySelector("#gtStatus")?.textContent || "";
       return document.querySelector("#gtRegion")?.value === value && (status.includes("載入完成") || status.includes("資料載入失敗"));
@@ -94,7 +111,7 @@ await record("card-image-loading-fallback-and-collection", async () => {
   }, null, { timeout: 30000 });
   const loaded = await images.evaluateAll(items => items.slice(0, 8).filter(image => image.complete && image.naturalWidth > 0).length);
   assert.ok(loaded > 0, "no live card artwork loaded");
-  await page.locator("#gtRarity").selectOption("rarity_4");
+  await selectStyledOption(page, "#gtRarity", "rarity_4");
   await page.waitForSelector("#gtPanel button[data-training-preview]", { timeout: 30000 });
   await page.route("https://storage.sekai.best/**", route => route.abort());
   await page.route("https://storage.exmeaning.com/**", route => route.fulfill({
@@ -149,7 +166,7 @@ await record("practice-room-full-interaction", async () => {
   };
   assert.equal(analysis.lanes, 12);
   assert.ok(analysis.sections > 0);
-  await page.locator("#dojoSpeed").selectOption("1.5");
+  await selectStyledOption(page, "#dojoSpeed", "1.5");
   await page.locator("#dojoMirror").check();
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskDojoSettingsV1")));
   assert.equal(settings.speed, "1.5");
@@ -200,15 +217,15 @@ await record("practice-room-full-interaction", async () => {
   await page.locator("#epCurrent").fill("20000");
   const epModes = {};
   for (const mode of ["solo", "auto", "multi", "cheerful"]) {
-    await page.locator("#epMode").selectOption(mode);
+    await selectStyledOption(page, "#epMode", mode);
     await page.locator("#epCalculate").click();
     epModes[mode] = await page.locator("#epResult").innerText();
     assert.match(epModes[mode], /單場約/);
   }
   assert.notEqual(epModes.solo, epModes.multi);
-  await page.locator("#epBoost").selectOption("10");
+  await selectStyledOption(page, "#epBoost", "10");
   await page.locator("#epLife").fill("0");
-  await page.locator("#epMode").selectOption("cheerful");
+  await selectStyledOption(page, "#epMode", "cheerful");
   await page.locator("#epCalculate").click();
   const ep = await page.locator("#epResult").innerText();
   assert.match(ep, /還差 30,000 EP/);
@@ -292,110 +309,28 @@ await record("mobile-layout-all-pages", async () => {
   return layouts;
 });
 
-await record("community-authenticated-ui-interactions", async () => {
+await record("community-remains-hidden-but-retained", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
-  await page.addInitScript(token => {
-    sessionStorage.setItem("pjskGoogleIdToken", token);
-    sessionStorage.setItem("pjskGoogleIdTokenExpiresAt", String(Date.now() + 3600000));
-  }, mockGoogleIdToken);
-  let posts = [{
-    id: 7,
-    nickname: "測試玩家",
-    category: "general",
-    content: "原有社群動態",
-    created_at: new Date().toISOString(),
-    comment_count: 0,
-    like_count: 0,
-    likedByMe: false,
-    isMine: false
-  }];
-  let comments = [];
-  const actions = [];
-  const requestLog = [];
-  const routeLog = [];
-  page.on("request", request => {
-    if (request.url().includes("pjsekai-player-api.a0983439343.workers.dev")) requestLog.push({ method: request.method(), url: request.url() });
+  await page.goto(base + "/#home", { waitUntil: "domcontentloaded" });
+  const state = await page.evaluate(() => {
+    const communityPage = document.querySelector('.page[data-page="community"]');
+    const communityTab = document.querySelector('.bottom-bar .tab[data-go="community"]');
+    const homeEntry = document.querySelector('.home-explore-community');
+    return {
+      pageExists: Boolean(communityPage),
+      pageHidden: !communityPage || getComputedStyle(communityPage).display === "none",
+      tabHidden: !communityTab || getComputedStyle(communityTab).display === "none",
+      homeEntryHidden: !homeEntry || getComputedStyle(homeEntry).display === "none",
+      hiddenRulePresent: Boolean(document.getElementById("community-hidden-until-needed"))
+    };
   });
-  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
-    status: 200,
-    contentType: "application/javascript",
-    body: "window.google={accounts:{id:{initialize(){},prompt(){},disableAutoSelect(){}}}};"
-  }));
-  await page.route("**/api/account/data", async route => {
-    const method = route.request().method();
-    if (method === "GET") return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ accountSub: "mock-account", data: {}, updatedAt: "2026-12-05T00:00:00.000Z" })
-    });
-    if (method === "PUT") return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ updatedAt: "2026-12-05T00:00:01.000Z" })
-    });
-    return route.fulfill({ status: 405, contentType: "application/json", body: JSON.stringify({ error: "METHOD_NOT_ALLOWED" }) });
-  });
-  page.on("dialog", async dialog => {
-    if (dialog.type() === "prompt") await dialog.accept("測試檢舉原因");
-    else await dialog.accept();
-  });
-  await page.route("**/api/community/**", async route => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const method = request.method();
-    const path = url.pathname;
-    routeLog.push({ method, path });
-    const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (path === "/api/community/feed" && method === "GET") return json({ posts, nextCursor: null });
-    if (path === "/api/community/posts" && method === "POST") {
-      actions.push("post");
-      const payload = request.postDataJSON();
-      posts.unshift({ id: 8, nickname: payload.nickname, category: payload.category, content: payload.content, created_at: new Date().toISOString(), comment_count: 0, like_count: 0, likedByMe: false, isMine: true });
-      return json({ created: true, id: 8 }, 201);
-    }
-    if (path === "/api/community/posts/8/like" && method === "POST") { actions.push("like"); return json({ liked: true }); }
-    if (path === "/api/community/posts/8/comments" && method === "GET") return json({ comments });
-    if (path === "/api/community/posts/8/comments" && method === "POST") {
-      actions.push("comment");
-      const payload = request.postDataJSON();
-      comments.push({ id: 9, nickname: payload.nickname, content: payload.content, created_at: new Date().toISOString(), isMine: true });
-      return json({ created: true, id: 9 }, 201);
-    }
-    if (path === "/api/community/reports" && method === "POST") { actions.push("report"); return json({ reported: true, hidden: false }, 201); }
-    if (path === "/api/community/posts/8" && method === "DELETE") {
-      actions.push("delete");
-      posts = posts.filter(post => post.id !== 8);
-      return json({ deleted: true });
-    }
-    return json({ error: "UNEXPECTED_TEST_REQUEST", path, method }, 500);
-  });
-  await page.goto(base + "/#community", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".community-post");
-  await page.waitForTimeout(150);
-  assert.equal(await page.locator("#communityPublishButton").isEnabled(), true);
-  await page.locator("#communityNickname").fill("測試帳號");
-  await page.locator("#communityContent").fill("完整社群操作測試");
-  const createResponsePromise = page.waitForResponse(response => new URL(response.url()).pathname === "/api/community/posts" && response.request().method() === "POST");
-  await page.locator("#communityPublishButton").click();
-  const createResponse = await createResponsePromise.catch(error => { throw new Error(error.message + " " + JSON.stringify({ requestLog, routeLog })); });
-  assert.equal(createResponse.status(), 201, await createResponse.text());
-  await page.waitForFunction(() => document.querySelector("#communityComposeStatus")?.textContent.includes("動態已發布"));
-  await page.waitForSelector('.community-post[data-post-id="8"]');
-  const post = page.locator('.community-post[data-post-id="8"]');
-  await post.locator(".community-action").filter({ hasText: "讚" }).click();
-  await page.waitForFunction(() => document.querySelector('.community-post[data-post-id="8"] .community-action')?.textContent.includes("已讚"));
-  await post.locator(".community-action").filter({ hasText: "留言" }).click();
-  await post.locator(".community-comment-form textarea").fill("測試留言內容");
-  await post.locator(".community-comment-form button[type=submit]").click();
-  await page.waitForSelector(".community-comment");
-  await post.locator(".community-action").filter({ hasText: "檢舉" }).click();
-  await post.locator(".community-action.danger").click();
-  await page.waitForFunction(() => !document.querySelector('.community-post[data-post-id="8"]'));
-  const status = await page.locator("#communityComposeStatus").innerText();
-  assert.deepEqual(actions, ["post", "like", "comment", "report", "delete"]);
-  assert.equal(comments.length, 1);
+  assert.equal(state.pageExists, true, "community implementation remains in the document");
+  assert.equal(state.pageHidden, true, "community page stays hidden as requested");
+  assert.equal(state.tabHidden, true, "community navigation stays hidden");
+  assert.equal(state.homeEntryHidden, true, "home community entry stays hidden");
+  assert.equal(state.hiddenRulePresent, true, "community visibility rule remains active");
   await page.close();
-  return { actions, status, requestLog, routeLog };
+  return state;
 });
 
 await browser.close();
