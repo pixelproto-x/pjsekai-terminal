@@ -29,8 +29,22 @@ async function selectStyledOption(page, selector, value) {
     const root = document.querySelector('.styled-select[data-styled-select-for="' + id + '"]');
     return root?.querySelector(".styled-select-trigger")?.getAttribute("aria-expanded") === "true" &&
       root?.querySelector(".styled-select-menu") && !root.querySelector(".styled-select-menu").hidden;
-  }, selectId, { timeout: 5000 }).catch(error => {
-    throw new Error("Styled select menu did not open for " + selectId + ": " + error.message);
+  }, selectId, { timeout: 5000 }).catch(async error => {
+    const state = await wrapper.evaluate(root => {
+      const trigger = root.querySelector(".styled-select-trigger");
+      const menu = root.querySelector(".styled-select-menu");
+      const rect = trigger?.getBoundingClientRect();
+      return {
+        openClass: root.classList.contains("is-open"),
+        expanded: trigger?.getAttribute("aria-expanded"),
+        menuHidden: menu?.hidden,
+        menuClass: menu?.className,
+        triggerDisabled: trigger?.disabled,
+        triggerRect: rect ? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom } : null,
+        activeElement: document.activeElement?.outerHTML?.slice(0, 180)
+      };
+    }).catch(() => ({ state: "wrapper-unavailable" }));
+    throw new Error("Styled select menu did not open for " + selectId + ": " + error.message + " state=" + JSON.stringify(state));
   });
   await wrapper.locator(".styled-select-option:visible").nth(optionIndex).evaluate(option => option.click());
   await page.waitForFunction(({ id, value }) => document.getElementById(id)?.value === value, { id: selectId, value }, { timeout: 5000 }).catch(error => {
