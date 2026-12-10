@@ -1,5 +1,5 @@
 const BASE = "https://translation.exmeaning.com/files/translation/lyrics";
-const state = { index: null, indexPromise: null, cache: new Map(), generated: new Map() };
+const state = { index: null, indexPromise: null, cache: new Map(), generated: new Map(), availability: new Map(), availabilityPromises: new Map() };
 let openLyricsGeneration = 0;
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -39,14 +39,18 @@ function updateStatus(error = "") {
   } else el.textContent = "正在載入玩家歌詞資料……";
 }
 
-function updateButtons() {
-  const list = document.getElementById("songList");
-  if (!list) return;
-  // Show a consistent entry point on every song. Some published detail files
-  // exist before their index metadata is updated, so the index must not hide them.
-  list.querySelectorAll(".song-card[data-song-id]").forEach(card => {
-    const id = Number(card.dataset.songId);
-    if (!Number.isSafeInteger(id) || id <= 0 || card.querySelector("[data-song-lyrics-open]")) return;
+function hasReadableLyrics(doc, id) {
+  if (!doc || Number(doc.musicId) !== Number(id)) return false;
+  if (Array.isArray(doc.lines) && doc.lines.length > 0) return true;
+  return Array.isArray(doc.renditions) && doc.renditions.some(r =>
+    ["full", "game"].some(version => Array.isArray(r?.[version]?.lines) && r[version].lines.length > 0)
+  );
+}
+
+function setCardLyricsAvailability(card, available) {
+  card.querySelector("[data-song-lyrics-open], [data-song-lyrics-status]")?.remove();
+  const id = Number(card.dataset.songId);
+  if (available) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "song-lyrics-open";
@@ -55,6 +59,72 @@ function updateButtons() {
     const target = card.querySelector(".song-playlist-controls");
     if (target) target.insertAdjacentElement("beforebegin", button);
     else card.append(button);
+  } else {
+    const label = document.createElement("span");
+    label.className = "song-lyrics-unavailable";
+    label.dataset.songLyricsStatus = "missing";
+    label.textContent = "沒有收錄歌詞";
+    const target = card.querySelector(".song-playlist-controls");
+    if (target) target.insertAdjacentElement("beforebegin", label);
+    else card.append(label);
+  }
+}
+
+async function verifyLegacyEntry(id) {
+  if (state.availability.has(id)) return state.availability.get(id);
+  if (state.availabilityPromises.has(id)) return state.availabilityPromises.get(id);
+  const pending = (async () => {
+    try {
+      const response = await fetch(BASE + "/music_" + encodeURIComponent(id) + ".json", { cache: "force-cache" });
+      if (!response.ok) return false;
+      const doc = await response.json();
+      if (!hasReadableLyrics(doc, id)) return false;
+      state.cache.set(id, doc);
+      return true;
+    } catch { return false; }
+  })().then(value => {
+    state.availability.set(id, value);
+    state.availabilityPromises.delete(id);
+    return value;
+  });
+  state.availabilityPromises.set(id, pending);
+  return pending;
+}
+
+function updateButtons() {
+  const list = document.getElementById("songList");
+  if (!list || !state.index) return;
+  const entries = new Map(state.index.songs.map(entry => [Number(entry.musicId), entry]));
+  list.querySelectorAll(".song-card[data-song-id]").forEach(card => {
+    const id = Number(card.dataset.songId);
+    if (!Number.isSafeInteger(id) || id <= 0) return;
+    const entry = entries.get(id);
+    if (!entry) {
+      state.availability.set(id, false);
+      setCardLyricsAvailability(card, false);
+      return;
+    }
+    if (entry.state === "complete" || entry.state === "game_only") {
+      state.availability.set(id, true);
+      setCardLyricsAvailability(card, true);
+      return;
+    }
+    if (entry.state) {
+      state.availability.set(id, false);
+      setCardLyricsAvailability(card, false);
+      return;
+    }
+    // Legacy index rows have no state field; verify their actual detail file.
+    const cached = state.availability.get(id);
+    if (cached === true) { setCardLyricsAvailability(card, true); return; }
+    if (cached === false) { setCardLyricsAvailability(card, false); return; }
+    if (!card.dataset.lyricsChecking) {
+      card.dataset.lyricsChecking = "1";
+      verifyLegacyEntry(id).then(available => {
+        card.dataset.lyricsChecking = "";
+        if (card.isConnected && Number(card.dataset.songId) === id) setCardLyricsAvailability(card, available);
+      });
+    }
   });
 }
 
@@ -271,11 +341,7 @@ async function openLyrics(id) {
       const response = await fetch(BASE + "/music_" + encodeURIComponent(id) + ".json", { cache: "force-cache" });
       if (!response.ok) throw new Error("歌詞內容載入失敗（HTTP " + response.status + "）");
       doc = await response.json();
-      const hasLegacyLines = Array.isArray(doc.lines) && doc.lines.length > 0;
-      const hasRenditionLines = Array.isArray(doc.renditions) && doc.renditions.some(r =>
-        ["full", "game"].some(version => Array.isArray(r?.[version]?.lines) && r[version].lines.length > 0)
-      );
-      if (Number(doc.musicId) !== id || (!hasLegacyLines && !hasRenditionLines)) {
+      if (!hasReadableLyrics(doc, id)) {
         throw new Error("這首歌目前尚未收錄可讀歌詞；資料庫沒有對應的歌詞內容。");
       }
       state.cache.set(id, doc);
@@ -286,8 +352,10 @@ async function openLyrics(id) {
     renderDocument(doc, entry, serverLocale, requestId);
   } catch (error) {
     if (requestId !== openLyricsGeneration) return;
-    dialog.querySelector("#songLyricsTitle").textContent = "歌詞載入失敗";
-    dialog.querySelector("#songLyricsContent").textContent = error.message || "無法載入玩家歌詞資料";
+    state.availability.set(id, false);
+    const card = document.querySelector('.song-card[data-song-id="' + id + '"]');
+    if (card) setCardLyricsAvailability(card, false);
+    dialog.close();
   }
 }
 
