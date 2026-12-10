@@ -187,7 +187,7 @@ await record("practice-room-full-interaction", async () => {
       { time: 2, lane: 11, type: "tap" }
     ]))
   });
-  await page.waitForFunction(() => document.querySelector("#dojoNoteCount")?.textContent.trim() === "3");
+  await page.waitForFunction(() => document.querySelector("#dojoNoteCount")?.textContent.trim() === "3").catch(error => { throw new Error("chart import after reload: " + error.message); });
   await page.locator("#dojoStart").fill("1");
   await page.locator("#dojoEnd").fill("0.5");
   await page.locator("#dojoApplyRange").click();
@@ -207,7 +207,7 @@ await record("practice-room-full-interaction", async () => {
   }
   await page.waitForFunction(() => window.__beepCount >= 16, null, { timeout: 3000 }).catch(error => { throw new Error("metronome tap sounds: " + error.message); });
   await page.locator("#dojoTap").click();
-  await page.waitForFunction(() => document.querySelector("#dojoTapCount")?.textContent.trim() === "16 / 16");
+  await page.waitForFunction(() => document.querySelector("#dojoTapCount")?.textContent.trim() === "16 / 16").catch(error => { throw new Error("tap count reaches target: " + error.message + " current=" + (document.querySelector("#dojoTapCount")?.textContent || "missing")); });
   const offset = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskApOffsetV1")));
   const beeps = await page.evaluate(() => window.__beepCount);
   assert.ok(beeps >= 16);
