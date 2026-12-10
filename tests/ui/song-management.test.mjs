@@ -144,12 +144,12 @@ assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-p
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
 
 
-const lyricsJs = await readFile(new URL("../../song-lyrics.js", import.meta.url), "utf8");
-assert.match(lyricsJs, /function hasReadableLyrics\(doc, id\)/, "lyric detail files must be verified against the requested song ID");
-assert.match(lyricsJs, /entry\.state === "complete" \|\| entry\.state === "game_only"/, "only indexed complete or game-only songs expose lyric buttons");
-assert.match(lyricsJs, /if \(entry\.state\) \{[\s\S]*?setCardLyricsAvailability\(card, false\)/, "known unavailable lyric states show a no-lyrics label");
-assert.match(lyricsJs, /if \(!entry\) \{[\s\S]*?setCardLyricsAvailability\(card, false\)/, "songs absent from the lyric index do not expose a lyric button");
-assert.match(lyricsJs, /verifyLegacyEntry\(id\)/, "legacy index rows are checked against their actual detail file before showing a button");
-assert.match(lyricsJs, /label\.textContent = "沒有收錄歌詞"/, "songs without lyrics are labelled clearly instead of showing a dead action");
-assert.match(lyricsJs, /if \(!hasReadableLyrics\(doc, id\)\)/, "opening a lyric file validates that it contains readable lines for the same song");
-assert.match(lyricsJs, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
+const lyricsAvailabilitySource = await readFile(new URL("../../song-lyrics.js", import.meta.url), "utf8");
+assert.match(lyricsAvailabilitySource, /function hasReadableLyrics\(doc, id\)/, "lyric detail files must be verified against the requested song ID");
+assert.match(lyricsAvailabilitySource, /entry\.state === "complete" \|\| entry\.state === "game_only"/, "only indexed complete or game-only songs expose lyric buttons");
+assert.match(lyricsAvailabilitySource, /if \(entry\.state\) \{[\s\S]*?setCardLyricsAvailability\(card, false\)/, "known unavailable lyric states show a no-lyrics label");
+assert.match(lyricsAvailabilitySource, /if \(!entry\) \{[\s\S]*?setCardLyricsAvailability\(card, false\)/, "songs absent from the lyric index do not expose a lyric button");
+assert.match(lyricsAvailabilitySource, /verifyLegacyEntry\(id\)/, "legacy index rows are checked against their actual detail file before showing a button");
+assert.match(lyricsAvailabilitySource, /label\.textContent = "沒有收錄歌詞"/, "songs without lyrics are labelled clearly instead of showing a dead action");
+assert.match(lyricsAvailabilitySource, /if \(!hasReadableLyrics\(doc, id\)\)/, "opening a lyric file validates that it contains readable lines for the same song");
+assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
