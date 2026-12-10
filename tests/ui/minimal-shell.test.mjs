@@ -30,7 +30,7 @@ assert.match(shell, /function syncTabIndicator\(\)/, "bottom selection bubble is
 assert.match(shell, /lowResourceSignals/, "low-resource devices are detected for adaptive rendering");
 assert.match(shell, /pjsekai:pagechange/, "page navigation notifies lazy-loaded features");
 assert.doesNotMatch(html, /<script type="module" src="honor-search\\.js/, "honor search module is not downloaded on every page");
-assert.match(shell, /import\\("\.\\/honor-search\\.js\\?v=20261210-lazy-honor-search-v1"\)/, "honor search module loads only after entering the player page");
+assert.ok(shell.includes('import("./honor-search.js?v=20261210-lazy-honor-search-v1")'), "honor search module loads only after entering the player page");
 assert.match(html, /html\.low-performance[\s\S]*?backdrop-filter:\s*none !important/, "low-resource mode disables expensive glass blur effects");
 assert.match(shell, /tabIndicator\.style\.left = left \+ "px"/, "bottom selection bubble receives its horizontal position directly");
 assert.match(html, /pointer-events:none;touch-action:pan-y;cursor:default/, "selection bubble never blocks navigation labels or vertical scrolling");
