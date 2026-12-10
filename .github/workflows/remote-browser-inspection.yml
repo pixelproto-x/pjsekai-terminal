@@ -787,7 +787,7 @@ jobs:
             const restored = readScale();
             return { initial, zoomed, restored, changed: zoomed > initial, restoredClose: Math.abs(restored - initial) < 0.003 };
           });
-          interactions.push({ label: 'desktop-chart-wheel-zoom', result: desktopZoom.initial > 0 && desktopZoom.zoomed > desktopZoom.initial && desktopZoom.restoredClose, desktopZoom });
+          interactions.push({ label: 'desktop-chart-wheel-zoom', result: desktopZoom.initial > 0 && desktopZoom.zoomed > desktopZoom.initial && desktopZoom.restoredClose ? 'passed' : 'failed', desktopZoom });
           if (!renderedChart.modalHidden) await songsPage.locator('.song-chart-exit').click();
           await songsPage.route('https://storage.sekai.best/sekai-music-charts/**', route => route.abort());
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
@@ -1058,7 +1058,7 @@ jobs:
             await frames(4);
             return { initial, zoomed, changed: zoomed > initial };
           });
-          interactions.push({ label: 'mobile-chart-pinch-zoom', result: mobileChartVisible && mobileZoom.initial > 0 && mobileZoom.zoomed > mobileZoom.initial, mobileZoom });
+          interactions.push({ label: 'mobile-chart-pinch-zoom', result: mobileChartVisible && mobileZoom.initial > 0 && mobileZoom.zoomed > mobileZoom.initial ? 'passed' : 'failed', mobileZoom });
           if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal.png' });
           await mobileSongsPage.close();
 
