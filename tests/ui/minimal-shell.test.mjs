@@ -104,7 +104,7 @@ assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
 assert.match(html, /redesign-6th\.css\?v=[^"]+/, "shared dropdown stylesheet uses a cache-busting version key");
-assert.match(html, /language\.js\?v=20261209-lazy-translate-v1/, "dropdown script cache is refreshed for visible entrance and exit motion");
+assert.match(html, /language\.js\?v=20261211-styled-select-reopen-v2/, "dropdown script cache is refreshed for visible entrance and exit motion");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
