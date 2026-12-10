@@ -356,8 +356,11 @@ function setupChartViewport() {
       const localX = chartViewportState.pinchMidpoint.x - chartViewportState.wrapLeft;
       const localY = chartViewportState.pinchMidpoint.y - chartViewportState.wrapTop;
       chartViewportState.pinchAnchor = {
+        // The rendered chart is additionally stretched 1.5x vertically.
+        // Convert the touch point using the actual rendered Y scale or the
+        // zoom center drifts vertically, most noticeably during fast pinches.
         x: (localX - chartViewportState.x) / chartViewportState.scale,
-        y: (localY - chartViewportState.y) / chartViewportState.scale
+        y: (localY - chartViewportState.y) / (chartViewportState.scale * 1.5)
       };
     }
   });
@@ -383,7 +386,7 @@ function setupChartViewport() {
         const localY = midpoint.y - chartViewportState.wrapTop;
         chartViewportState.scale = scale;
         chartViewportState.x = localX - anchor.x * scale;
-        chartViewportState.y = localY - anchor.y * scale;
+        chartViewportState.y = localY - anchor.y * scale * 1.5;
         updateChartViewport();
       }
       return;
