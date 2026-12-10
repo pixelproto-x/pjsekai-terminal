@@ -16,7 +16,7 @@ page.on("pageerror", error => pageErrors.push(error.message));
 const failures = [];
 try {
   await page.route("**/musics.json", route =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test" }]) }));
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test", publishedAt: Date.now() - 1000 }]) }));
   await page.route("**/musicDifficulties.json", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
   await page.route("https://storage.sekai.best/sekai-music-charts/tc/0001/expert.png", route =>
