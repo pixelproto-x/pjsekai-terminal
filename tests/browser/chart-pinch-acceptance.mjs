@@ -64,14 +64,18 @@ try {
       { id: 1, x: p1.x, y: p1.y, radiusX: 2, radiusY: 2, force: 1 },
       { id: 2, x: p2.x, y: p2.y, radiusX: 2, radiusY: 2, force: 1 }
     ]});
-    await page.waitForTimeout(80);
+    const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    const expectedScale = Math.max(initial.minScale, Math.min(initial.maxScale, initial.scale * expectedDistanceRatio));
+    await page.waitForFunction(expected => {
+      const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+      const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+      return Math.abs(m.a - expected) < 0.002;
+    }, expectedScale, { timeout: 4000 });
     const current = await page.evaluate(() => {
       const node = document.querySelector("#songChartContent .song-chart-raster-stack");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
       return { scale: m.a, x: m.e, y: m.f };
     });
-    const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-    const expectedScale = Math.max(initial.minScale, Math.min(initial.maxScale, initial.scale * expectedDistanceRatio));
     const expectedX = mid.x - initial.left - anchor.x * expectedScale;
     const expectedY = mid.y - initial.top - anchor.y * expectedScale;
     const delta = Math.max(Math.abs(current.scale - expectedScale), Math.abs(current.x - expectedX), Math.abs(current.y - expectedY));
@@ -122,7 +126,35 @@ try {
     "reverse-from-max-zoom"
   );
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  console.log(JSON.stringify({ initial, inward, outward, inwardAgain, minClamp, reverseFromMin, maxClamp, reverseFromMax }, null, 2));
+
+  // Stress the renderer with rapid, successive two-finger distance changes.
+  const fastStart = { p1: { x: midpoint.x - 80, y: midpoint.y }, p2: { x: midpoint.x + 80, y: midpoint.y } };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [
+    { id: 3, x: fastStart.p1.x, y: fastStart.p1.y, radiusX: 2, radiusY: 2, force: 1 },
+    { id: 4, x: fastStart.p2.x, y: fastStart.p2.y, radiusX: 2, radiusY: 2, force: 1 }
+  ]});
+  let previousScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-raster-stack")).transform).a);
+  let largestFrameRatio = 1;
+  for (let step = 1; step <= 16; step++) {
+    const distance = 160 + step * 90;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+      { id: 3, x: midpoint.x - distance / 2, y: midpoint.y, radiusX: 2, radiusY: 2, force: 1 },
+      { id: 4, x: midpoint.x + distance / 2, y: midpoint.y, radiusX: 2, radiusY: 2, force: 1 }
+    ]});
+    await page.waitForTimeout(16);
+    const nextScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-raster-stack")).transform).a);
+    const ratio = Math.max(nextScale / previousScale, previousScale / nextScale);
+    largestFrameRatio = Math.max(largestFrameRatio, ratio);
+    assert.ok(ratio <= 1.225, "fast pinch snapped between frames: ratio=" + ratio);
+    previousScale = nextScale;
+  }
+  await page.waitForFunction(() => {
+    const scale = new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-raster-stack")).transform).a;
+    return Math.abs(scale - 6) < 0.002;
+  }, null, { timeout: 5000 });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
+  console.log(JSON.stringify({ initial, inward, outward, inwardAgain, minClamp, reverseFromMin, maxClamp, reverseFromMax, fastPinch: { largestFrameRatio } }, null, 2));
 } catch (error) {
   failures.push(error.stack || String(error));
 } finally {
