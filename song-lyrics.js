@@ -41,11 +41,12 @@ function updateStatus(error = "") {
 
 function updateButtons() {
   const list = document.getElementById("songList");
-  if (!list || !state.index) return;
-  const ids = new Set(state.index.songs.filter(s => ["complete","game_only"].includes(s.state)).map(s => Number(s.musicId)));
+  if (!list) return;
+  // Show a consistent entry point on every song. Some published detail files
+  // exist before their index metadata is updated, so the index must not hide them.
   list.querySelectorAll(".song-card[data-song-id]").forEach(card => {
     const id = Number(card.dataset.songId);
-    if (!ids.has(id) || card.querySelector("[data-song-lyrics-open]")) return;
+    if (!Number.isSafeInteger(id) || id <= 0 || card.querySelector("[data-song-lyrics-open]")) return;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "song-lyrics-open";
@@ -150,17 +151,25 @@ function renderDocument(doc, entry, serverLocale, requestId) {
   const dialog = makeDialog();
   dialog.querySelector("#songLyricsTitle").textContent = entry?.title?.["zh-CN"] || entry?.title?.["ja-JP"] || "玩家歌詞翻譯";
   const renditions = renditionsOf(doc);
-  const first = renditions[0] || null;
+  const hasRenditionVersion = (rendition, version) => Array.isArray(rendition?.[version]?.lines) && rendition[version].lines.length > 0;
+  const availableVersions = doc.version >= 3
+    ? ["full", "game"].filter(version => renditions.some(r => hasRenditionVersion(r, version)))
+    : ["full"];
+  const initialVersion = availableVersions.includes("full") ? "full" : (availableVersions[0] || "full");
+  const first = renditions.find(r => hasRenditionVersion(r, initialVersion)) || renditions[0] || null;
   const editions = doc.version === 4 ? (doc.translationEditions || []) : [];
   const defaultEdition = editions.find(e => e.key === doc.defaultTranslationEditionKey) || editions[0] || null;
-  const initialVersion = doc.version >= 3 ? (first?.full ? "full" : "game") : "full";
   let renderGeneration = 0;
 
   const render = selection => {
     const generation = ++renderGeneration;
     if (requestId !== openLyricsGeneration || !dialog.open) return;
-    const rendition = renditions.find(r => r.key === selection.rendition) || first;
-    const version = doc.version >= 3 ? (rendition?.[selection.version] ? selection.version : (rendition?.full ? "full" : "game")) : "full";
+    const requestedVersion = availableVersions.includes(selection.version) ? selection.version : initialVersion;
+    const requestedRendition = renditions.find(r => r.key === selection.rendition);
+    const rendition = requestedRendition && hasRenditionVersion(requestedRendition, requestedVersion)
+      ? requestedRendition
+      : (renditions.find(r => hasRenditionVersion(r, requestedVersion)) || first);
+    const version = doc.version >= 3 ? requestedVersion : "full";
     const edition = editions.find(e => e.key === selection.edition) || defaultEdition;
     const lines = doc.version <= 2 ? (doc.lines || []) : (rendition?.[version]?.lines || []);
     const editionTranslations = edition?.renditions?.find(r => r.renditionKey === rendition?.key)?.[version]?.translations || [];
@@ -191,11 +200,13 @@ function renderDocument(doc, entry, serverLocale, requestId) {
     }).join("");
 
     const controls = [];
-    if (renditions.length > 1) controls.push('<label>演唱版本（不同歌手配置）<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
+    if (renditions.length > 1) controls.push('<label>演唱版本（不同歌手配置）<select data-lyrics-control="rendition">' + renditions.map(r => '<option value="' + esc(r.key) + '"' + (r.key === rendition?.key ? " selected" : "") + (!hasRenditionVersion(r, version) ? " disabled" : "") + '>' + esc(r.label) + '</option>').join("") + '</select></label>');
     if (editions.length > 1) controls.push('<label>翻譯版本<select data-lyrics-control="edition">' + editions.map(e => '<option value="' + esc(e.key) + '"' + (e.key === edition?.key ? " selected" : "") + '>' + esc(e.label) + '</option>').join("") + '</select></label>');
-    if (doc.version >= 3 && rendition?.full && rendition?.game) controls.push('<label>歌詞版本<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
-    const versionNotice = doc.version >= 3 && !(rendition?.full && rendition?.game)
-      ? '<p class="song-lyrics-version-notice">目前來源只收錄遊戲版歌詞，尚未提供完整版；上方選項是不同演唱版本，不代表完整版／遊戲版。</p>'
+    if (doc.version >= 3 && availableVersions.length > 1) controls.push('<label>歌詞版本<select data-lyrics-control="version"><option value="full"' + (version === "full" ? " selected" : "") + '>完整版</option><option value="game"' + (version === "game" ? " selected" : "") + '>遊戲版</option></select></label>');
+    const versionNotice = doc.version >= 3 && availableVersions.length === 1
+      ? (availableVersions[0] === "full"
+        ? '<p class="song-lyrics-version-notice">目前資料庫只收錄完整版歌詞。</p>'
+        : '<p class="song-lyrics-version-notice">目前資料庫只收錄遊戲版歌詞，尚未提供完整版。</p>')
       : "";
 
 
@@ -250,16 +261,23 @@ async function openLyrics(id) {
   dialog.querySelector("#songLyricsContent").textContent = "正在連線至玩家歌詞資料庫……";
   if (!dialog.open) dialog.showModal();
   try {
-    const index = await loadIndex();
+    // The index is advisory metadata, not a gate: a published detail file may
+    // be available even when its index entry is absent or stale.
+    const index = await loadIndex().catch(() => ({ songs: [] }));
     if (requestId !== openLyricsGeneration) return;
-    const entry = index.songs.find(s => Number(s.musicId) === id);
-    if (!entry || !["complete","game_only"].includes(entry.state)) throw new Error("這首歌目前沒有已發布的完整歌詞資料");
+    const entry = index.songs.find(s => Number(s.musicId) === id) || null;
     let doc = state.cache.get(id);
     if (!doc) {
       const response = await fetch(BASE + "/music_" + encodeURIComponent(id) + ".json", { cache: "force-cache" });
       if (!response.ok) throw new Error("歌詞內容載入失敗（HTTP " + response.status + "）");
       doc = await response.json();
-      if (Number(doc.musicId) !== id || (!Array.isArray(doc.lines) && !Array.isArray(doc.renditions))) throw new Error("歌詞資料格式不正確");
+      const hasLegacyLines = Array.isArray(doc.lines) && doc.lines.length > 0;
+      const hasRenditionLines = Array.isArray(doc.renditions) && doc.renditions.some(r =>
+        ["full", "game"].some(version => Array.isArray(r?.[version]?.lines) && r[version].lines.length > 0)
+      );
+      if (Number(doc.musicId) !== id || (!hasLegacyLines && !hasRenditionLines)) {
+        throw new Error("這首歌目前尚未收錄可讀歌詞；資料庫沒有對應的歌詞內容。");
+      }
       state.cache.set(id, doc);
     }
     if (requestId !== openLyricsGeneration) return;
