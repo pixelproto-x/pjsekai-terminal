@@ -19,17 +19,16 @@ try {
   await page.route("https://storage.sekai.best/sekai-music-charts/tc/0001/expert.png", route =>
     route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2400"><rect width="1000" height="2400" fill="white"/><path d="M0 0V2400 M100 0V2400 M200 0V2400 M300 0V2400 M400 0V2400 M500 0V2400 M600 0V2400 M700 0V2400 M800 0V2400 M900 0V2400" stroke="#aaa"/></svg>' }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('#songList [data-action="chart"]', { timeout: 60000 });
+  await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
+  await page.evaluate(() => window.PJSEKAI.go("songs"));
+  await page.waitForFunction(() => /歌曲資料已更新/.test(document.querySelector("#songDataStatus")?.textContent || ""), null, { timeout: 60000 });
+  await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
   await page.locator('#songList [data-action="chart"]').first().click();
   await page.waitForFunction(() => {
     const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
-    return !document.querySelector("#songChartLoading")?.hidden === false && image?.complete && image.naturalWidth > 0;
-  }, null, { timeout: 30000 }).catch(async () => {
-    await page.waitForFunction(() => {
-      const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
-      return Boolean(image?.complete && image.naturalWidth > 0);
-    }, null, { timeout: 30000 });
-  });
+    return Boolean(image?.complete && image.naturalWidth > 0);
+  }, null, { timeout: 30000 });
+  assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   const wrap = page.locator("#songChartContentWrap");
   await assert.doesNotReject(() => wrap.waitFor({ state: "visible" }));
   const box = await wrap.boundingBox();
