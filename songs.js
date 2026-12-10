@@ -233,7 +233,7 @@ async function fetchChartScore(musicId, difficulty, region) {
   return task;
 }
 
-const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0, rasterScale: 1, wrapLeft: 0, wrapTop: 0, frameId: 0 };
+const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, pinchAnchor: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0, rasterScale: 1, wrapLeft: 0, wrapTop: 0, frameId: 0 };
 function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
@@ -326,9 +326,15 @@ function setupChartViewport() {
       chartViewportState.lastPoint = { x: event.clientX, y: event.clientY };
     } else if (chartViewportState.pointers.size === 2) {
       const points = [...chartViewportState.pointers.values()];
-      chartViewportState.pinchDistance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+      chartViewportState.pinchDistance = Math.max(1, Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y));
       chartViewportState.pinchScale = chartViewportState.scale;
       chartViewportState.pinchMidpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+      const localX = chartViewportState.pinchMidpoint.x - chartViewportState.wrapLeft;
+      const localY = chartViewportState.pinchMidpoint.y - chartViewportState.wrapTop;
+      chartViewportState.pinchAnchor = {
+        x: (localX - chartViewportState.x) / chartViewportState.scale,
+        y: (localY - chartViewportState.y) / chartViewportState.scale
+      };
     }
   });
   wrap.addEventListener("pointermove", event => {
@@ -339,23 +345,23 @@ function setupChartViewport() {
       const points = [...chartViewportState.pointers.values()];
       const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
-      const oldMidpoint = chartViewportState.pinchMidpoint;
-      // Zoom around the previous midpoint, then translate by the midpoint
-      // movement once. Anchoring at the new midpoint and translating again
-      // double-counted the gesture movement and made the chart jump away.
-      if (oldMidpoint) {
-        zoomChartAt(
-          chartViewportState.pinchScale * distance / Math.max(chartViewportState.pinchDistance, 1),
-          oldMidpoint.x,
-          oldMidpoint.y
+      const anchor = chartViewportState.pinchAnchor;
+      if (anchor && chartViewportState.pinchDistance > 0) {
+        // Always derive from the gesture's initial distance and scale.
+        // Incremental updates drift when the scale hits min/max, causing
+        // both pinch-in and pinch-out to jump on the next pointer frame.
+        const scale = Math.max(
+          chartViewportState.minScale,
+          Math.min(chartViewportState.maxScale,
+            chartViewportState.pinchScale * distance / chartViewportState.pinchDistance)
         );
-        chartViewportState.x += midpoint.x - oldMidpoint.x;
-        chartViewportState.y += midpoint.y - oldMidpoint.y;
+        const localX = midpoint.x - chartViewportState.wrapLeft;
+        const localY = midpoint.y - chartViewportState.wrapTop;
+        chartViewportState.scale = scale;
+        chartViewportState.x = localX - anchor.x * scale;
+        chartViewportState.y = localY - anchor.y * scale;
+        updateChartViewport();
       }
-      chartViewportState.pinchMidpoint = midpoint;
-      chartViewportState.pinchDistance = distance;
-      chartViewportState.pinchScale = chartViewportState.scale;
-      updateChartViewport();
       return;
     }
     if (chartViewportState.dragging && chartViewportState.lastPoint) {
@@ -370,6 +376,7 @@ function setupChartViewport() {
     if (chartViewportState.pointers.size < 2) {
       chartViewportState.pinchDistance = 0;
       chartViewportState.pinchMidpoint = null;
+      chartViewportState.pinchAnchor = null;
     }
     if (!chartViewportState.pointers.size) {
       chartViewportState.dragging = false;
