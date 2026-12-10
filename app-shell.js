@@ -176,7 +176,7 @@ const PAGE_MODULES = {
     "./songs-mobile.js?v=20261210-lazy-songs-mobile-v1",
     "./song-lyrics.js?v=20261210-lazy-song-lyrics-v1"
   ],
-  "game-tools": ["./game-tools.js?v=20261210-lazy-game-tools-v1"],
+  "game-tools": ["./game-tools.js?v=20261211-lazy-game-tools-init-v2"],
   community: ["./community.js?v=20261210-lazy-community-v1"],
   dojo: ["./dojo.js?v=20261210-lazy-dojo-v1"]
 };
