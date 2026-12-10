@@ -30,7 +30,7 @@ async function selectStyledOption(page, selector, value) {
     return root?.querySelector(".styled-select-trigger")?.getAttribute("aria-expanded") === "true" &&
       root?.querySelector(".styled-select-menu") && !root.querySelector(".styled-select-menu").hidden;
   }, selectId, { timeout: 5000 }).catch(async error => {
-    const state = await wrapper.evaluate(root => {
+    const inspect = () => wrapper.evaluate(root => {
       const trigger = root.querySelector(".styled-select-trigger");
       const menu = root.querySelector(".styled-select-menu");
       const rect = trigger?.getBoundingClientRect();
@@ -44,7 +44,12 @@ async function selectStyledOption(page, selector, value) {
         activeElement: document.activeElement?.outerHTML?.slice(0, 180)
       };
     }).catch(() => ({ state: "wrapper-unavailable" }));
-    throw new Error("Styled select menu did not open for " + selectId + ": " + error.message + " state=" + JSON.stringify(state));
+    const before = await inspect();
+    await wrapper.locator(".styled-select-trigger").evaluate(element => element.click()).catch(() => {});
+    await page.waitForTimeout(50);
+    const afterProgrammaticClick = await inspect();
+    throw new Error("Styled select menu did not open for " + selectId + ": " + error.message +
+      " before=" + JSON.stringify(before) + " afterProgrammaticClick=" + JSON.stringify(afterProgrammaticClick));
   });
   await wrapper.locator(".styled-select-option:visible").nth(optionIndex).evaluate(option => option.click());
   await page.waitForFunction(({ id, value }) => document.getElementById(id)?.value === value, { id: selectId, value }, { timeout: 5000 }).catch(error => {
