@@ -30,6 +30,10 @@ test("all seven current pages and navigation entries are present", () => {
   }
   assert.match(app, /function go\(route/);
   assert.match(app, /pjsekai:pagechange/);
+  assert.match(gameTools, /document\.readyState\s*===\s*["']loading["']/,
+    "lazy game-tools module initializes even when DOMContentLoaded has already fired");
+  assert.match(gameTools, /else\s*\{\s*init\(\);\s*\}/,
+    "late game-tools module executes its initializer immediately");
 });
 
 test("player lookup supports automatic and all five server routes", () => {
