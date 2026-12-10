@@ -25,7 +25,7 @@ test("all seven current pages and navigation entries are present", () => {
   for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "account-sync.js", "language.js"]) {
     assert.ok(html.includes(script), script + " is loaded globally");
   }
-  for (const source of ["./game-tools.js?v=20261210-lazy-game-tools-v1", "./dojo.js?v=20261210-lazy-dojo-v1"]) {
+  for (const source of ["./game-tools.js?v=20261211-lazy-game-tools-init-v2", "./dojo.js?v=20261210-lazy-dojo-v1"]) {
     assert.ok(app.includes(source), source + " is loaded only on its page");
   }
   assert.match(app, /function go\(route/);
