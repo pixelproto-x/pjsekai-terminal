@@ -57,7 +57,7 @@ try {
     const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
     return { left: r.left, top: r.top, scale: m.a, x: m.e, y: m.f, minScale: 0.08, maxScale: 6 };
   });
-  const anchor = { x: (midpoint.x - initial.left - initial.x) / initial.scale, y: (midpoint.y - initial.top - initial.y) / initial.scale };
+  const anchor = { x: (midpoint.x - initial.left - initial.x) / initial.scale, y: (midpoint.y - initial.top - initial.y) / (initial.scale * 1.5) };
 
   async function move(p1, p2, expectedDistanceRatio, label) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
@@ -77,7 +77,7 @@ try {
       return { scale: m.a, x: m.e, y: m.f };
     });
     const expectedX = mid.x - initial.left - anchor.x * expectedScale;
-    const expectedY = mid.y - initial.top - anchor.y * expectedScale;
+    const expectedY = mid.y - initial.top - anchor.y * expectedScale * 1.5;
     const delta = Math.max(Math.abs(current.scale - expectedScale), Math.abs(current.x - expectedX), Math.abs(current.y - expectedY));
     assert.ok(delta < 2.5, label + " jumped: " + JSON.stringify({ current, expectedScale, expectedX, expectedY, delta }));
     return { label, ...current, maxErrorPx: delta };
