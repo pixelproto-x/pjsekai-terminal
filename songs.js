@@ -560,6 +560,13 @@ async function mountChartSvg(svgText, target, requestId) {
   const height = Number.parseFloat(root.getAttribute("height")) || viewBox[3] || 0;
   if (!width || !height) throw new Error("譜面尺寸資料不正確");
   const rootViewBox = viewBox.length === 4 && viewBox.every(Number.isFinite) ? viewBox : [0, 0, width, height];
+  // Some upstream SUS/SVG payloads still contain retired character-thumbnail URLs.
+  // They are not chart-note sprites; requesting them produces a guaranteed 403/NoSuchKey
+  // (and a misleading CORS error). Drop only these obsolete decorative images.
+  root.querySelectorAll("image").forEach(node => {
+    const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "";
+    if (/\/thumbnail\/chara_rip\//i.test(href) || /chara_rip/i.test(href)) node.remove();
+  });
   const remoteUrls = new Set([...root.querySelectorAll("image")].map(node => node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").filter(url => /^https:\/\//i.test(url)));
   const assets = await Promise.all([...remoteUrls].map(async url => {
     let data = chartSpriteDataUrlCache.get(url);
