@@ -762,30 +762,32 @@ jobs:
             label: 'live-prebuilt-PNG-chart-and-visible-image',
             result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
               renderedChart.imageReady && renderedChart.loadingHidden &&
-              renderedChart.renderMode === 'prebuilt-png' &&
+              renderedChart.renderMode === 'prebuilt-png-chart-only' &&
               renderedChart.rasterWidth > 0 && renderedChart.rasterHeight > 0 &&
-              renderedChart.imageUrl.includes('/sekai-music-charts/') &&
-              renderedChart.sourceLabel.includes('Sekai Viewer') ? 'passed' : 'failed',
+              renderedChart.imageUrl.includes('/sekai-music-charts/') ? 'passed' : 'failed',
             renderedChart,
             chartWorkerResponses,
             chartAssetResponses
           });
           if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-primary-svg-modal.png', fullPage: false });
           const desktopZoom = await songsPage.evaluate(async () => {
-            const svg = document.querySelector('#songChartContent > .song-chart-raster-stack, #songChartContent > img, #songChartContent > svg');
-            const initial = svg?.style.transform || '';
-            document.querySelector('[data-chart-zoom="in"]')?.click();
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            const zoomed = svg?.style.transform || '';
-            document.querySelector('[data-chart-zoom="fit"]')?.click();
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            const fitted = svg?.style.transform || '';
-            const values = value => (value.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0px\)\s*scale\(([-\d.]+)\)/) || []).slice(1).map(Number);
-            const a = values(initial), b = values(fitted);
-            const fitRestored = a.length === 3 && b.length === 3 && Math.abs(a[0] - b[0]) < 1 && Math.abs(a[1] - b[1]) < 1 && Math.abs(a[2] - b[2]) < 0.001;
-            return { initial, zoomed, fitted, fitRestored, controls: !!document.querySelector('[data-chart-zoom="fit"]') };
+            const wrap = document.querySelector('#songChartContentWrap');
+            const stack = document.querySelector('#songChartContent > .song-chart-raster-stack');
+            const readScale = () => Number((stack?.style.transform.match(/scale\(([-\d.]+)\)/) || [])[1] || 0);
+            const frames = async count => { for (let i = 0; i < count; i++) await new Promise(resolve => requestAnimationFrame(resolve)); };
+            if (!wrap || !stack) return { initial: 0, zoomed: 0, restored: 0 };
+            const rect = wrap.getBoundingClientRect();
+            const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+            const initial = readScale();
+            wrap.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+            await frames(8);
+            const zoomed = readScale();
+            wrap.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+            await frames(12);
+            const restored = readScale();
+            return { initial, zoomed, restored, changed: zoomed > initial, restoredClose: Math.abs(restored - initial) < 0.003 };
           });
-          interactions.push({ label: 'desktop-chart-zoom-and-fit-controls', result: !!desktopZoom.initial && desktopZoom.zoomed !== desktopZoom.initial && desktopZoom.fitRestored && desktopZoom.controls ? 'passed' : 'failed', desktopZoom });
+          interactions.push({ label: 'desktop-chart-wheel-zoom', result: desktopZoom.initial > 0 && desktopZoom.zoomed > desktopZoom.initial && desktopZoom.restoredClose, desktopZoom });
           if (!renderedChart.modalHidden) await songsPage.locator('.song-chart-exit').click();
           await songsPage.route('https://storage.sekai.best/sekai-music-charts/**', route => route.abort());
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
@@ -820,9 +822,9 @@ jobs:
             label: 'missing-PNG-falls-back-to-Moesekai-SVG-in-modal',
             result: fallbackChartVisible && fallbackChart.imageReady && fallbackChart.loadingHidden &&
               fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount > 0 &&
-              ['independent-svg-segments', 'single-svg-image'].includes(fallbackChart.renderMode) &&
+              fallbackChart.renderMode === 'independent-svg-segments-chart-only' &&
               fallbackChart.rasterWidth > 0 && fallbackChart.rasterHeight > 0 &&
-              fallbackChart.source.includes('Moesekai SVG') ? 'passed' : 'failed',
+              chartSvgWorkerResponses.some(item => item.status === 200 && item.sourceHost === 'pjsk.moe') ? 'passed' : 'failed',
             fallbackChart,
             chartWorkerResponses,
             chartSvgWorkerResponses,
@@ -1016,9 +1018,7 @@ jobs:
               svgWidth: Number(media?.naturalWidth || media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
               svgHeight: Number(media?.naturalHeight || media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
               noteImages: Number(media?.dataset.chartImageCount) || media?.querySelectorAll('image').length || 0,
-              noteSpriteRefs: Number(media?.dataset.chartNoteSpriteRefs) || 0,
-              embeddedAssets: Number(media?.dataset.chartEmbeddedAssets) || 0,
-              sourceLabel: document.querySelector('.song-chart-footer span:first-child')?.textContent || ''
+              renderMode: media?.closest('.song-chart-raster-stack')?.dataset.chartRenderMode || media?.dataset.chartRenderMode || ''
             };
           });
           const mobileNotesLoaded = mobileChartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
@@ -1027,25 +1027,38 @@ jobs:
             result: mobileChartVisible && mobileChart.imageReady && mobileChart.loadingHidden &&
               mobileChart.dialogWidth <= mobileChart.viewportWidth && mobileChart.dialogHeight <= mobileChart.viewportHeight &&
               mobileChart.svgWidth > 0 && mobileChart.svgHeight > 0 &&
-              mobileChart.sourceLabel.includes('Sekai Viewer') ? 'passed' : 'failed',
+              ['prebuilt-png-chart-only', 'independent-svg-segments-chart-only'].includes(mobileChart.renderMode) ? 'passed' : 'failed',
             mobileChart,
             mobileChartAssetResponses
           });
           const mobileZoom = await mobileSongsPage.evaluate(async () => {
-            const svg = document.querySelector('#songChartContent > .song-chart-raster-stack, #songChartContent > img, #songChartContent > svg');
-            const initial = svg?.style.transform || '';
-            document.querySelector('[data-chart-zoom="in"]')?.click();
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            const zoomed = svg?.style.transform || '';
-            document.querySelector('[data-chart-zoom="fit"]')?.click();
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            const fitted = svg?.style.transform || '';
-            const values = value => (value.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0px\)\s*scale\(([-\d.]+)\)/) || []).slice(1).map(Number);
-            const a = values(initial), b = values(fitted);
-            const fitRestored = a.length === 3 && b.length === 3 && Math.abs(a[0] - b[0]) < 1 && Math.abs(a[1] - b[1]) < 1 && Math.abs(a[2] - b[2]) < 0.001;
-            return { initial, zoomed, fitted, fitRestored, controls: !!document.querySelector('[data-chart-zoom="fit"]') };
+            const wrap = document.querySelector('#songChartContentWrap');
+            const stack = document.querySelector('#songChartContent > .song-chart-raster-stack');
+            const readScale = () => Number((stack?.style.transform.match(/scale\(([-\d.]+)\)/) || [])[1] || 0);
+            const frames = async count => { for (let i = 0; i < count; i++) await new Promise(resolve => requestAnimationFrame(resolve)); };
+            if (!wrap || !stack) return { initial: 0, zoomed: 0 };
+            const rect = wrap.getBoundingClientRect();
+            const y = rect.top + rect.height / 2;
+            const x1 = rect.left + rect.width * 0.3;
+            const x2 = rect.left + rect.width * 0.7;
+            wrap.setPointerCapture = () => {};
+            const fire = (type, pointerId, x) => wrap.dispatchEvent(new PointerEvent(type, {
+              pointerId, pointerType: 'touch', isPrimary: pointerId === 1,
+              button: 0, buttons: type === 'pointerup' ? 0 : 1,
+              clientX: x, clientY: y, bubbles: true, cancelable: true
+            }));
+            const initial = readScale();
+            fire('pointerdown', 1, x1);
+            fire('pointerdown', 2, x2);
+            fire('pointermove', 2, x2 + 70);
+            await frames(12);
+            const zoomed = readScale();
+            fire('pointerup', 2, x2 + 70);
+            fire('pointerup', 1, x1);
+            await frames(4);
+            return { initial, zoomed, changed: zoomed > initial };
           });
-          interactions.push({ label: 'mobile-chart-zoom-and-fit-controls', result: mobileChartVisible && !!mobileZoom.initial && mobileZoom.zoomed !== mobileZoom.initial && mobileZoom.fitRestored && mobileZoom.controls ? 'passed' : 'failed', mobileZoom });
+          interactions.push({ label: 'mobile-chart-pinch-zoom', result: mobileChartVisible && mobileZoom.initial > 0 && mobileZoom.zoomed > mobileZoom.initial, mobileZoom });
           if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal.png' });
           await mobileSongsPage.close();
 
