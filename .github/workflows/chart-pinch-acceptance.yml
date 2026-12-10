@@ -1,0 +1,37 @@
+name: Chart pinch zoom acceptance
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "songs.js"
+      - "songs.css"
+      - "index.html"
+      - "tests/browser/chart-pinch-acceptance.mjs"
+      - ".github/workflows/chart-pinch-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-touch-pinch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Start local site
+        run: |
+          python3 -m http.server 4173 --directory . >/tmp/pjsekai-http.log 2>&1 &
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Exercise real Chromium touch pointer events
+        run: node tests/browser/chart-pinch-acceptance.mjs
