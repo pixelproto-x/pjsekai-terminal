@@ -786,7 +786,7 @@ jobs:
             return { initial, zoomed, fitted, fitRestored, controls: !!document.querySelector('[data-chart-zoom="fit"]') };
           });
           interactions.push({ label: 'desktop-chart-zoom-and-fit-controls', result: !!desktopZoom.initial && desktopZoom.zoomed !== desktopZoom.initial && desktopZoom.fitRestored && desktopZoom.controls ? 'passed' : 'failed', desktopZoom });
-          if (!renderedChart.modalHidden) await songsPage.locator('[data-chart-close]').click();
+          if (!renderedChart.modalHidden) await songsPage.locator('.song-chart-exit').click();
           await songsPage.route('https://storage.sekai.best/sekai-music-charts/**', route => route.abort());
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPickerForFallback.locator('.server-picker-trigger').click();
@@ -830,7 +830,7 @@ jobs:
           });
           if (fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-svg-fallback-modal.png', fullPage: false });
           if (!fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-fallback-failure.png' });
-          await songsPage.locator('[data-chart-close]').click();
+          await songsPage.locator('.song-chart-exit').click();
           await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.includes('chart') || item.label.includes('moe')) }, null, 2));
 
           const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
