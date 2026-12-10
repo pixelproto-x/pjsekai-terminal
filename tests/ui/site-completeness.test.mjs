@@ -22,8 +22,11 @@ test("all seven current pages and navigation entries are present", () => {
     assert.match(html, new RegExp('data-page="' + page + '"'));
     assert.match(html, new RegExp('data-go="' + page + '"'));
   }
-  for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "game-tools.js", "dojo.js", "account-sync.js", "language.js"]) {
-    assert.ok(html.includes(script), script + " is loaded");
+  for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "account-sync.js", "language.js"]) {
+    assert.ok(html.includes(script), script + " is loaded globally");
+  }
+  for (const source of ["./game-tools.js?v=20261210-lazy-game-tools-v1", "./dojo.js?v=20261210-lazy-dojo-v1"]) {
+    assert.ok(app.includes(source), source + " is loaded only on its page");
   }
   assert.match(app, /function go\(route/);
   assert.match(app, /pjsekai:pagechange/);
