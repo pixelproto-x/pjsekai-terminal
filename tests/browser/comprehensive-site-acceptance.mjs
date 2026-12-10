@@ -29,9 +29,13 @@ async function selectStyledOption(page, selector, value) {
     const root = document.querySelector('.styled-select[data-styled-select-for="' + id + '"]');
     return root?.querySelector(".styled-select-trigger")?.getAttribute("aria-expanded") === "true" &&
       root?.querySelector(".styled-select-menu") && !root.querySelector(".styled-select-menu").hidden;
-  }, selectId, { timeout: 5000 });
+  }, selectId, { timeout: 5000 }).catch(error => {
+    throw new Error("Styled select menu did not open for " + selectId + ": " + error.message);
+  });
   await wrapper.locator(".styled-select-option:visible").nth(optionIndex).evaluate(option => option.click());
-  await page.waitForFunction(({ id, value }) => document.getElementById(id)?.value === value, { id: selectId, value }, { timeout: 5000 });
+  await page.waitForFunction(({ id, value }) => document.getElementById(id)?.value === value, { id: selectId, value }, { timeout: 5000 }).catch(error => {
+    throw new Error("Styled select did not apply " + selectId + "=" + value + ": " + error.message);
+  });
 }
 
 await record("five-region-live-game-database", async () => {
