@@ -170,7 +170,12 @@ function init(){
  render();
  if(document.documentElement.dataset.initialPage==="game-tools"||document.querySelector(".page.active")?.dataset.page==="game-tools")load()
 }
-document.addEventListener("DOMContentLoaded",init,{once:true});
+// This module is loaded on demand, often after DOMContentLoaded has already fired.
+if (document.readyState === "loading") {
+ document.addEventListener("DOMContentLoaded",init,{once:true});
+} else {
+ init();
+}
 window.addEventListener("pjsk:play-history-updated",()=>{if(s.tab==="records"){const content=$("#gtPanel");if(content)content.innerHTML=recordContent()}});
  window.addEventListener("storage",event=>{if(event.key==="pjskSongPlayHistoryV1"&&s.tab==="records"){const content=$("#gtPanel");if(content)content.innerHTML=recordContent()}});
 window.addEventListener("pjsekai:pagechange",e=>{
