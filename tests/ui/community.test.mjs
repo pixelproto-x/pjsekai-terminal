@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
 const js = await readFile(new URL("../../community.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../../app-shell.js", import.meta.url), "utf8");
 const css = await readFile(new URL("../../community.css", import.meta.url), "utf8");
 const worker = await readFile(new URL("../../workers/player-api/src/index.js", import.meta.url), "utf8");
 const migration = await readFile(new URL("../../workers/player-api/migrations/0002_community.sql", import.meta.url), "utf8");
@@ -10,7 +11,7 @@ const migration = await readFile(new URL("../../workers/player-api/migrations/00
 assert.match(html, /data-page="community"/);
 assert.match(html, /data-go="community"/);
 assert.match(html, /community\.css/);
-assert.match(html, /community\.js/);
+assert.ok(app.includes("./community.js?v=20261210-lazy-community-v1"), "community module loads when its page is opened");
 for (const id of ["communityPostForm", "communityNickname", "communityCategory", "communityContent", "communityFeed", "communitySearchForm", "communityLoadMore"]) {
   assert.ok(html.includes('id="' + id + '"'), id + " control exists");
 }
