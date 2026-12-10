@@ -157,7 +157,7 @@ await record("practice-room-full-interaction", async () => {
       { time: 2, lane: 11, type: "tap" }
     ]))
   });
-  await page.waitForFunction(() => document.querySelector("#dojoNoteCount")?.textContent.trim() === "3");
+  await page.waitForFunction(() => document.querySelector("#dojoNoteCount")?.textContent.trim() === "3").catch(error => { throw new Error("chart import: " + error.message); });
   const analysis = {
     notes: await page.locator("#dojoNoteCount").innerText(),
     duration: await page.locator("#dojoDuration").innerText(),
@@ -195,17 +195,17 @@ await record("practice-room-full-interaction", async () => {
   assert.match(invalidRange, /結束時間必須大於開始時間/);
   await page.locator("#dojoSections .dojo-section").first().click();
   await page.locator("#dojoPlay").click();
-  await page.waitForFunction(() => document.querySelector("#dojoPlay")?.textContent === "暫停練習");
+  await page.waitForFunction(() => document.querySelector("#dojoPlay")?.textContent === "暫停練習").catch(error => { throw new Error("playback start: " + error.message); });
   await page.locator("#dojoPlay").click();
   await page.locator("#dojoStop").click();
   await page.locator("#dojoMetronomeStart").click();
-  await page.waitForFunction(() => document.querySelector("#dojoTap")?.disabled === false);
-  await page.waitForFunction(() => window.__beepCount >= 1, null, { timeout: 3000 });
+  await page.waitForFunction(() => document.querySelector("#dojoTap")?.disabled === false).catch(error => { throw new Error("metronome enables tap: " + error.message); });
+  await page.waitForFunction(() => window.__beepCount >= 1, null, { timeout: 3000 }).catch(error => { throw new Error("first metronome beep: " + error.message); });
   for (let index = 0; index < 15; index++) {
     await page.locator("#dojoTap").click();
     if (index < 14) await page.waitForTimeout(500);
   }
-  await page.waitForFunction(() => window.__beepCount >= 16, null, { timeout: 3000 });
+  await page.waitForFunction(() => window.__beepCount >= 16, null, { timeout: 3000 }).catch(error => { throw new Error("metronome tap sounds: " + error.message); });
   await page.locator("#dojoTap").click();
   await page.waitForFunction(() => document.querySelector("#dojoTapCount")?.textContent.trim() === "16 / 16");
   const offset = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskApOffsetV1")));
@@ -253,8 +253,7 @@ await record("language-auto-detection-and-manual-switch", async () => {
   };
   assert.equal(automatic.selected, "auto");
   assert.match(automatic.status, /日本語/);
-  await page.locator('.styled-select[data-styled-select-for="interfaceLanguageSelect"] .styled-select-trigger').click();
-  await page.locator('.styled-select[data-styled-select-for="interfaceLanguageSelect"] .styled-select-option').filter({ hasText: "English" }).click();
+  await selectStyledOption(page, "#interfaceLanguageSelect", "en");
   await page.waitForFunction(() => document.documentElement.dataset.interfaceLanguage === "en");
   await page.waitForFunction(() => Boolean(window.google?.translate?.TranslateElement), null, { timeout: 30000 });
   const manual = await page.evaluate(() => ({
@@ -295,16 +294,39 @@ await record("mobile-layout-all-pages", async () => {
     await page.evaluate(value => window.PJSEKAI.go(value), route);
     await page.waitForFunction(value => document.querySelector(".page.active")?.dataset.page === value, route);
     await page.waitForTimeout(100);
-    const layout = await page.evaluate(() => ({
-      page: document.querySelector(".page.active")?.dataset.page,
-      viewport: document.documentElement.clientWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth
-    }));
+    const layout = await page.evaluate(() => {
+      const active = document.querySelector(".page.active");
+      const viewport = document.documentElement.clientWidth;
+      const overflowing = [...(active?.querySelectorAll("*") || [])].map(element => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          tag: element.tagName,
+          id: element.id,
+          className: typeof element.className === "string" ? element.className : "",
+          left: Math.round(rect.left * 10) / 10,
+          right: Math.round(rect.right * 10) / 10,
+          width: Math.round(rect.width * 10) / 10,
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          position: style.position,
+          whiteSpace: style.whiteSpace,
+          minWidth: style.minWidth
+        };
+      }).filter(item => item.right > viewport + 1 || item.left < -1 || item.scrollWidth > item.clientWidth + 2)
+        .sort((a, b) => b.right - a.right).slice(0, 18);
+      return {
+        page: active?.dataset.page,
+        viewport,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        overflowing
+      };
+    });
     layouts.push(layout);
   }
   const overflow = layouts.filter(item => item.document > item.viewport + 1 || item.body > item.viewport + 1);
-  assert.deepEqual(overflow, []);
+  if (overflow.length) throw new Error("Mobile horizontal overflow: " + JSON.stringify(overflow));
   await page.close();
   return layouts;
 });
