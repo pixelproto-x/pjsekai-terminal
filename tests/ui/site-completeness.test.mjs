@@ -6,6 +6,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 const html = await read("../../index.html");
 const app = await read("../../app-shell.js");
+const mobileCss = await read("../../mobile-interactions.css");
 const lookup = await read("../../player-lookup.js");
 const workspace = await read("../../player-workspace.js");
 const songs = await read("../../songs.js");
@@ -34,6 +35,15 @@ test("all seven current pages and navigation entries are present", () => {
     "lazy game-tools module initializes even when DOMContentLoaded has already fired");
   assert.match(gameTools, /else\s*\{\s*init\(\);\s*\}/,
     "late game-tools module executes its initializer immediately");
+});
+
+test("mobile More sheet close animation has a matching CSS animation end event", () => {
+  assert.match(mobileCss, /\.mobile-more-overlay\.is-closing\s*\{[^}]*animation:\s*ui-backdrop-out/,
+    "closing overlay runs the animation that mobile-interactions.js waits for");
+  assert.match(mobileCss, /@keyframes\s+ui-backdrop-out\s*\{/,
+    "the close animation is defined and can emit animationend");
+  assert.match(mobileCss, /\.mobile-more-overlay\[hidden\]\s*\{\s*display:\s*none\s*!important/,
+    "the overlay is removed from layout after the close animation completes");
 });
 
 test("player lookup supports automatic and all five server routes", () => {
