@@ -597,10 +597,10 @@ async function mountChartSvg(svgText, target, requestId) {
   const serializer = new XMLSerializer();
   const svgNS = "http://www.w3.org/2000/svg";
   const defs = root.querySelector(":scope > defs");
-  // Keep the original SVG tree intact. Its nested SVG elements carry their own
-  // viewBox and coordinate systems; extracting them into separate images and
-  // resetting x/y/viewBox changes those coordinate systems and turns a chart
-  // into disconnected vertical strips on some charts.
+  // Drawing.svg() emits each sentence as a nested SVG positioned side-by-side
+  // along X. A rhythm-game chart must instead run from the first sentence at
+  // the bottom to the last sentence at the top. Keep each nested SVG's own
+  // viewBox untouched, but reflow those sentence panels into one vertical lane.
   const segments = [...root.children].filter(node =>
     node.namespaceURI === svgNS &&
     node.localName === "svg" &&
@@ -609,40 +609,78 @@ async function mountChartSvg(svgText, target, requestId) {
     node.hasAttribute("width") &&
     node.hasAttribute("height")
   );
-  const segmentBottom = segments.reduce((bottom, node) => {
-    const y = Number(node.getAttribute("y")) || 0;
-    const h = Number(node.getAttribute("height")) || 0;
-    return Math.max(bottom, y + h);
-  }, 0);
-  const chartOnlyHeight = segmentBottom > rootViewBox[1]
-    ? Math.min(rootViewBox[3], Math.max(1, segmentBottom - rootViewBox[1]))
-    : Math.max(1, Math.round(rootViewBox[3] * 0.86));
-  const chartViewBox = [rootViewBox[0], rootViewBox[1], rootViewBox[2], chartOnlyHeight];
-  root.setAttribute("viewBox", chartViewBox.join(" "));
-  root.setAttribute("width", String(width));
-  root.setAttribute("height", String(chartOnlyHeight));
+  if (segments.length) {
+    const segmentWidths = segments.map(node => Number(node.getAttribute("width"))).filter(value => Number.isFinite(value) && value > 0);
+    const segmentHeights = segments.map(node => Number(node.getAttribute("height"))).filter(value => Number.isFinite(value) && value > 0);
+    if (segmentWidths.length !== segments.length || segmentHeights.length !== segments.length) {
+      throw new Error("譜面段落尺寸資料不正確");
+    }
+    const chartWidth = Math.max(...segmentWidths);
+    // Each sentence has 32px of top/bottom padding in the renderer. Overlap
+    // those two empty margins so bar boundaries join instead of leaving gaps.
+    const sentenceJoinOverlap = Math.min(64, ...segmentHeights.map(height => Math.max(0, height - 1)));
+    const chartOnlyHeight = Math.max(1, segmentHeights.reduce((sum, height) => sum + height, 0) - sentenceJoinOverlap * (segments.length - 1));
+    let cursor = chartOnlyHeight;
+    for (let index = 0; index < segments.length; index++) {
+      const segment = segments[index];
+      const segmentHeight = segmentHeights[index];
+      cursor -= segmentHeight;
+      segment.setAttribute("x", "0");
+      segment.setAttribute("y", String(cursor));
+      cursor += sentenceJoinOverlap;
+    }
+    // Keep only shared definitions and the note-field panels. The original
+    // root background, jacket and metadata footer belong to the old landscape
+    // sheet and would otherwise stretch across the newly stacked chart.
+    [...root.children].forEach(node => {
+      if (node !== defs && !segments.includes(node)) node.remove();
+    });
+    root.setAttribute("viewBox", [0, 0, chartWidth, chartOnlyHeight].join(" "));
+    root.setAttribute("width", String(chartWidth));
+    root.setAttribute("height", String(chartOnlyHeight));
 
-  const stack = document.createElement("div");
-  stack.className = "song-chart-raster-stack";
-  stack.dataset.chartRasterWidth = String(width);
-  stack.dataset.chartRasterHeight = String(chartOnlyHeight);
-  stack.dataset.chartRenderMode = "single-svg-image-chart-only";
-  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
-  target.replaceChildren(stack);
+    const stack = document.createElement("div");
+    stack.className = "song-chart-raster-stack";
+    stack.dataset.chartRasterWidth = String(chartWidth);
+    stack.dataset.chartRasterHeight = String(chartOnlyHeight);
+    stack.dataset.chartRenderMode = "vertical-svg-sentences-chart-only";
+    stack.style.cssText = "position:absolute;left:0;top:0;width:" + chartWidth + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+    target.replaceChildren(stack);
 
-  // Rasterize the complete SVG as one browser-managed image. Do not split
-  // nested SVG sections: preserving their original coordinate systems is
-  // required for correct note placement and lane continuity.
-  const singleSvg = serializer.serializeToString(root);
-  const url = URL.createObjectURL(new Blob([singleSvg], { type: "image/svg+xml;charset=utf-8" }));
-  chartTileObjectUrls.push(url);
-  const image = new Image();
-  image.alt = "完整歌曲譜面";
-  image.draggable = false;
-  image.decoding = "async";
-  image.src = url;
-  image.style.cssText = "display:block;width:" + width + "px;height:" + chartOnlyHeight + "px;max-width:none;";
-  stack.append(image);
+    const verticalSvg = serializer.serializeToString(root);
+    const url = URL.createObjectURL(new Blob([verticalSvg], { type: "image/svg+xml;charset=utf-8" }));
+    chartTileObjectUrls.push(url);
+    const image = new Image();
+    image.alt = "完整直向歌曲譜面";
+    image.draggable = false;
+    image.decoding = "async";
+    image.src = url;
+    image.style.cssText = "display:block;width:" + chartWidth + "px;height:" + chartOnlyHeight + "px;max-width:none;";
+    stack.append(image);
+  } else {
+    // Non-segmented SVG sources are already a single chart. Preserve their
+    // coordinate system and crop only the known metadata footer band.
+    const chartOnlyHeight = Math.max(1, Math.round(rootViewBox[3] * 0.86));
+    root.setAttribute("viewBox", [rootViewBox[0], rootViewBox[1], rootViewBox[2], chartOnlyHeight].join(" "));
+    root.setAttribute("width", String(width));
+    root.setAttribute("height", String(chartOnlyHeight));
+    const stack = document.createElement("div");
+    stack.className = "song-chart-raster-stack";
+    stack.dataset.chartRasterWidth = String(width);
+    stack.dataset.chartRasterHeight = String(chartOnlyHeight);
+    stack.dataset.chartRenderMode = "single-svg-image-chart-only";
+    stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+    target.replaceChildren(stack);
+    const url = URL.createObjectURL(new Blob([serializer.serializeToString(root)], { type: "image/svg+xml;charset=utf-8" }));
+    chartTileObjectUrls.push(url);
+    const image = new Image();
+    image.alt = "完整歌曲譜面";
+    image.draggable = false;
+    image.decoding = "async";
+    image.src = url;
+    image.style.cssText = "display:block;width:" + width + "px;height:" + chartOnlyHeight + "px;max-width:none;";
+    stack.append(image);
+  }
   console.info("[PJSK chart performance]", {
     bytes: new TextEncoder().encode(svgText).length,
     rasterWidth: width,
@@ -680,10 +718,10 @@ async function openChartViewer(song, chart) {
   }
   try {
     const region = $("#songRegion").value;
-    // Sekai Viewer publishes pre-rendered chart PNGs on its asset CDN.
-    // Prefer those static images to bypass SVG parsing, sprite fetches and
-    // client-side rasterization; keep the existing SVG/SUS route as fallback.
-    let score = await fetchChartPng(song.id, difficulty, region, requestId);
+    // Use the original SUS/SVG data and arrange each sentence vertically.
+    // The pre-rendered PNG assets are horizontal score sheets, not a playable
+    // top-to-bottom chart, so they must not be used in this vertical viewer.
+    let score = await fetchChartScore(song.id, difficulty, region);
     if (requestId !== chartRenderRequest) return;
     let mounted = false;
     if (score?.sourceType === "png") {
