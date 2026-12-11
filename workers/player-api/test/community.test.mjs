@@ -86,7 +86,7 @@ test("community post creation stores only the chosen nickname and verified accou
     const response = await worker.fetch(authRequest("/api/community/posts", "POST", {
       nickname: "世界玩家",
       category: "song",
-      content: "分享歌曲成果",
+      content: "分享歌曲成果\r\n第二行",
     }), { USER_DATA_DB: db, GOOGLE_CLIENT_ID: CLIENT_ID });
     assert.equal(response.status, 201);
     assert.deepEqual(await response.json(), { created: true, id: 91 });
@@ -95,7 +95,7 @@ test("community post creation stores only the chosen nickname and verified accou
     assert.equal(insert.values[0], "community-user-123");
     assert.equal(insert.values[1], "世界玩家");
     assert.equal(insert.values[2], "song");
-    assert.equal(insert.values[3], "分享歌曲成果");
+    assert.equal(insert.values[3], "分享歌曲成果\n第二行");
     assert.equal(insert.values.length, 5);
   } finally {
     restore();
