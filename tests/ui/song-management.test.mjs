@@ -39,7 +39,7 @@ assert.match(css, /song-chart-content-wrap/, "the full chart has its own scrolla
 assert.match(js, /localStorage/, "personal data persists locally");
 assert.match(js, /window\.addEventListener\("pjsekai:pagechange"/, "song data loads only when the song page is opened");
 assert.doesNotMatch(js, /\nloadSongs\(\);\s*$/, "song data is not fetched unconditionally during startup");
-assert.match(js, /fetch\(dataRoot \+ "\/musics\.json"\)/, "song catalogue uses normal browser HTTP caching");
+assert.match(js, /fetch\(dataRoot \+ "\/musics\.json", \{ signal: catalogueSignal \}\)/, "song catalogue uses normal browser HTTP caching with bounded requests");
 assert.doesNotMatch(js, /cache:\s*"no-cache"/, "song catalogue does not force network revalidation on every refresh");
 assert.match(js, /maxLevelBySong/, "chart maximum levels are indexed once instead of recalculated during sorting");
 assert.match(js, /pjskSongViewV1/, "song filter preferences persist locally");
