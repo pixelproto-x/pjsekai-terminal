@@ -325,7 +325,7 @@ async function communityPayload(request, maxBytes) {
 }
 
 function communityText(value, maxLength) {
-  return String(value ?? "").replace(/\\r\\n?/g, "\\n").trim().slice(0, maxLength);
+  return String(value ?? "").replace(/\r\n?/g, "\n").trim().slice(0, maxLength);
 }
 
 async function communityRateLimit(db, table, subject, limit, windowMinutes, column = "google_sub") {
