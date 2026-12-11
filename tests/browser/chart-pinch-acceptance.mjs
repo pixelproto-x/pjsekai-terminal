@@ -52,11 +52,11 @@ try {
       panels: panels.map(node => ({ x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")), width: Number(node.getAttribute("width")), height: Number(node.getAttribute("height")), viewBox: node.getAttribute("viewBox") }))
     };
   });
-  assert.equal(chartLayout.mode, "vertical-svg-sentences-chart-only", "horizontal source panels must be vertically reflowed");
+  assert.equal(chartLayout.mode, "original-horizontal-svg-sheet", "the complete original horizontal chart sheet must be retained");
   assert.equal(chartLayout.panels.length, 2, "both chart sentences must be retained");
-  assert.ok(chartLayout.panels.every(panel => panel.x === 0), "all sentence panels share one lane origin");
-  assert.ok(chartLayout.panels[1].y < chartLayout.panels[0].y, "later sentences appear above earlier sentences");
-  assert.ok(chartLayout.height > 800, "the chart is stacked vertically instead of squeezed into a landscape sheet");
+  assert.ok(chartLayout.panels[1].x > chartLayout.panels[0].x, "consecutive sentence panels retain their side-by-side positions");
+  assert.ok(chartLayout.panels.every(panel => panel.y === chartLayout.panels[0].y), "sentence panels retain their common top alignment");
+  assert.ok(chartLayout.width > chartLayout.height, "the chart remains a wide complete sheet rather than one tall strip");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   const wrap = page.locator("#songChartContentWrap");
   await assert.doesNotReject(() => wrap.waitFor({ state: "visible" }));
