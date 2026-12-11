@@ -158,3 +158,7 @@ assert.match(lyricsAvailabilitySource, /if \(!hasReadableLyrics\(doc, id\)\)/, "
 assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
 
 assert.match(js, /AbortSignal\.timeout\(15000\)/, "song catalogue requests cannot remain pending forever");
+
+assert.match(js, /AbortSignal\.timeout\(12000\)/, "primary chart requests have a finite timeout");
+assert.match(js, /AbortSignal\.timeout\(25000\)/, "SVG chart fallback requests have a finite timeout");
+assert.match(js, /const mvSignal = AbortSignal\.timeout\(15000\)/, "MV source requests have a finite timeout");
