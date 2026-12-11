@@ -123,5 +123,7 @@ test("game database requests abort when the upstream exceeds the timeout", async
       else signal.addEventListener("abort", abort, { once: true });
     })
   });
-  await assert.rejects(client.loadDataset("tw", "cards"), error => error?.name === "TimeoutError");
+  const keepAlive = setTimeout(() => {}, 50);
+  try { await assert.rejects(client.loadDataset("tw", "cards"), error => error?.name === "TimeoutError"); }
+  finally { clearTimeout(keepAlive); }
 });
