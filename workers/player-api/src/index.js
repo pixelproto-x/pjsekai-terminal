@@ -94,9 +94,13 @@ async function fetchSource(source, signal, fetchImpl) {
 }
 
 function upstreamError(statuses, region) {
-  const status = statuses.includes(404) ? 404
-    : statuses.includes(429) ? 429
-      : statuses.includes(403) ? 403 : 502;
+  // A 404 from one provider is not proof that the player is absent when
+  // another configured provider failed transiently. Only report not-found
+  // when every candidate returned 404.
+  const status = statuses.includes(429) ? 429
+    : statuses.some((value) => value >= 500) ? 502
+      : statuses.includes(403) ? 403
+        : statuses.length > 0 && statuses.every((value) => value === 404) ? 404 : 502;
   return {
     status,
     body: {
