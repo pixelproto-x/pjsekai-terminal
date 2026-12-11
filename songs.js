@@ -1077,9 +1077,10 @@ async function loadSongs(region = $("#songRegion").value) {
     status.textContent += " 正在背景檢查更新";
   }
   try {
+    const catalogueSignal = AbortSignal.timeout(15000);
     const [songsResponse, chartsResponse] = await Promise.all([
-      fetch(dataRoot + "/musics.json"),
-      fetch(dataRoot + "/musicDifficulties.json"),
+      fetch(dataRoot + "/musics.json", { signal: catalogueSignal }),
+      fetch(dataRoot + "/musicDifficulties.json", { signal: catalogueSignal }),
     ]);
     if (!songsResponse.ok || !chartsResponse.ok) throw new Error("歌曲資料來源暫時無法連線");
     const [songs, charts] = await Promise.all([songsResponse.json(), chartsResponse.json()]);
