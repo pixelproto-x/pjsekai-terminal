@@ -101,7 +101,7 @@ assert.ok(js.includes("Moesekai (pjsk.moe)"), "chart viewer credits the public n
 assert.ok(css.includes(".song-chart-content{width:max-content;min-width:100%"), "long charts keep their natural full-size width inside the scrollable viewer");
 assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "full-size chart image layers are not shrunk to fit the modal width");
 
-assert.ok(js.includes("sekai-music-charts/") && js.includes("fetchChartPng"), "chart viewer prefers pre-rendered Sekai Viewer PNG assets");
+assert.ok(js.includes("fetchChartScore(song.id, difficulty, region)") && !js.includes("score = await fetchChartPng(song.id, difficulty, region, requestId)"), "the vertical chart viewer uses SUS/SVG data instead of horizontal pre-rendered PNG sheets");
 assert.ok(js.includes("/api/chart-svg/"), "missing pre-rendered PNG charts fall back to the Moesekai SVG Worker proxy");
 
 assert.ok(chartRendererJs.includes("\nconst NOTE_ASSET_HOST ="), "note asset host must be a live module constant, not commented text");
@@ -125,16 +125,17 @@ assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "op
 const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
 assert.ok(chartMount.includes("new DOMParser()"), "chart SVG is parsed and sanitized before display");
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
-assert.ok(chartMount.includes("single-svg-image-chart-only"), "the complete chart is mounted as one SVG image");
-assert.ok(chartMount.includes("serializer.serializeToString(root)"), "the original SVG tree and nested coordinate systems are preserved");
-assert.doesNotMatch(chartMount, /copy\.setAttribute\("x", "0"\)|copy\.setAttribute\("y", "0"\)/, "nested SVG coordinate origins are never reset");
-assert.doesNotMatch(chartMount, /independent-svg-segments-chart-only|backgroundNodes|renderChartSegment\(item, requestId\)/, "charts are not split into disconnected vertical image strips");
+assert.ok(chartMount.includes("vertical-svg-sentences-chart-only"), "horizontal sentence panels are reflowed into one vertical chart");
+assert.ok(chartMount.includes("sentenceJoinOverlap"), "sentence padding is joined so chart sections remain continuous");
+assert.ok(chartMount.includes('segment.setAttribute("x", "0")'), "each sentence is aligned to the same lane origin");
+assert.ok(chartMount.includes("serializer.serializeToString(root)"), "the vertically reflowed chart is mounted as one SVG image");
+assert.doesNotMatch(chartMount, /independent-svg-segments-chart-only|backgroundNodes|renderChartSegment\(item, requestId\)/, "charts are not shown as separate horizontal strips");
 assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
 assert.match(css, /\.song-chart-dialog\{[^}]*width:100vw;[^}]*height:100dvh/, "chart-only viewer fills the entire viewport");
 assert.ok(js.includes('wrap.addEventListener("wheel"') && js.includes('wrap.addEventListener("pointerdown"'), "zoom and pan remain available through gestures without extra controls");
 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
-assert.match(js, /single-svg-image-chart-only/, "SVG fallback charts retain one continuous image layer");
+assert.match(js, /vertical-svg-sentences-chart-only/, "SVG sentence panels are stacked into a continuous vertical chart");
 assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
 assert.ok(js.includes("serializer.serializeToString(root)"), "the complete sanitized SVG is mounted without slicing nested sections");
 assert.ok(html.includes("songs.js?v=20261211-preserve-svg-coordinate-systems-v1"), "the browser does not reuse a cached chart renderer that splits nested SVG coordinate systems");
