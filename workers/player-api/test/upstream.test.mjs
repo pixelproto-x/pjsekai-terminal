@@ -35,11 +35,12 @@ test("uses optional provider credentials only when present", () => {
   ]);
 });
 
-test("maps upstream statuses to useful public errors", () => {
-  assert.equal(upstreamError([404, 502], "tw").status, 404);
-  assert.equal(upstreamError([403, 502], "jp").status, 403);
-  assert.equal(upstreamError([429], "en").status, 429);
-  assert.equal(upstreamError([502], "kr").status, 502);
+test("maps upstream statuses without mistaking one provider 404 for a missing player", () => {
+  assert.equal(upstreamError([404, 502], "tw").status, 502);
+  assert.equal(upstreamError([404, 403], "jp").status, 403);
+  assert.equal(upstreamError([404, 404], "en").status, 404);
+  assert.equal(upstreamError([429, 404], "kr").status, 429);
+  assert.equal(upstreamError([502], "cn").status, 502);
 });
 
 
