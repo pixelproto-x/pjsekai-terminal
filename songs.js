@@ -522,92 +522,37 @@ async function mountChartSvg(svgText, target, requestId) {
     });
   }
   const serializer = new XMLSerializer();
-  const svgNS = "http://www.w3.org/2000/svg";
-  const defs = root.querySelector(":scope > defs");
-  // Drawing.svg() emits each sentence as a nested SVG positioned side-by-side
-  // along X. A rhythm-game chart must instead run from the first sentence at
-  // the bottom to the last sentence at the top. Keep each nested SVG's own
-  // viewBox untouched, but reflow those sentence panels into one vertical lane.
+  // Preserve the upstream score sheet geometry. The official renderer places
+  // consecutive 12-lane sentence panels side-by-side; they are meant to form
+  // one wide chart sheet, not one tall single-lane strip. Never rewrite their
+  // x/y coordinates or replace the root viewBox with an individual panel.
   const segments = [...root.children].filter(node =>
-    node.namespaceURI === svgNS &&
+    node.namespaceURI === "http://www.w3.org/2000/svg" &&
     node.localName === "svg" &&
     node.hasAttribute("x") &&
     node.hasAttribute("y") &&
     node.hasAttribute("width") &&
     node.hasAttribute("height")
   );
-  if (segments.length) {
-    const segmentWidths = segments.map(node => Number(node.getAttribute("width"))).filter(value => Number.isFinite(value) && value > 0);
-    const segmentHeights = segments.map(node => Number(node.getAttribute("height"))).filter(value => Number.isFinite(value) && value > 0);
-    if (segmentWidths.length !== segments.length || segmentHeights.length !== segments.length) {
-      throw new Error("譜面段落尺寸資料不正確");
-    }
-    const chartWidth = Math.max(...segmentWidths);
-    // Each sentence has 32px of top/bottom padding in the renderer. Overlap
-    // those two empty margins so bar boundaries join instead of leaving gaps.
-    const sentenceJoinOverlap = Math.min(64, ...segmentHeights.map(height => Math.max(0, height - 1)));
-    const chartOnlyHeight = Math.max(1, segmentHeights.reduce((sum, height) => sum + height, 0) - sentenceJoinOverlap * (segments.length - 1));
-    let cursor = chartOnlyHeight;
-    for (let index = 0; index < segments.length; index++) {
-      const segment = segments[index];
-      const segmentHeight = segmentHeights[index];
-      cursor -= segmentHeight;
-      segment.setAttribute("x", "0");
-      segment.setAttribute("y", String(cursor));
-      cursor += sentenceJoinOverlap;
-    }
-    // Keep only shared definitions and the note-field panels. The original
-    // root background, jacket and metadata footer belong to the old landscape
-    // sheet and would otherwise stretch across the newly stacked chart.
-    [...root.children].forEach(node => {
-      if (node !== defs && !segments.includes(node)) node.remove();
-    });
-    root.setAttribute("viewBox", [0, 0, chartWidth, chartOnlyHeight].join(" "));
-    root.setAttribute("width", String(chartWidth));
-    root.setAttribute("height", String(chartOnlyHeight));
+  const stack = document.createElement("div");
+  stack.className = "song-chart-raster-stack";
+  stack.dataset.chartRasterWidth = String(width);
+  stack.dataset.chartRasterHeight = String(height);
+  stack.dataset.chartRenderMode = "original-horizontal-svg-sheet";
+  stack.dataset.chartSentenceCount = String(segments.length);
+  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+  target.replaceChildren(stack);
 
-    const stack = document.createElement("div");
-    stack.className = "song-chart-raster-stack";
-    stack.dataset.chartRasterWidth = String(chartWidth);
-    stack.dataset.chartRasterHeight = String(chartOnlyHeight);
-    stack.dataset.chartRenderMode = "vertical-svg-sentences-chart-only";
-    stack.style.cssText = "position:absolute;left:0;top:0;width:" + chartWidth + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
-    target.replaceChildren(stack);
-
-    const verticalSvg = serializer.serializeToString(root);
-    const url = URL.createObjectURL(new Blob([verticalSvg], { type: "image/svg+xml;charset=utf-8" }));
-    chartTileObjectUrls.push(url);
-    const image = new Image();
-    image.alt = "完整直向歌曲譜面";
-    image.draggable = false;
-    image.decoding = "async";
-    image.src = url;
-    image.style.cssText = "display:block;width:" + chartWidth + "px;height:" + chartOnlyHeight + "px;max-width:none;";
-    stack.append(image);
-  } else {
-    // Non-segmented SVG sources are already a single chart. Preserve their
-    // coordinate system and crop only the known metadata footer band.
-    const chartOnlyHeight = Math.max(1, Math.round(rootViewBox[3] * 0.86));
-    root.setAttribute("viewBox", [rootViewBox[0], rootViewBox[1], rootViewBox[2], chartOnlyHeight].join(" "));
-    root.setAttribute("width", String(width));
-    root.setAttribute("height", String(chartOnlyHeight));
-    const stack = document.createElement("div");
-    stack.className = "song-chart-raster-stack";
-    stack.dataset.chartRasterWidth = String(width);
-    stack.dataset.chartRasterHeight = String(chartOnlyHeight);
-    stack.dataset.chartRenderMode = "single-svg-image-chart-only";
-    stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
-    target.replaceChildren(stack);
-    const url = URL.createObjectURL(new Blob([serializer.serializeToString(root)], { type: "image/svg+xml;charset=utf-8" }));
-    chartTileObjectUrls.push(url);
-    const image = new Image();
-    image.alt = "完整歌曲譜面";
-    image.draggable = false;
-    image.decoding = "async";
-    image.src = url;
-    image.style.cssText = "display:block;width:" + width + "px;height:" + chartOnlyHeight + "px;max-width:none;";
-    stack.append(image);
-  }
+  const originalSvg = serializer.serializeToString(root);
+  const url = URL.createObjectURL(new Blob([originalSvg], { type: "image/svg+xml;charset=utf-8" }));
+  chartTileObjectUrls.push(url);
+  const image = new Image();
+  image.alt = "完整歌曲譜面";
+  image.draggable = false;
+  image.decoding = "async";
+  image.src = url;
+  image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;";
+  stack.append(image);
   console.info("[PJSK chart performance]", {
     bytes: new TextEncoder().encode(svgText).length,
     rasterWidth: width,
@@ -615,7 +560,7 @@ async function mountChartSvg(svgText, target, requestId) {
     segmentCount: segments.length,
     embeddedAssets: assets.length,
     setupMs: Math.round(performance.now() - startedAt),
-    renderMode: segments.length > 1 ? "independent-svg-segments" : "single-svg-image",
+    renderMode: segments.length > 1 ? "original-horizontal-svg-sheet" : "single-svg-image",
   });
   return true;
 }
