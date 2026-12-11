@@ -112,3 +112,16 @@ test("event bundle excludes optional limit datasets that are not consumed by the
   assert.equal(result.datasets.eventTotalPowerLimits, undefined);
   assert.equal(result.datasets.eventSkillScoreUpLimits, undefined);
 });
+
+test("game database requests abort when the upstream exceeds the timeout", async () => {
+  const client = createGameDatabaseClient({
+    cache: null,
+    timeoutMs: 5,
+    fetchImpl: (_url, { signal }) => new Promise((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    })
+  });
+  await assert.rejects(client.loadDataset("tw", "cards"), error => error?.name === "TimeoutError");
+});
