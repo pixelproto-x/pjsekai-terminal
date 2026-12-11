@@ -81,14 +81,18 @@ async function verifyLegacyEntry(id) {
   const pending = (async () => {
     try {
       const response = await fetch(BASE + "/music_" + encodeURIComponent(id) + ".json", { cache: "force-cache" });
-      if (!response.ok) return false;
+      if (response.status === 404) return false;
+      if (!response.ok) throw new Error("歌詞檔案暫時無法確認（HTTP " + response.status + "）");
       const doc = await response.json();
       if (!hasReadableLyrics(doc, id)) return false;
       state.cache.set(id, doc);
       return true;
-    } catch { return false; }
+    } catch {
+      // A network/5xx failure is unknown, not proof that the song has no lyrics.
+      return null;
+    }
   })().then(value => {
-    state.availability.set(id, value);
+    if (value !== null) state.availability.set(id, value);
     state.availabilityPromises.delete(id);
     return value;
   });
@@ -127,7 +131,9 @@ function updateButtons() {
       card.dataset.lyricsChecking = "1";
       verifyLegacyEntry(id).then(available => {
         card.dataset.lyricsChecking = "";
-        if (card.isConnected && Number(card.dataset.songId) === id) setCardLyricsAvailability(card, available);
+        if (available !== null && card.isConnected && Number(card.dataset.songId) === id) {
+          setCardLyricsAvailability(card, available);
+        }
       });
     }
   });
