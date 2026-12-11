@@ -9,7 +9,7 @@ const MASTER_REPOSITORIES = Object.freeze({
 const MASTER_BASE = "https://sekai-world.github.io/";
 
 async function fetchArray(url, fetchImpl) {
-  const response = await fetchImpl(url);
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error("MASTER_DATA_HTTP_" + response.status);
   const data = await response.json();
   if (!Array.isArray(data)) throw new TypeError("MASTER_DATA_INVALID");
