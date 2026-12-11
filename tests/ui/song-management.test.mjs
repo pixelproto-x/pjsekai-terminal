@@ -156,3 +156,5 @@ assert.ok(lyricsAvailabilitySource.includes("if (available !== null && card.isCo
 assert.match(lyricsAvailabilitySource, /label\.textContent = "沒有收錄歌詞"/, "songs without lyrics are labelled clearly instead of showing a dead action");
 assert.match(lyricsAvailabilitySource, /if \(!hasReadableLyrics\(doc, id\)\)/, "opening a lyric file validates that it contains readable lines for the same song");
 assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
+
+assert.match(js, /AbortSignal\.timeout\(15000\)/, "song catalogue requests cannot remain pending forever");
