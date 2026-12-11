@@ -8,23 +8,23 @@ const MASTER_REPOSITORIES = Object.freeze({
 
 const MASTER_BASE = "https://sekai-world.github.io/";
 
-async function fetchArray(url, fetchImpl) {
-  const response = await fetchImpl(url, { signal: AbortSignal.timeout(15000) });
+async function fetchArray(url, fetchImpl, timeoutMs) {
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) throw new Error("MASTER_DATA_HTTP_" + response.status);
   const data = await response.json();
   if (!Array.isArray(data)) throw new TypeError("MASTER_DATA_INVALID");
   return data;
 }
 
-export async function loadHonorCatalog(region, fetchImpl = fetch) {
+export async function loadHonorCatalog(region, fetchImpl = fetch, { timeoutMs = 15000 } = {}) {
   const repository = MASTER_REPOSITORIES[region];
   if (!repository) throw new RangeError("REGION_UNSUPPORTED");
   const base = MASTER_BASE + repository + "/";
   const [honors, honorGroups, bondsHonors, bondsHonorWords] = await Promise.all([
-    fetchArray(base + "honors.json", fetchImpl),
-    fetchArray(base + "honorGroups.json", fetchImpl),
-    fetchArray(base + "bondsHonors.json", fetchImpl),
-    fetchArray(base + "bondsHonorWords.json", fetchImpl)
+    fetchArray(base + "honors.json", fetchImpl, timeoutMs),
+    fetchArray(base + "honorGroups.json", fetchImpl, timeoutMs),
+    fetchArray(base + "bondsHonors.json", fetchImpl, timeoutMs),
+    fetchArray(base + "bondsHonorWords.json", fetchImpl, timeoutMs)
   ]);
   return { honors, honorGroups, bondsHonors, bondsHonorWords };
 }
