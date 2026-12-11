@@ -123,22 +123,20 @@ assert.ok(!gameToolsJs.includes("到歌曲頁按下「記錄這次遊玩」"), "
 
 assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "opening a chart fits every lane across the viewer without shrinking its full height");
 const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
-assert.ok(chartMount.includes("new DOMParser()"), "chart sections are parsed once so they can be separated without re-rendering the full SVG per tile");
-assert.ok(chartMount.includes('node.localName === "svg"'), "only independent nested SVG chart sections are extracted");
-assert.ok(chartMount.includes("independent-svg-segments"), "segmented charts use independent raster layers");
-assert.ok(chartMount.includes("backgroundNodes"), "non-note background and metadata remain in a separate preserved layer");
-assert.ok(chartMount.includes("renderChartSegment(item, requestId)"), "visible chart sections are rasterized independently on demand");
+assert.ok(chartMount.includes("new DOMParser()"), "chart SVG is parsed and sanitized before display");
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
-assert.doesNotMatch(chartMount, /viewBox: \[vx, vy \+ top, vw, cropHeight\]/, "tiles never crop and repeatedly decode the complete SVG tree");
+assert.ok(chartMount.includes("single-svg-image-chart-only"), "the complete chart is mounted as one SVG image");
+assert.ok(chartMount.includes("serializer.serializeToString(root)"), "the original SVG tree and nested coordinate systems are preserved");
+assert.doesNotMatch(chartMount, /copy\.setAttribute\("x", "0"\)|copy\.setAttribute\("y", "0"\)/, "nested SVG coordinate origins are never reset");
+assert.doesNotMatch(chartMount, /independent-svg-segments-chart-only|backgroundNodes|renderChartSegment\(item, requestId\)/, "charts are not split into disconnected vertical image strips");
 assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
 assert.match(css, /\.song-chart-dialog\{[^}]*width:100vw;[^}]*height:100dvh/, "chart-only viewer fills the entire viewport");
 assert.ok(js.includes('wrap.addEventListener("wheel"') && js.includes('wrap.addEventListener("pointerdown"'), "zoom and pan remain available through gestures without extra controls");
 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
-assert.match(js, /independent-svg-segments/, "charts with independent SVG sections use separate lightweight raster layers");
-assert.match(js, /new IntersectionObserver/, "only visible chart sections are rasterized initially");
+assert.match(js, /single-svg-image-chart-only/, "SVG fallback charts retain one continuous image layer");
 assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
-assert.ok(js.includes("createChartSegmentImage") && js.includes("renderChartSegment"), "each visible independent sentence is mounted as its own SVG image");
+assert.ok(js.includes("serializer.serializeToString(root)"), "the complete sanitized SVG is mounted without slicing nested sections");
 assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
 assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
