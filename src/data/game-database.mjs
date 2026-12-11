@@ -97,7 +97,8 @@ export function createGameDatabaseClient({
   fetchImpl = globalThis.fetch,
   cache = createIndexedDbCache(globalThis.indexedDB),
   now = () => Date.now(),
-  ttl = DEFAULT_TTL
+  ttl = DEFAULT_TTL,
+  timeoutMs = 15000
 } = {}) {
   if (typeof fetchImpl !== "function") throw new TypeError("fetchImpl 必須是函式");
 
@@ -120,7 +121,7 @@ export function createGameDatabaseClient({
 
       const url = DATA_ROOT + "/" + repository + "/main/" + file + ".json";
       try {
-        const response = await fetchImpl(url, { headers: { Accept: "application/json" } });
+        const response = await fetchImpl(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
         if (!response?.ok) throw new Error("資料來源回應 " + (response?.status ?? "無狀態碼"));
         const data = await response.json();
         if (!isRecordArray(data)) throw new TypeError(file + ".json 格式不正確");
