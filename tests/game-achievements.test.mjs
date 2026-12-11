@@ -43,9 +43,14 @@ test("maps owned honor ids to localized master data and keeps unowned honors loc
 });
 
 test("honor catalogue requests abort when the upstream exceeds the timeout", async () => {
-  await assert.rejects(loadHonorCatalog("tw", (_url, { signal }) => new Promise((resolve, reject) => {
-    const abort = () => reject(signal.reason);
-    if (signal.aborted) abort();
-    else signal.addEventListener("abort", abort, { once: true });
-  })), error => error?.name === "TimeoutError");
+  const keepAlive = setTimeout(() => {}, 50);
+  try {
+    await assert.rejects(loadHonorCatalog("tw", (_url, { signal }) => new Promise((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    }), { timeoutMs: 5 }), error => error?.name === "TimeoutError");
+  } finally {
+    clearTimeout(keepAlive);
+  }
 });
