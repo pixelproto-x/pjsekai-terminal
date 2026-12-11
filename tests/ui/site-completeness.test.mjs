@@ -39,9 +39,9 @@ test("all seven current pages and navigation entries are present", () => {
 });
 
 test("Google cloud account requests have a finite timeout", () => {
-  assert.match(accountSync, /signal: AbortSignal\\.timeout\\(15000\\)/,
+  assert.ok(accountSync.includes("signal: AbortSignal.timeout(15000)"),
     "a stalled account API cannot leave login or cloud sync pending forever");
-  assert.match(html, /account-sync\\.js\\?v=20261211-account-sync-timeout-v1/,
+  assert.ok(html.includes("account-sync.js?v=20261211-account-sync-timeout-v1"),
     "the browser loads the account-sync timeout fix instead of a cached version");
 });
 
