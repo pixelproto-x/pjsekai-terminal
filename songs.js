@@ -188,7 +188,7 @@ function mountChartPng(chart, target, requestId) {
 async function fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion) {
   const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/" + String(Number(musicId)) + "/" + difficulty;
   try {
-    const response = await fetch(url, { cache: "force-cache" });
+    const response = await fetch(url, { cache: "force-cache", signal: AbortSignal.timeout(25000) });
     if (!response.ok) return null;
     const svgText = await response.text();
     if (!svgText || !svgText.includes("<svg")) return null;
@@ -213,7 +213,7 @@ async function fetchChartScore(musicId, difficulty, region) {
     const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/" + selectedAssetRegion + "/" + paddedMusicId + "/" + difficulty;
     let response;
     try {
-      response = await fetch(url, { cache: "force-cache" });
+      response = await fetch(url, { cache: "force-cache", signal: AbortSignal.timeout(12000) });
     } catch {
       const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
       if (fallback) return fallback;
@@ -871,16 +871,17 @@ async function loadMvDatabase(region = $("#songRegion").value) {
     const grouped = new Map();
     const repo = DATA_REPOS[region] || DATA_REPOS.tw;
     const dataRoot = "https://sekai-world.github.io/" + repo;
+    const mvSignal = AbortSignal.timeout(15000);
     const [playlistResult, originalsResult, officialDurationResult, originalDurationResult] = await Promise.allSettled([
-      fetch(MV_DATABASE_URL, { cache: "force-cache" }).then((response) => {
+      fetch(MV_DATABASE_URL, { cache: "force-cache", signal: mvSignal }).then((response) => {
         if (!response.ok) throw new Error("2DMV 資料來源暫時無法連線");
         return response.json();
       }),
-      fetch(dataRoot + "/musicOriginals.json", { cache: "force-cache" }).then((response) => {
+      fetch(dataRoot + "/musicOriginals.json", { cache: "force-cache", signal: mvSignal }).then((response) => {
         if (!response.ok) throw new Error("官方歌曲原曲資料暫時無法連線");
         return response.json();
       }),
-      ...MV_DURATION_SOURCE_URLS.map((url) => fetch(url, { cache: "force-cache" }).then((response) => {
+      ...MV_DURATION_SOURCE_URLS.map((url) => fetch(url, { cache: "force-cache", signal: mvSignal }).then((response) => {
         if (!response.ok) throw new Error("MV 時長資料暫時無法連線");
         return response.json();
       })),
