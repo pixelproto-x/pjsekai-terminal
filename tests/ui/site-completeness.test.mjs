@@ -6,6 +6,7 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 const html = await read("../../index.html");
 const app = await read("../../app-shell.js");
+const accountSync = await read("../../account-sync.js");
 const mobileCss = await read("../../mobile-interactions.css");
 const lookup = await read("../../player-lookup.js");
 const workspace = await read("../../player-workspace.js");
@@ -35,6 +36,13 @@ test("all seven current pages and navigation entries are present", () => {
     "lazy game-tools module initializes even when DOMContentLoaded has already fired");
   assert.match(gameTools, /else\s*\{\s*init\(\);\s*\}/,
     "late game-tools module executes its initializer immediately");
+});
+
+test("Google cloud account requests have a finite timeout", () => {
+  assert.match(accountSync, /signal: AbortSignal\\.timeout\\(15000\\)/,
+    "a stalled account API cannot leave login or cloud sync pending forever");
+  assert.match(html, /account-sync\\.js\\?v=20261211-account-sync-timeout-v1/,
+    "the browser loads the account-sync timeout fix instead of a cached version");
 });
 
 test("mobile More sheet close animation has a matching CSS animation end event", () => {
