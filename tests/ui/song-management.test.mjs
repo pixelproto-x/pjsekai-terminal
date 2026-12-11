@@ -125,20 +125,20 @@ assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "op
 const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
 assert.ok(chartMount.includes("new DOMParser()"), "chart SVG is parsed and sanitized before display");
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
-assert.ok(chartMount.includes("vertical-svg-sentences-chart-only"), "horizontal sentence panels are reflowed into one vertical chart");
-assert.ok(chartMount.includes("sentenceJoinOverlap"), "sentence padding is joined so chart sections remain continuous");
-assert.ok(chartMount.includes('segment.setAttribute("x", "0")'), "each sentence is aligned to the same lane origin");
-assert.ok(chartMount.includes("serializer.serializeToString(root)"), "the vertically reflowed chart is mounted as one SVG image");
+assert.ok(chartMount.includes("original-horizontal-svg-sheet"), "the upstream horizontal chart sheet layout is preserved");
+assert.ok(chartMount.includes("dataset.chartSentenceCount"), "all original sentence panels remain part of the same sheet");
+assert.doesNotMatch(chartMount, /segment\.setAttribute\("(?:x|y)"/, "the original sentence panel positions are not rewritten");
+assert.ok(chartMount.includes("serializer.serializeToString(root)"), "the complete original chart sheet is mounted as one SVG image");
 assert.doesNotMatch(chartMount, /independent-svg-segments-chart-only|backgroundNodes|renderChartSegment\(item, requestId\)/, "charts are not shown as separate horizontal strips");
 assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
 assert.match(css, /\.song-chart-dialog\{[^}]*width:100vw;[^}]*height:100dvh/, "chart-only viewer fills the entire viewport");
 assert.ok(js.includes('wrap.addEventListener("wheel"') && js.includes('wrap.addEventListener("pointerdown"'), "zoom and pan remain available through gestures without extra controls");
 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
-assert.match(js, /vertical-svg-sentences-chart-only/, "SVG sentence panels are stacked into a continuous vertical chart");
+assert.match(js, /original-horizontal-svg-sheet/, "SVG sentence panels retain their original horizontal chart sheet layout");
 assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
 assert.ok(js.includes("serializer.serializeToString(root)"), "the complete sanitized SVG is mounted without slicing nested sections");
-assert.ok(html.includes("songs.js?v=20261211-vertical-chart-sentence-layout-v2"), "the browser does not reuse a cached chart renderer that splits nested SVG coordinate systems");
+assert.ok(html.includes("songs.js?v=20261211-restore-horizontal-chart-sheet-v1"), "the browser does not reuse a cached chart renderer that splits nested SVG coordinate systems");
 assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
 assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
