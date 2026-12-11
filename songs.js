@@ -597,11 +597,18 @@ async function mountChartSvg(svgText, target, requestId) {
   const serializer = new XMLSerializer();
   const svgNS = "http://www.w3.org/2000/svg";
   const defs = root.querySelector(":scope > defs");
-  const segments = [...root.children].filter(node => node.namespaceURI === svgNS && node.localName === "svg" && node.hasAttribute("x") && node.hasAttribute("y") && node.hasAttribute("width") && node.hasAttribute("height"));
-  // The chart renderer places each note-field segment in its own nested SVG.
-  // The jacket/title/difficulty footer is rendered outside these segments.
-  // Use the furthest segment edge as the exact chart boundary instead of a
-  // guessed percentage, so long charts keep every note while footer disappears.
+  // Keep the original SVG tree intact. Its nested SVG elements carry their own
+  // viewBox and coordinate systems; extracting them into separate images and
+  // resetting x/y/viewBox changes those coordinate systems and turns a chart
+  // into disconnected vertical strips on some charts.
+  const segments = [...root.children].filter(node =>
+    node.namespaceURI === svgNS &&
+    node.localName === "svg" &&
+    node.hasAttribute("x") &&
+    node.hasAttribute("y") &&
+    node.hasAttribute("width") &&
+    node.hasAttribute("height")
+  );
   const segmentBottom = segments.reduce((bottom, node) => {
     const y = Number(node.getAttribute("y")) || 0;
     const h = Number(node.getAttribute("height")) || 0;
@@ -612,79 +619,30 @@ async function mountChartSvg(svgText, target, requestId) {
     : Math.max(1, Math.round(rootViewBox[3] * 0.86));
   const chartViewBox = [rootViewBox[0], rootViewBox[1], rootViewBox[2], chartOnlyHeight];
   root.setAttribute("viewBox", chartViewBox.join(" "));
+  root.setAttribute("width", String(width));
   root.setAttribute("height", String(chartOnlyHeight));
+
   const stack = document.createElement("div");
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(width);
   stack.dataset.chartRasterHeight = String(chartOnlyHeight);
-  stack.dataset.chartRenderMode = segments.length > 1 ? "independent-svg-segments-chart-only" : "single-svg-image-chart-only";
+  stack.dataset.chartRenderMode = "single-svg-image-chart-only";
   stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + chartOnlyHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   target.replaceChildren(stack);
-  const makeSvg = (w, h, children, box) => {
-    const standalone = parsed.createElementNS(svgNS, "svg");
-    standalone.setAttribute("xmlns", svgNS);
-    standalone.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
-    standalone.setAttribute("width", String(w));
-    standalone.setAttribute("height", String(h));
-    standalone.setAttribute("viewBox", box.join(" "));
-    standalone.setAttribute("preserveAspectRatio", "none");
-    if (defs) standalone.append(defs.cloneNode(true));
-    children.forEach(node => standalone.append(node.cloneNode(true)));
-    return serializer.serializeToString(standalone);
-  };
-  if (segments.length > 1) {
-    const segmentSet = new Set(segments);
-    const backgroundNodes = [...root.children].filter(node => node !== defs && !segmentSet.has(node));
-    const backgroundSvg = makeSvg(width, chartOnlyHeight, backgroundNodes, chartViewBox);
-    const backgroundUrl = URL.createObjectURL(new Blob([backgroundSvg], { type: "image/svg+xml;charset=utf-8" }));
-    chartTileObjectUrls.push(backgroundUrl);
-    const background = new Image();
-    background.alt = "";
-    background.draggable = false;
-    background.src = backgroundUrl;
-    background.style.cssText = "position:absolute;inset:0;width:" + width + "px;height:" + chartOnlyHeight + "px;max-width:none;";
-    stack.append(background);
-    const items = segments.map((segment, index) => {
-      const x = Number(segment.getAttribute("x")) || 0;
-      const y = Number(segment.getAttribute("y")) || 0;
-      const segmentWidth = Number(segment.getAttribute("width"));
-      const segmentHeight = Number(segment.getAttribute("height"));
-      const copy = segment.cloneNode(true);
-      copy.setAttribute("x", "0");
-      copy.setAttribute("y", "0");
-      const svg = makeSvg(segmentWidth, segmentHeight, [copy], [0, 0, segmentWidth, segmentHeight]);
-      const placeholder = document.createElement("div");
-      placeholder.className = "song-chart-raster-tile";
-      placeholder.dataset.segmentIndex = String(index);
-      placeholder.style.cssText = "position:absolute;left:" + x + "px;top:" + y + "px;width:" + segmentWidth + "px;height:" + segmentHeight + "px;overflow:hidden;background:transparent;";
-      stack.append(placeholder);
-      return { x, y, width: segmentWidth, height: segmentHeight, svgText: svg, placeholder, stack, rendered: false, rendering: false };
-    });
-    const wrap = chartViewportElements().wrap;
-    if (typeof IntersectionObserver === "function" && wrap) {
-      chartTileObserver = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const item = items[Number(entry.target.dataset.segmentIndex)];
-          if (item) void renderChartSegment(item, requestId);
-        }
-      }, { root: wrap, rootMargin: "900px 0px" });
-      items.forEach(item => chartTileObserver.observe(item.placeholder));
-    } else {
-      for (const item of items.slice(0, 2)) await renderChartSegment(item, requestId);
-    }
-  } else {
-    const singleSvg = serializer.serializeToString(root);
-    const url = URL.createObjectURL(new Blob([singleSvg], { type: "image/svg+xml;charset=utf-8" }));
-    chartTileObjectUrls.push(url);
-    const image = new Image();
-    image.alt = "完整歌曲譜面";
-    image.draggable = false;
-    image.decoding = "async";
-    image.src = url;
-    image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;";
-    stack.append(image);
-  }
+
+  // Rasterize the complete SVG as one browser-managed image. Do not split
+  // nested SVG sections: preserving their original coordinate systems is
+  // required for correct note placement and lane continuity.
+  const singleSvg = serializer.serializeToString(root);
+  const url = URL.createObjectURL(new Blob([singleSvg], { type: "image/svg+xml;charset=utf-8" }));
+  chartTileObjectUrls.push(url);
+  const image = new Image();
+  image.alt = "完整歌曲譜面";
+  image.draggable = false;
+  image.decoding = "async";
+  image.src = url;
+  image.style.cssText = "display:block;width:" + width + "px;height:" + chartOnlyHeight + "px;max-width:none;";
+  stack.append(image);
   console.info("[PJSK chart performance]", {
     bytes: new TextEncoder().encode(svgText).length,
     rasterWidth: width,
