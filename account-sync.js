@@ -114,6 +114,7 @@ function clearGoogleSession(message = "Google 登入已逾期，請重新登入"
 async function api(method, body) {
   const response = await fetch(API_BASE + "/api/account/data", {
     method,
+    signal: AbortSignal.timeout(15000),
     headers: {
       Authorization: "Bearer " + idToken,
       ...(body ? { "Content-Type": "application/json" } : {})
