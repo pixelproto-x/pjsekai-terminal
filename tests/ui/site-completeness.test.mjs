@@ -38,6 +38,8 @@ test("all seven current pages and navigation entries are present", () => {
 });
 
 test("mobile More sheet close animation has a matching CSS animation end event", () => {
+  assert.match(html, /mobile-interactions\.css\?v=20261211-more-sheet-close-animation-v1/,
+    "mobile stylesheet cache key changes when the close animation is fixed");
   assert.match(mobileCss, /\.mobile-more-overlay\.is-closing\s*\{[^}]*animation:\s*ui-backdrop-out/,
     "closing overlay runs the animation that mobile-interactions.js waits for");
   assert.match(mobileCss, /@keyframes\s+ui-backdrop-out\s*\{/,
