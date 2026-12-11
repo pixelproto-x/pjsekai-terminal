@@ -194,7 +194,7 @@ assert.match(html, /initialPageStyle\.id = "initial-page-bootstrap-style"/, "fir
 assert.match(shell, /getElementById\("initial-page-bootstrap-style"\)\?\.remove\(\)/, "first-paint page visibility rule is removed after route initialization");
 assert.match(shell, /removeAttribute\("data-initial-page"\)/, "first-paint route selector is cleared before later navigation");
 assert.match(html, /html\[data-restore-scroll="pending"\] body\{visibility:hidden\}/, "page stays hidden until saved scroll position is restored");
-assert.match(html, /app-shell\.js\?v=20261210-page-module-lazy-v1/, "app shell cache is refreshed for instant scroll restoration and navigation");
+assert.match(html, /app-shell\.js\?v=20261211-page-module-lazy-v2/, "app shell cache is refreshed for instant scroll restoration and navigation");
 assert.match(app, /go\(sharedPage \|\| savedUiState\.activePage[^\n]+\{ preserveScroll: true \}\)/, "initial route restoration does not scroll to the top");
 assert.match(app, /window\.scrollTo\(\{ top: Number\(savedUiState\.scrollY\), behavior: "instant" \}\)/, "saved scroll position is restored instantly before showing the page");
 assert.match(app, /setTimeout\(saveUiState, 180\)/, "UI state persistence is debounced so typing does not synchronously serialize the whole form on every keystroke");
@@ -274,7 +274,7 @@ assert.match(html, /透亮<\/strong><small>背景更明顯<\/small><\/span><span
 assert.match(html, /清晰<\/strong><small>介面更實更易讀<\/small><\/span><\/div>/, "all four opacity labels remain present");
 assert.match(html, /\.opacity-range\{[^}]*touch-action:pan-y/, "opacity slider preserves vertical page scrolling");
 assert.match(html, /\.opacity-marker-rail\{position:absolute;z-index:2;/, "opacity marker dots render above the range input track");
-assert.match(html, /app-shell\.js\?v=20261210-page-module-lazy-v1/, "app shell script cache is refreshed for the navigation fix");
+assert.match(html, /app-shell\.js\?v=20261211-page-module-lazy-v2/, "app shell script cache is refreshed for the navigation fix");
 assert.ok(html.includes("html.low-performance .bottom-bar .tab-indicator") && html.includes("transition:left .45s") && html.includes("!important"), "low-performance mode preserves the bottom navigation slide animation");
 assert.match(html, /bottom-bar \.tab-indicator[\s\S]*?transition:left \.45s[\s\S]*?!important/, "bottom navigation keeps its slide animation when reduced motion is enabled");
 assert.match(app, /opacityRange\?\.addEventListener\("pointerdown"/, "opacity slider uses pointer tracking for localized detent resistance");
