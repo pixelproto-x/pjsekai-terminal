@@ -150,6 +150,9 @@ assert.match(lyricsAvailabilitySource, /entry\.state === "complete" \|\| entry\.
 assert.match(lyricsAvailabilitySource, /if \(entry\.state\) \{[\s\S]*?setCardLyricsAvailability\(card, false\)/, "known unavailable lyric states show a no-lyrics label");
 assert.match(lyricsAvailabilitySource, /if \(!entry\) \{[\s\S]*?setCardLyricsAvailability\(card, false\)/, "songs absent from the lyric index do not expose a lyric button");
 assert.match(lyricsAvailabilitySource, /verifyLegacyEntry\(id\)/, "legacy index rows are checked against their actual detail file before showing a button");
+assert.match(lyricsAvailabilitySource, /response\\.status === 404/, "legacy lyrics are marked missing only when the detail endpoint confirms 404");
+assert.match(lyricsAvailabilitySource, /value !== null\\) state\\.availability\\.set/, "temporary legacy lyrics lookup failures are not cached as missing");
+assert.match(lyricsAvailabilitySource, /available !== null && card\\.isConnected/, "temporary legacy lookup failures keep the retryable unknown state");
 assert.match(lyricsAvailabilitySource, /label\.textContent = "沒有收錄歌詞"/, "songs without lyrics are labelled clearly instead of showing a dead action");
 assert.match(lyricsAvailabilitySource, /if \(!hasReadableLyrics\(doc, id\)\)/, "opening a lyric file validates that it contains readable lines for the same song");
 assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
