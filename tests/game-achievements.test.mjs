@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildHonorCollection, extractPlayerHonorRows } from "../src/data/game-achievements.mjs";
+import { buildHonorCollection, extractPlayerHonorRows, loadHonorCatalog } from "../src/data/game-achievements.mjs";
 
 test("extracts owned normal and bonds honors from nested profile data", () => {
   const result = extractPlayerHonorRows({
@@ -40,4 +40,12 @@ test("maps owned honor ids to localized master data and keeps unowned honors loc
   assert.equal(result.items.find(item => item.type === "bonds").name, "羈絆稱號");
   assert.equal(result.items.find(item => item.type === "bonds").level, null);
   assert.equal(result.confirmed, 2);
+});
+
+test("honor catalogue requests abort when the upstream exceeds the timeout", async () => {
+  await assert.rejects(loadHonorCatalog("tw", (_url, { signal }) => new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener("abort", abort, { once: true });
+  })), error => error?.name === "TimeoutError");
 });
