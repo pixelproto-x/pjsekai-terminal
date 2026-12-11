@@ -138,7 +138,7 @@ assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SV
 assert.match(js, /vertical-svg-sentences-chart-only/, "SVG sentence panels are stacked into a continuous vertical chart");
 assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
 assert.ok(js.includes("serializer.serializeToString(root)"), "the complete sanitized SVG is mounted without slicing nested sections");
-assert.ok(html.includes("songs.js?v=20261211-vertical-chart-sentence-layout-v1"), "the browser does not reuse a cached chart renderer that splits nested SVG coordinate systems");
+assert.ok(html.includes("songs.js?v=20261211-vertical-chart-sentence-layout-v2"), "the browser does not reuse a cached chart renderer that splits nested SVG coordinate systems");
 assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
 assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
