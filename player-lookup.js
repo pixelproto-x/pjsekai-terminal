@@ -312,11 +312,13 @@ async function lookup(rawUid, requestedRegion = "auto") {
   }
   try {
     const result = region === "auto" ? await provider.getProfileAuto(uid) : await provider.getProfile(uid, region);
+    if (generation !== lookupGeneration) return;
     renderProfile(result);
     saveLookupCache(uid, region, result);
     if (status) status.textContent = "查詢完成 以下為資料來源提供的公開內容";
     window.PJSEKAI?.toast(result.cached ? "已載入快取玩家資料" : "玩家資料已載入");
   } catch (error) {
+    if (generation !== lookupGeneration) return;
     if (saved) {
       if (status) status.textContent = "已保留上次查詢資料 本次更新失敗 " + messageFor(error);
     } else {
@@ -324,7 +326,10 @@ async function lookup(rawUid, requestedRegion = "auto") {
       window.PJSEKAI?.toast(messageFor(error));
     }
   } finally {
-    if (button) { button.disabled = false; button.textContent = "查詢公開資料"; }
+    if (generation === lookupGeneration && button) {
+      button.disabled = false;
+      button.textContent = "查詢公開資料";
+    }
   }
 }
 $("#playerLookupForm")?.addEventListener("submit", (event) => {
