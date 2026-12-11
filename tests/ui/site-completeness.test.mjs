@@ -40,6 +40,10 @@ test("player lookup supports automatic and all five server routes", () => {
   for (const region of ["jp", "tw", "en", "kr", "cn"]) assert.ok(lookup.includes(region));
   assert.match(lookup, /getProfileAuto/);
   assert.match(lookup, /saveLookupCache/);
+  assert.match(lookup, /if \(generation !== lookupGeneration\) return;/,
+    "stale overlapping player lookups cannot overwrite a newer result");
+  assert.match(lookup, /generation === lookupGeneration && button/,
+    "an older lookup cannot re-enable the button while a newer lookup is pending");
   assert.match(lookup, /pjsk:player-loaded/);
   assert.match(html, /id="homePlayerLookup"/);
   assert.match(html, /id="playerLookupForm"/);
