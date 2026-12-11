@@ -344,9 +344,16 @@ async function openLyrics(id) {
     let doc = state.cache.get(id);
     if (!doc) {
       const response = await fetch(BASE + "/music_" + encodeURIComponent(id) + ".json", { cache: "force-cache" });
-      if (!response.ok) throw new Error("歌詞內容載入失敗（HTTP " + response.status + "）");
+      if (!response.ok) {
+        const error = new Error("歌詞內容載入失敗（HTTP " + response.status + "）");
+        error.status = response.status;
+        throw error;
+      }
       doc = await response.json();
       if (!hasReadableLyrics(doc, id)) {
+        state.availability.set(id, false);
+        const card = document.querySelector('.song-card[data-song-id="' + id + '"]');
+        if (card) setCardLyricsAvailability(card, false);
         throw new Error("這首歌目前尚未收錄可讀歌詞；資料庫沒有對應的歌詞內容。");
       }
       state.cache.set(id, doc);
@@ -357,10 +364,14 @@ async function openLyrics(id) {
     renderDocument(doc, entry, serverLocale, requestId);
   } catch (error) {
     if (requestId !== openLyricsGeneration) return;
-    state.availability.set(id, false);
-    const card = document.querySelector('.song-card[data-song-id="' + id + '"]');
-    if (card) setCardLyricsAvailability(card, false);
-    dialog.close();
+    if (error.status === 404) {
+      state.availability.set(id, false);
+      const card = document.querySelector('.song-card[data-song-id="' + id + '"]');
+      if (card) setCardLyricsAvailability(card, false);
+    }
+    dialog.querySelector("#songLyricsTitle").textContent = "歌詞載入失敗";
+    dialog.querySelector("#songLyricsContent").textContent =
+      error.message || "歌詞暫時無法載入，請稍後再試。";
   }
 }
 
