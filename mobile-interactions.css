@@ -67,6 +67,13 @@
     backdrop-filter: blur(5px);
   }
   .mobile-more-overlay[hidden] { display: none !important; }
+  .mobile-more-overlay.is-closing {
+    animation: ui-backdrop-out .18s ease both;
+  }
+  @keyframes ui-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
   .mobile-more-sheet {
     width: min(100%, 520px);
     max-height: min(70dvh, 520px);
