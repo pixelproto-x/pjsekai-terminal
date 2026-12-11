@@ -19,8 +19,10 @@ try {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test", publishedAt: Date.now() - 1000 }]) }));
   await page.route("**/musicDifficulties.json", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
-  await page.route("https://storage.sekai.best/sekai-music-charts/tc/0001/expert.png", route =>
-    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="2400"><rect width="1000" height="2400" fill="white"/><path d="M0 0V2400 M100 0V2400 M200 0V2400 M300 0V2400 M400 0V2400 M500 0V2400 M600 0V2400 M700 0V2400 M800 0V2400 M900 0V2400" stroke="#aaa"/></svg>' }));
+  await page.route("**/api/chart/**", route =>
+    route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "TEST_SVG_FALLBACK" }) }));
+  await page.route("**/api/chart-svg/1/expert", route =>
+    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="900" viewBox="0 0 720 900"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#eee"/></linearGradient></defs><rect width="720" height="900" fill="#fff"/><svg x="40" y="32" width="272" height="420" viewBox="0 0 272 420"><rect width="272" height="420" fill="url(#g)"/><path d="M40 0V420 M80 0V420 M120 0V420 M160 0V420 M200 0V420 M240 0V420" stroke="#aaa"/><circle cx="120" cy="320" r="12" fill="#8de5d0"/></svg><svg x="352" y="32" width="272" height="520" viewBox="0 0 272 520"><rect width="272" height="520" fill="url(#g)"/><path d="M40 0V520 M80 0V520 M120 0V520 M160 0V520 M200 0V520 M240 0V520" stroke="#aaa"/><circle cx="160" cy="120" r="12" fill="#f08ab8"/></svg></svg>' }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -37,6 +39,24 @@ try {
     const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
     return Boolean(image?.complete && image.naturalWidth > 0);
   }, null, { timeout: 30000 });
+  const chartLayout = await page.evaluate(async () => {
+    const stack = document.querySelector("#songChartContent .song-chart-raster-stack");
+    const image = stack?.querySelector("img");
+    const source = await fetch(image.src).then(response => response.text());
+    const doc = new DOMParser().parseFromString(source, "image/svg+xml");
+    const panels = [...doc.documentElement.children].filter(node => node.localName === "svg");
+    return {
+      mode: stack?.dataset.chartRenderMode,
+      width: Number(stack?.dataset.chartRasterWidth),
+      height: Number(stack?.dataset.chartRasterHeight),
+      panels: panels.map(node => ({ x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")), width: Number(node.getAttribute("width")), height: Number(node.getAttribute("height")), viewBox: node.getAttribute("viewBox") }))
+    };
+  });
+  assert.equal(chartLayout.mode, "vertical-svg-sentences-chart-only", "horizontal source panels must be vertically reflowed");
+  assert.equal(chartLayout.panels.length, 2, "both chart sentences must be retained");
+  assert.ok(chartLayout.panels.every(panel => panel.x === 0), "all sentence panels share one lane origin");
+  assert.ok(chartLayout.panels[1].y < chartLayout.panels[0].y, "later sentences appear above earlier sentences");
+  assert.ok(chartLayout.height > 800, "the chart is stacked vertically instead of squeezed into a landscape sheet");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   const wrap = page.locator("#songChartContentWrap");
   await assert.doesNotReject(() => wrap.waitFor({ state: "visible" }));
