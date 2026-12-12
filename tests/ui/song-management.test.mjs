@@ -143,3 +143,11 @@ assert.match(js, /AbortSignal\.timeout\(15000\)/, "song catalogue requests canno
 
 assert.match(js, /AbortSignal\.timeout\(25000\)/, "external complete-chart requests have a finite timeout");
 assert.match(js, /const mvSignal = AbortSignal\.timeout\(15000\)/, "MV source requests have a finite timeout");
+
+const translatorSource = lyricsJs;
+assert.match(translatorSource, /self\.Translator\.availability/, "Chrome built-in on-device Translator API is checked before translating");
+assert.match(translatorSource, /self\.Translator\.create/, "lyrics are translated with the browser's on-device AI model when available");
+assert.match(translatorSource, /zh-Hant/, "Traditional Chinese uses the browser's Traditional Chinese language code");
+assert.match(translatorSource, /Google 備援翻譯/, "unsupported browsers retain a clearly labelled translation fallback");
+assert.match(translatorSource, /browser-ai-v2/, "new translation engine invalidates old cached Google-only translations");
+assert.match(translatorSource, /translation\.lines/, "translated lines and the translation engine are cached together");
