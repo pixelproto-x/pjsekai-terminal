@@ -19,30 +19,6 @@ try {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test", publishedAt: Date.now() - 1000 }]) }));
   await page.route("**/musicDifficulties.json", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
-  const susFixture = [
-    "#TITLE \"Pinch Acceptance\"",
-    "#ARTIST \"Test\"",
-    "#DIFFICULTY 3",
-    "#PLAYLEVEL 30",
-    "#BPM01: 120",
-    "#00008: 01",
-    "#00012: 14",
-    "#00014: 24",
-    "#00132A: 14",
-    "#00154: 34",
-    "#00236A: 24",
-    "#00216: 54",
-    "#00256: 44",
-    "#00093B: 12",
-    "#00195B: 32",
-    "#00297B: 22",
-    "#00312: 1121314151617181",
-    "#00452: 112131415161",
-    "#00512: 14",
-    "#00612: 24",
-    "#00712: 34",
-    "#00812: 44"
-  ].join("\n");
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -67,11 +43,11 @@ try {
     visible: !document.querySelector("#songChartContent")?.hidden,
     stack: (() => {
       const node = document.querySelector("#songChartContent .song-chart-image");
-      return node ? { mode: node.dataset.chartRenderMode, width: node.dataset.chartRasterWidth, height: node.dataset.chartRasterHeight, images: node.querySelectorAll("img").length } : null;
+      return node ? { mode: node.dataset.chartRenderMode, width: node.dataset.chartWidth, height: node.dataset.chartHeight, images: 1, naturalWidth: node.naturalWidth, naturalHeight: node.naturalHeight } : null;
     })()
   }));
-  console.log("WASM RENDER DIAGNOSTIC", JSON.stringify(renderDiagnostic));
-  if (!renderDiagnostic.visible || !renderDiagnostic.loading.hidden || !renderDiagnostic.stack?.images) throw new Error("Real WASM chart renderer did not finish mounting: " + JSON.stringify(renderDiagnostic));
+  console.log("MOESEKAI SVG RENDER DIAGNOSTIC", JSON.stringify(renderDiagnostic));
+  if (!renderDiagnostic.visible || !renderDiagnostic.loading.hidden || !renderDiagnostic.stack?.images || renderDiagnostic.stack.naturalWidth < 1000) throw new Error("Moesekai full SVG did not finish mounting: " + JSON.stringify(renderDiagnostic));
   const chartLayout = await page.evaluate(() => {
     const image = document.querySelector("#songChartContent .song-chart-image");
     return image ? {
