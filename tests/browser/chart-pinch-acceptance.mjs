@@ -42,7 +42,7 @@ try {
     "#00612: 24",
     "#00712: 34",
     "#00812: 44"
-  ].join("\\n");
+  ].join("\n");
   await page.route("**/api/chart/**", route =>
     route.fulfill({ status: 200, contentType: "text/plain", body: susFixture }));
   await page.route("https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/**", route =>
