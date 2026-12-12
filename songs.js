@@ -868,7 +868,6 @@ function setFilter(filter) {
   renderSongs();
 }
 function applySongCatalogue(songs, charts, { applyShared = true } = {}) {
-  const now = Date.now();
   state.songs = songs.filter(song => song && song.title && !song.isFullLength &&
     isValidSongId(song.id) && isValidPublishedAt(song.publishedAt));
   const availableSongIds = new Set(state.songs.map((song) => Number(song.id)));
