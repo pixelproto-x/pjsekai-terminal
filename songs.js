@@ -123,7 +123,7 @@ function getCharts(songId) {
 function isValidSongId(value) {
   if (value === null || value === undefined || value === "" || typeof value === "boolean") return false;
   if (typeof value !== "number" && typeof value !== "string") return false;
-  if (typeof value === "string" && !/^\\d+$/.test(value.trim())) return false;
+  if (typeof value === "string" && !/^\d+$/.test(value.trim())) return false;
   return Number.isSafeInteger(Number(value)) && Number(value) > 0;
 }
 function createTimeoutSignal(ms) {
