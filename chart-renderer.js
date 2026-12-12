@@ -41,14 +41,8 @@ export async function renderProjectSekaiChart({ susText, title, difficulty, play
     const lane = Math.max(18, Math.min(96, Number(laneWidth) || 48));
     const scale = lane / 16;
     drawing.laneWidth = lane;
-    drawing.lanePadding = lane * 2.5;
-    drawing.timePadding = lane * 2;
-    drawing.noteSize = lane * 1.125;
-    drawing.timeHeight = lane * 15;
-    drawing.flickHeight = lane * 1.5;
-    drawing.metaSize = lane * 12;
-    drawing.tickLength = lane * 1.5;
-    drawing.tick2Length = lane * 0.5;
+    drawing.noteSize = 18 * scale;
+    drawing.timeHeight = 240 * scale;
 
     const svg = drawing.svg(score);
     if (typeof svg !== "string" || !svg.includes("<svg")) {
