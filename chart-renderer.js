@@ -17,7 +17,7 @@ async function loadRenderer() {
   return initialized;
 }
 
-export async function renderProjectSekaiChart({ susText, title, difficulty, playLevel, musicId }) {
+export async function renderProjectSekaiChart({ susText, title, difficulty, playLevel, musicId, laneWidth = 48 }) {
   if (typeof susText !== "string" || !susText.trim()) {
     throw new Error("沒有取得有效的 SUS 譜面內容");
   }
@@ -38,9 +38,17 @@ export async function renderProjectSekaiChart({ susText, title, difficulty, play
     drawing.setNoteAssetExtension("png");
     drawing.setGenerator("pjsekai-terminal");
     drawing.setSkill(false);
-    drawing.noteSize = 18;
-    drawing.laneWidth = 16;
-    drawing.timeHeight = 240;
+    const lane = Math.max(18, Math.min(96, Number(laneWidth) || 48));
+    const scale = lane / 16;
+    drawing.laneWidth = lane;
+    drawing.lanePadding = lane * 2.5;
+    drawing.timePadding = lane * 2;
+    drawing.noteSize = lane * 1.125;
+    drawing.timeHeight = lane * 15;
+    drawing.flickHeight = lane * 1.5;
+    drawing.metaSize = lane * 12;
+    drawing.tickLength = lane * 1.5;
+    drawing.tick2Length = lane * 0.5;
 
     const svg = drawing.svg(score);
     if (typeof svg !== "string" || !svg.includes("<svg")) {
