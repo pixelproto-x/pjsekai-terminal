@@ -20,10 +20,25 @@ const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBy
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
-function encodePlaylist(value){return btoa(unescape(encodeURIComponent(JSON.stringify(value))))}
-function decodePlaylist(value){const binary=atob(value);const encoded=Array.from(binary,c=>"%"+c.charCodeAt(0).toString(16).padStart(2,"0")).join("");return JSON.parse(decodeURIComponent(encoded))}
+function encodePlaylist(value) {
+  const bytes = new TextEncoder().encode(JSON.stringify(value)); let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  return btoa(binary);
+}
+function decodePlaylist(value) { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value), char => char.charCodeAt(0)))); }
 async function copyPlaylistLink(url){try{await navigator.clipboard.writeText(url);window.PJSEKAI?.toast("歌單分享連結已複製")}catch{const input=document.createElement("textarea");input.value=url;input.style.position="fixed";input.style.opacity="0";document.body.append(input);input.select();const ok=document.execCommand("copy");input.remove();window.PJSEKAI?.toast(ok?"歌單分享連結已複製":"無法複製分享連結")}}
-function applySharedPlaylist(region){if(!sharedPlaylist||sharedPlaylistApplied||sharedPlaylist.region!==region)return;sharedPlaylistApplied=true;const ids=[...new Set(sharedPlaylist.songIds.map(Number).filter(id=>state.songs.some(song=>Number(song.id)===id)))];if(!ids.length){window.PJSEKAI?.toast("分享歌單沒有目前伺服器可用的歌曲");return}if(!window.confirm("要將分享歌單「"+String(sharedPlaylist.name||"未命名歌單").slice(0,32)+"」加入我的歌單嗎？"))return;let name=("分享 "+String(sharedPlaylist.name||"歌單")).slice(0,32);let suffix=2;while(state.playlists.some(item=>item.name.toLowerCase()===name.toLowerCase()))name=("分享 "+String(sharedPlaylist.name||"歌單")+" "+suffix++).slice(0,32);state.playlists.push({name,songIds:ids});writeStorage(STORAGE.playlists,state.playlists);renderPlaylists();updateOverview();window.PJSEKAI?.toast("分享歌單已加入")}
+function applySharedPlaylist(region) {
+  if (!sharedPlaylist || sharedPlaylistApplied || sharedPlaylist.region !== region) return;
+  const ids = [...new Set(sharedPlaylist.songIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number).filter(id => state.songs.some(song => Number(song.id) === id)))];
+  if (!ids.length) { sharedPlaylistApplied = true; window.PJSEKAI?.toast("分享歌單沒有目前伺服器可用的歌曲"); return; }
+  if (!window.confirm("要將分享歌單「" + String(sharedPlaylist.name || "未命名歌單").slice(0, 32) + "」加入我的歌單嗎？")) { sharedPlaylistApplied = true; return; }
+  const base = ("分享 " + String(sharedPlaylist.name || "歌單")).slice(0, 32);
+  let name = base, suffix = 2;
+  const exists = candidate => state.playlists.some(item => String(item?.name || "").toLocaleLowerCase() === candidate.toLocaleLowerCase());
+  while (exists(name)) { const tag = " " + suffix++; name = base.slice(0, Math.max(0, 32 - tag.length)).trimEnd() + tag; }
+  state.playlists.push({ name, songIds: ids }); sharedPlaylistApplied = true;
+  writeStorage(STORAGE.playlists, state.playlists); renderPlaylists(); updateOverview(); window.PJSEKAI?.toast("分享歌單已加入");
+}
 
 let songsLoaded = false;
 let searchTimer = 0;
@@ -35,9 +50,11 @@ const SONG_CACHE_DB = "pjsk-song-catalogue";
 const SONG_CACHE_STORE = "regional-data";
 const SONG_CACHE_TTL = 6 * 60 * 60 * 1000;
 
+let songCacheDbPromise = null;
 function openSongCache() {
   if (!("indexedDB" in window)) return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (songCacheDbPromise) return songCacheDbPromise;
+  songCacheDbPromise = new Promise((resolve) => {
     try {
       const request = indexedDB.open(SONG_CACHE_DB, 1);
       request.onupgradeneeded = () => {
@@ -45,9 +62,9 @@ function openSongCache() {
           request.result.createObjectStore(SONG_CACHE_STORE);
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-      request.onblocked = () => resolve(null);
+      request.onsuccess = () => { const db = request.result; db.onversionchange = () => { db.close(); songCacheDbPromise = null; }; resolve(db); };
+      request.onerror = () => { songCacheDbPromise = null; resolve(null); };
+      request.onblocked = () => { songCacheDbPromise = null; resolve(null); };
     } catch { resolve(null); }
   });
 }
@@ -75,7 +92,8 @@ async function writeSongCache(region, songs, charts) {
     } catch { resolve(); }
   });
 }
-const savedSongView = readStorage(SONG_VIEW_KEY, {});
+const rawSavedSongView = readStorage(SONG_VIEW_KEY, {});
+const savedSongView = rawSavedSongView && typeof rawSavedSongView === "object" && !Array.isArray(rawSavedSongView) ? rawSavedSongView : {};
 function saveSongView() {
   writeStorage(SONG_VIEW_KEY, {
     difficulty: $("#songDifficulty").value,
@@ -103,6 +121,12 @@ function escapeHTML(value) {
 function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
 }
+function createTimeoutSignal(ms) {
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return createTimeoutSignal(ms);
+  const controller = new AbortController();
+  window.setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), ms);
+  return controller.signal;
+}
 
 const CHART_SVG_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/";
 let chartViewerModal = null;
@@ -112,7 +136,7 @@ const chartSpriteDataUrlCache = new Map();
 
 async function fetchChartSvg(musicId, difficulty) {
   const url = CHART_SVG_API + String(Number(musicId)) + "/" + difficulty;
-  const response = await fetch(url, { cache: "force-cache", signal: AbortSignal.timeout(25000) });
+  const response = await fetch(url, { cache: "force-cache", signal: createTimeoutSignal(25000) });
   if (!response.ok) {
     let detail = "";
     try { detail = (await response.json()).error || ""; } catch {}
@@ -368,7 +392,7 @@ async function mountChartSvg(svgText, target, requestId) {
   const assets = await Promise.all([...remoteUrls].map(async url => {
     let data = chartSpriteDataUrlCache.get(url);
     if (!data) {
-      const response = await fetch(url, { mode: "cors", cache: "force-cache", signal: AbortSignal.timeout(15000) });
+      const response = await fetch(url, { mode: "cors", cache: "force-cache", signal: createTimeoutSignal(15000) });
       if (!response.ok) throw new Error("譜面音符素材載入失敗（HTTP " + response.status + "）");
       const blob = await response.blob();
       data = await new Promise((resolve, reject) => {
@@ -486,10 +510,11 @@ function normalizeSongSearchText(value) {
     .replace(/[\u3400-\u9fff]/g, char => SONG_SEARCH_VARIANTS[char] || char);
 }
 let songSearchAliasPromise = null;
+let songSearchAliasRetryAfter = 0;
 async function loadSongSearchAliases() {
   if (state.searchAliasesReady) return true;
   if (songSearchAliasPromise) return songSearchAliasPromise;
-  const activeRegion = $("#songRegion").value;
+  if (Date.now() < songSearchAliasRetryAfter) return false;
   songSearchAliasPromise = (async () => {
     const regions = Object.keys(DATA_REPOS);
     const locales = { jp: "ja", tw: "zh-TW", en: "en", kr: "ko", cn: "zh-CN" };
@@ -505,19 +530,19 @@ async function loadSongSearchAliases() {
       titleDictionaries = cached.charts;
     } else {
       const [catalogueResults, dictionaryResults] = await Promise.all([
-        Promise.all(regions.map(async region => {
+        Promise.allSettled(regions.map(async region => {
           const response = await fetch("https://sekai-world.github.io/" + DATA_REPOS[region] + "/musics.json", {
-            cache: "force-cache", signal: AbortSignal.timeout(15000)
+            cache: "force-cache", signal: createTimeoutSignal(15000)
           });
           if (!response.ok) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料暫時無法載入");
           const songs = await response.json();
           if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
           return { region, songs };
         })),
-        Promise.all(regions.map(async region => {
+        Promise.allSettled(regions.map(async region => {
           const response = await fetch("https://raw.githubusercontent.com/Sekai-World/sekai-i18n/main/" +
             locales[region] + "/music_titles.json", {
-              cache: "force-cache", signal: AbortSignal.timeout(15000)
+              cache: "force-cache", signal: createTimeoutSignal(15000)
             });
           if (!response.ok) throw new Error(REGION_NAMES[region] + "歌曲名稱索引暫時無法載入");
           const titles = await response.json();
@@ -527,11 +552,11 @@ async function loadSongSearchAliases() {
           return { region, titles };
         }))
       ]);
-      catalogues = catalogueResults;
-      titleDictionaries = dictionaryResults;
-      await writeSongCache("search-aliases-v3", catalogues, titleDictionaries);
+      catalogues = catalogueResults.filter(result => result.status === "fulfilled").map(result => result.value);
+      titleDictionaries = dictionaryResults.filter(result => result.status === "fulfilled").map(result => result.value);
+      if (!catalogues.some(item => item.region === "jp")) throw new Error("日服歌曲索引無法載入，無法建立跨服歌曲對照");
+      if (catalogueResults.every(result => result.status === "fulfilled") && dictionaryResults.every(result => result.status === "fulfilled")) await writeSongCache("search-aliases-v3", catalogues, titleDictionaries);
     }
-    if (activeRegion !== $("#songRegion").value) return false;
     const regionalIndex = buildRegionalSongTitleIndex(catalogues, titleDictionaries);
     const aliases = new Map();
     for (const [bundle, entry] of regionalIndex) {
@@ -548,6 +573,7 @@ async function loadSongSearchAliases() {
     return true;
   })().catch(error => {
     console.warn("[PJSK song search] five-server game-title index unavailable:", error);
+    songSearchAliasRetryAfter = Date.now() + 30000;
     return false;
   }).finally(() => { songSearchAliasPromise = null; });
   return songSearchAliasPromise;
@@ -557,34 +583,47 @@ function visibleSongs() {
   const difficulty = $("#songDifficulty").value;
   const levelRange = $("#songLevel").value;
   const [minLevel, maxLevel] = levelRange ? levelRange.split("-").map(Number) : [0, 99];
+  const matchingLevels = new Map();
   let list = state.songs.filter((song) => {
     const charts = getCharts(song.id);
     const matchingCharts = charts.filter((chart) =>
       (!difficulty || chart.musicDifficulty === difficulty) &&
       (!levelRange || (Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel))
     );
-    const titleAliases = state.searchAliasesByBundle.get(String(song.assetbundleName || ""));
-    const matchesQuery = !query || [song.title, song.lyricist, song.composer, song.arranger, ...(titleAliases || [])].some((value) => normalizeSongSearchText(value).includes(query));
+    const titleAliases = state.searchAliasesByBundle.get(String(song.assetbundleName || "").trim());
+    const searchableFields = [song.title, song.pronunciation, song.lyricist, song.composer, song.arranger].map(normalizeSongSearchText);
+    const matchesQuery = !query || searchableFields.some(value => value.includes(query)) || [...(titleAliases || [])].some(value => value.includes(query));
+    if (matchingCharts.length) matchingLevels.set(Number(song.id), Math.max(...matchingCharts.map(chart => Number(chart.playLevel) || 0)));
     const matchesDifficulty = !difficulty || charts.some((chart) => chart.musicDifficulty === difficulty);
     const matchesLevel = matchingCharts.length > 0;
     const matchesFavorite = state.filter !== "favorites" || state.favorites.has(song.id);
-    const matchesPlaylist = !state.playlistFilterIds || state.playlistFilterIds.has(song.id);
+    const matchesPlaylist = !state.playlistFilterIds || state.playlistFilterIds.has(Number(song.id));
     return matchesQuery && matchesDifficulty && matchesLevel && matchesFavorite && matchesPlaylist;
   });
   const sort = $("#songSort").value;
-  if (sort === "newest") list.sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
+  if (sort === "newest") list.sort((a, b) => (Number(b.publishedAt) || 0) - (Number(a.publishedAt) || 0) || songTitleCollator.compare(a.title, b.title));
   else if (sort === "level-desc" || sort === "level-asc") {
     const direction = sort === "level-desc" ? -1 : 1;
-    list.sort((a, b) => direction * ((state.maxLevelBySong.get(Number(a.id)) || 0) - (state.maxLevelBySong.get(Number(b.id)) || 0)));
+    list.sort((a, b) => direction * ((matchingLevels.get(Number(a.id)) || 0) - (matchingLevels.get(Number(b.id)) || 0)) || songTitleCollator.compare(a.title, b.title) || Number(a.id) - Number(b.id));
   } else list.sort((a, b) => songTitleCollator.compare(a.title, b.title));
-  if (state.randomId !== null) list = list.filter((song) => song.id === state.randomId);
+  if (state.randomId !== null) list = list.filter(song => Number(song.id) === state.randomId);
   return list;
 }
 const MV_DATABASE_URL = "https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/output/database_v2.json";
-const MV_DURATION_SOURCE_URLS = [
-  "https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/fetch_youtube_playlist/playlist_official_2dmv_20261206_054532.json",
-  "https://raw.githubusercontent.com/aed424904/pjsk-2dmv-database/main/fetch_youtube_playlist/playlist_commissioned_original_mv_20261206_054533.json",
-];
+const MV_DURATION_DIRECTORY_URL = "https://api.github.com/repos/aed424904/pjsk-2dmv-database/contents/fetch_youtube_playlist?ref=main";
+async function loadMvDurationSources(signal) {
+  const response = await fetch(MV_DURATION_DIRECTORY_URL, { cache: "no-cache", signal });
+  if (!response.ok) throw new Error("MV 時長檔案清單暫時無法載入");
+  const files = await response.json();
+  if (!Array.isArray(files)) throw new Error("MV 時長檔案清單格式不正確");
+  const selected = ["playlist_official_2dmv_", "playlist_commissioned_original_mv_"]
+    .map(prefix => files.filter(file => file?.type === "file" && file.name?.startsWith(prefix) && file.name.endsWith(".json")).sort((a,b) => b.name.localeCompare(a.name))[0]).filter(Boolean);
+  return Promise.allSettled(selected.map(async file => {
+    const result = await fetch(file.download_url, { cache: "force-cache", signal });
+    if (!result.ok) throw new Error("MV 時長資料暫時無法載入");
+    return result.json();
+  }));
+}
 const mvLoadPromises = new Map();
 function normalizeMvUrl(value) {
   try {
@@ -630,6 +669,7 @@ async function loadMvDatabase(region = $("#songRegion").value) {
       if (cached instanceof Map) {
         state.mvBySong = cached;
         state.mvDataLoaded = true;
+        state.mvLoadError = "";
         if (songsLoaded) renderSongs();
       } else {
         state.mvDataLoaded = false;
@@ -641,26 +681,20 @@ async function loadMvDatabase(region = $("#songRegion").value) {
     const grouped = new Map();
     const repo = DATA_REPOS[region] || DATA_REPOS.tw;
     const dataRoot = "https://sekai-world.github.io/" + repo;
-    const mvSignal = AbortSignal.timeout(15000);
-    const [playlistResult, originalsResult, officialDurationResult, originalDurationResult] = await Promise.allSettled([
-      fetch(MV_DATABASE_URL, { cache: "force-cache", signal: mvSignal }).then((response) => {
-        if (!response.ok) throw new Error("2DMV 資料來源暫時無法連線");
-        return response.json();
-      }),
-      fetch(dataRoot + "/musicOriginals.json", { cache: "force-cache", signal: mvSignal }).then((response) => {
-        if (!response.ok) throw new Error("官方歌曲原曲資料暫時無法連線");
-        return response.json();
-      }),
-      ...MV_DURATION_SOURCE_URLS.map((url) => fetch(url, { cache: "force-cache", signal: mvSignal }).then((response) => {
-        if (!response.ok) throw new Error("MV 時長資料暫時無法連線");
-        return response.json();
-      })),
+    const mvSignal = createTimeoutSignal(15000);
+    const [mainResults, durationResults] = await Promise.all([
+      Promise.allSettled([
+        fetch(MV_DATABASE_URL, { cache: "force-cache", signal: mvSignal }).then(response => { if (!response.ok) throw new Error("2DMV 資料來源暫時無法連線"); return response.json(); }),
+        fetch(dataRoot + "/musicOriginals.json", { cache: "force-cache", signal: mvSignal }).then(response => { if (!response.ok) throw new Error("官方歌曲原曲資料暫時無法連線"); return response.json(); }),
+      ]),
+      loadMvDurationSources(mvSignal),
     ]);
+    const [playlistResult, originalsResult] = mainResults;
     const playlistAvailable = playlistResult.status === "fulfilled" && Array.isArray(playlistResult.value?.songs);
     const originalsAvailable = originalsResult.status === "fulfilled" && Array.isArray(originalsResult.value);
     if (!playlistAvailable && !originalsAvailable) throw new Error("MV 影片索引與官方原曲資料都無法載入");
     const durationByVideoId = new Map();
-    for (const result of [officialDurationResult, originalDurationResult]) {
+    for (const result of durationResults) {
       if (result.status !== "fulfilled" || !Array.isArray(result.value?.videos)) continue;
       for (const video of result.value.videos) {
         const seconds = Number(video.duration);
@@ -709,10 +743,7 @@ async function loadMvDatabase(region = $("#songRegion").value) {
     if (region === $("#songRegion").value) {
       state.mvDataLoaded = false;
       state.mvLoadError = error?.message || "MV 資料暫時無法載入";
-      if (songsLoaded) {
-        $("#songDataStatus").textContent = "MV 資料暫時無法載入，可點擊歌曲卡片中的重試按鈕。";
-        renderSongs();
-      }
+      if (songsLoaded) renderSongs();
     }
     mvLoadPromises.delete(region);
     return null;
@@ -782,7 +813,7 @@ function renderSongs() {
   const remaining = Math.max(0, songs.length - visibleBatch.length);
   loadMoreButton.hidden = remaining === 0;
   loadMoreButton.textContent = remaining ? "載入更多歌曲（還有 " + remaining.toLocaleString("zh-TW") + " 首）" : "";
-  $("#songDataStatus").textContent = "顯示 " + visibleBatch.length.toLocaleString("zh-TW") + " / " + songs.length.toLocaleString("zh-TW") + " 首歌曲 伺服器 " + REGION_NAMES[$("#songRegion").value];
+  $("#songDataStatus").textContent = "顯示 " + visibleBatch.length.toLocaleString("zh-TW") + " / " + songs.length.toLocaleString("zh-TW") + " 首歌曲 伺服器 " + (REGION_NAMES[$("#songRegion").value] || REGION_NAMES.tw) + (state.mvLoadError ? " · MV 資料載入失敗，可重試" : "");
   updateOverview();
   renderPlaylists();
 }
@@ -812,21 +843,19 @@ function setFilter(filter) {
   saveSongView();
   renderSongs();
 }
-function applySongCatalogue(songs, charts) {
+function applySongCatalogue(songs, charts, { applyShared = true } = {}) {
   const now = Date.now();
-  state.songs = songs.filter((song) =>
-    song.title && !song.isFullLength &&
-    Number.isInteger(Number(song.id)) &&
-    Number.isFinite(Number(song.publishedAt)) &&
-    Number(song.publishedAt) <= now
-  );
+  state.songs = songs.filter(song => song && song.title && !song.isFullLength &&
+    song.id !== null && song.id !== undefined && song.id !== "" && Number.isSafeInteger(Number(song.id)) && Number(song.id) > 0 &&
+    song.publishedAt !== null && song.publishedAt !== undefined && song.publishedAt !== "" &&
+    Number.isFinite(Number(song.publishedAt)) && Number(song.publishedAt) <= now);
   const availableSongIds = new Set(state.songs.map((song) => Number(song.id)));
   state.difficulties = charts.filter((chart) =>
     availableSongIds.has(Number(chart.musicId)) && chart.musicDifficulty
   );
   indexCharts(state.difficulties);
   songsLoaded = true;
-  applySharedPlaylist($("#songRegion").value);
+  if (applyShared) applySharedPlaylist($("#songRegion").value);
   renderedSongLimit = SONGS_PER_RENDER;
   renderSongs();
 }
@@ -840,15 +869,15 @@ async function loadSongs(region = $("#songRegion").value) {
   const cached = await readSongCache(region);
   if (version !== loadVersion) return;
   if (cached && Array.isArray(cached.songs) && Array.isArray(cached.charts)) {
-    applySongCatalogue(cached.songs, cached.charts);
     const fresh = Date.now() - Number(cached.savedAt || 0) < SONG_CACHE_TTL;
+    applySongCatalogue(cached.songs, cached.charts, { applyShared: fresh });
     status.textContent = REGION_NAMES[region] + "歌曲資料已從本機快取載入 共 " +
       state.songs.length.toLocaleString("zh-TW") + " 首";
     if (fresh) return;
     status.textContent += " 正在背景檢查更新";
   }
   try {
-    const catalogueSignal = AbortSignal.timeout(15000);
+    const catalogueSignal = createTimeoutSignal(15000);
     const [songsResponse, chartsResponse] = await Promise.all([
       fetch(dataRoot + "/musics.json", { signal: catalogueSignal }),
       fetch(dataRoot + "/musicDifficulties.json", { signal: catalogueSignal }),
@@ -873,7 +902,8 @@ async function loadSongs(region = $("#songRegion").value) {
     $("#songTotal").textContent = "載入失敗";
   }
 }
-$("#songRegion").value = readStorage("pjskSongRegion", "tw");
+const storedSongRegion = readStorage("pjskSongRegion", "tw");
+$("#songRegion").value = Object.hasOwn(DATA_REPOS, storedSongRegion) ? storedSongRegion : "tw";
 try {
   const encodedPlaylist = new URLSearchParams(location.search).get("playlist");
   if (encodedPlaylist) {
@@ -890,13 +920,13 @@ catch { $("#songSearch").value = ""; }
 $("#songDifficulty").value = savedSongView.difficulty || "";
 $("#songLevel").value = savedSongView.level || "";
 $("#songSort").value = savedSongView.sort || "title";
-state.playlistFilterIds = Array.isArray(savedSongView.playlistFilterIds) ? new Set(savedSongView.playlistFilterIds) : null;
+state.playlistFilterIds = Array.isArray(savedSongView.playlistFilterIds) ? new Set(savedSongView.playlistFilterIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number)) : null;
 state.filter = ["all", "favorites"].includes(savedSongView.filter)
   ? savedSongView.filter
   : savedSongView.filter === "playlist" && state.playlistFilterIds
     ? "playlist"
     : "all";
-state.randomId = Number.isFinite(Number(savedSongView.randomId)) && savedSongView.randomId !== null ? Number(savedSongView.randomId) : null;
+state.randomId = savedSongView.randomId !== null && savedSongView.randomId !== undefined && savedSongView.randomId !== "" && Number.isSafeInteger(Number(savedSongView.randomId)) && Number(savedSongView.randomId) > 0 ? Number(savedSongView.randomId) : null;
 syncSongFilterButtons();
 window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
 $("#songRegion").addEventListener("change", () => {
@@ -911,9 +941,10 @@ $("#songRegion").addEventListener("change", () => {
   loadMvDatabase($("#songRegion").value);
   if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
 });
-state.favorites = new Set(readStorage(STORAGE.favorites, []));
-
-state.playlists = readStorage(STORAGE.playlists, []);
+const storedFavorites = readStorage(STORAGE.favorites, []);
+state.favorites = new Set(Array.isArray(storedFavorites) ? storedFavorites.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number) : []);
+const storedPlaylists = readStorage(STORAGE.playlists, []);
+state.playlists = Array.isArray(storedPlaylists) ? storedPlaylists.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.name === "string" && Array.isArray(item.songIds)).map(item => ({ name: item.name.slice(0,32), songIds: [...new Set(item.songIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number))] })) : [];
 
 $("#songSearch").addEventListener("input", () => {
   try { sessionStorage.setItem("pjskSongSearchSession", $("#songSearch").value); } catch {}
@@ -990,7 +1021,8 @@ $("#songPlaylistForm").addEventListener("submit", (event) => {
   const input = $("#songPlaylistName");
   const name = input.value.trim();
   if (!name) return;
-  if (state.playlists.some((playlist) => playlist.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return window.PJSEKAI?.toast("這個歌單名稱已經存在");
+  if (name.length > 32) return window.PJSEKAI?.toast("歌單名稱最多 32 個字");
+  if (state.playlists.some(playlist => String(playlist?.name || "").toLocaleLowerCase() === name.toLocaleLowerCase())) return window.PJSEKAI?.toast("這個歌單名稱已經存在");
   state.playlists.push({ name, songIds: [] });
   writeStorage(STORAGE.playlists, state.playlists);
   input.value = "";
@@ -1030,33 +1062,39 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   state.favorites = new Set(readStorage(STORAGE.favorites, []));
 
   state.playlists = readStorage(STORAGE.playlists, []);
-  const cloudRegion = readStorage("pjskSongRegion", "tw");
-  const cloudView = readStorage(SONG_VIEW_KEY, {});
+  const requestedRegion = readStorage("pjskSongRegion", "tw");
+  const cloudRegion = Object.hasOwn(DATA_REPOS, requestedRegion) ? requestedRegion : "tw";
+  const rawCloudView = readStorage(SONG_VIEW_KEY, {});
+  const cloudView = rawCloudView && typeof rawCloudView === "object" && !Array.isArray(rawCloudView) ? rawCloudView : {};
   $("#songDifficulty").value = cloudView.difficulty || "";
   $("#songLevel").value = cloudView.level || "";
   $("#songSort").value = cloudView.sort || "title";
-  state.playlistFilterIds = Array.isArray(cloudView.playlistFilterIds) ? new Set(cloudView.playlistFilterIds) : null;
+  state.playlistFilterIds = Array.isArray(cloudView.playlistFilterIds) ? new Set(cloudView.playlistFilterIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number)) : null;
   state.filter = ["all", "favorites"].includes(cloudView.filter)
     ? cloudView.filter
     : cloudView.filter === "playlist" && state.playlistFilterIds
       ? "playlist"
       : "all";
-  state.randomId = Number.isFinite(Number(cloudView.randomId)) && cloudView.randomId !== null ? Number(cloudView.randomId) : null;
+  state.randomId = cloudView.randomId !== null && cloudView.randomId !== undefined && cloudView.randomId !== "" && Number.isSafeInteger(Number(cloudView.randomId)) && Number(cloudView.randomId) > 0 ? Number(cloudView.randomId) : null;
   syncSongFilterButtons();
   if (cloudRegion !== $("#songRegion").value) {
     $("#songRegion").value = cloudRegion;
     window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
+    state.mvBySong = new Map(); state.mvDataLoaded = false; state.mvLoadError = "";
     songsLoaded = false;
   }
   if (document.querySelector('.page.active[data-page="songs"]')) {
     if (!songsLoaded) loadSongs(cloudRegion);
-    else renderSongs();
+    loadMvDatabase(cloudRegion);
+    if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
+    if (songsLoaded) renderSongs();
   }
 } };
 
 function ensureSongsLoaded() {
   loadMvDatabase($("#songRegion").value);
   if (!songsLoaded) loadSongs($("#songRegion").value);
+  if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
 }
 window.addEventListener("pjsekai:pagechange", (event) => {
   if (event.detail?.page === "songs") {
