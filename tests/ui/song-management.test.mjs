@@ -40,7 +40,7 @@ assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
 assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
 assert.match(js, /fetchChartSvg\(chartMusicId, difficulty\)/, "song difficulty clicks request the Japanese-ID chart endpoint");
-assert.match(js, /titleEntry\?\.jpMusicId/, "regional song IDs are resolved to the Japanese chart ID before external lookup");
+assert.match(js, /chartMusicId = state\.jpMusicIdByBundle\.get/, "regional song IDs are resolved to the Japanese chart ID before external lookup");
 assert.doesNotMatch(js, /chart-renderer\.js|pjsekai_scores_rs|renderProjectSekaiChart|fetchChartScore\(/, "the old local renderer and SUS-to-WASM path are removed");
 assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOverlap|renderChartSegment/, "the custom SVG segment rearrangement is removed");
 assert.match(js, /dataset\.chartRenderMode = "moesekai-complete-svg"/, "the upstream SVG is mounted as one complete image");
