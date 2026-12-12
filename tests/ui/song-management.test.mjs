@@ -162,7 +162,7 @@ assert.match(translatorSource, /translation\.lines/, "translated lines and the t
 assert.match(js, /function isValidSongId\(value\)/, "stored song IDs share strict validation");
 assert.match(js, /typeof value === "boolean"/, "boolean IDs cannot coerce into valid numeric IDs");
 assert.match(js, /base\.slice\(0, Math\.max\(0, 32 - tag\.length\)\)/, "long shared playlist names reserve room for the numeric suffix");
-assert.match(js, /const jpMusicId = state\.regionalTitlesByBundle/, "MV rendering joins local and Japanese song identities");
+assert.match(js, /const jpMusicId = state\.jpMusicIdByBundle/, "MV rendering joins local and Japanese song identities");
 assert.match(js, /MV_DURATION_DIRECTORY_URL/, "MV duration data discovers the latest upstream file instead of pinning timestamped names");
 const variantSource = js.match(/const SONG_SEARCH_VARIANTS = \{([\s\S]*?)\};/)?.[1] || "";
 const variantKeys = [...variantSource.matchAll(/"([^"]+)":/g)].map(match => match[1]);
