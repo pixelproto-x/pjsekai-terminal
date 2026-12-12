@@ -539,12 +539,18 @@ async function mountChartSvg(svgText, target, requestId) {
       segmentHeights.some(value => !Number.isFinite(value) || value <= 0)) {
     throw new Error("譜面段落尺寸資料不正確");
   }
-  const chartWidth = Math.max(...segmentWidths);
-  // Each sentence contains the same 12-lane field. Remove its blank top and
-  // bottom time padding when joining consecutive sentences, then stack later
-  // sentences above earlier ones so song time runs from bottom to top.
-  const sentenceJoinOverlap = Math.min(64, ...segmentHeights.map(value => Math.max(0, value - 1)));
-  const chartHeight = Math.max(1, segmentHeights.reduce((sum, value) => sum + value, 0) - sentenceJoinOverlap * (segments.length - 1));
+  // Some chart sources still emit the renderer's legacy 272px-wide
+  // twelve-lane panels. Scale each complete sentence uniformly to the
+  // available viewer width; changing width alone would leave SVG content
+  // letterboxed at its old size because preserveAspectRatio defaults to meet.
+  const viewportWidth = target.clientWidth || window.innerWidth;
+  const chartWidth = Math.max(1, Math.round(viewportWidth * 0.9));
+  const segmentScales = segmentWidths.map(width => chartWidth / width);
+  const renderedHeights = segmentHeights.map((height, index) => height * segmentScales[index]);
+  // Join sentence padding proportionally, preserving the original chart's
+  // time direction and each sentence's aspect ratio.
+  const sentenceJoinOverlap = Math.min(64 * Math.max(...segmentScales), ...renderedHeights.map(value => Math.max(0, value - 1)));
+  const chartHeight = Math.max(1, renderedHeights.reduce((sum, value) => sum + value, 0) - sentenceJoinOverlap * (segments.length - 1));
   let cursor = chartHeight;
   for (let index = 0; index < segments.length; index++) {
     const segment = segments[index];
@@ -575,16 +581,16 @@ async function mountChartSvg(svgText, target, requestId) {
   cursor = chartHeight;
   for (let index = 0; index < segments.length; index++) {
     const segment = segments[index].cloneNode(true);
-    const segmentHeight = segmentHeights[index];
+    const segmentHeight = renderedHeights[index];
     cursor -= segmentHeight;
     const segmentTop = cursor;
     cursor += sentenceJoinOverlap;
     segment.setAttribute("x", "0");
     segment.setAttribute("y", "0");
-    // The upstream renderer keeps the sentence SVG width at its 272-unit
-    // native size even when the wrapper is widened. Expand the nested SVG
-    // viewport itself so its original viewBox scales across all 12 lanes.
+    // Scale the nested SVG's width and height together. Its original viewBox
+    // remains untouched, so the 12 lanes expand without distortion.
     segment.setAttribute("width", String(chartWidth));
+    segment.setAttribute("height", String(segmentHeight));
 
     const segmentSvg = document.createElementNS(svgNS, "svg");
     segmentSvg.setAttribute("xmlns", svgNS);
