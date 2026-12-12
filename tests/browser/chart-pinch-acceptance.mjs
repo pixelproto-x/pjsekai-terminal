@@ -39,7 +39,7 @@ try {
     const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
     return Boolean(image?.complete && image.naturalWidth > 0);
   }, null, { timeout: 30000 });
-  const chartLayout = await page.evaluate(() => {
+  const chartLayout = await page.evaluate(async () => {
     const stack = document.querySelector("#songChartContent .song-chart-raster-stack");
     const images = [...(stack?.querySelectorAll("img") || [])];
     return {
