@@ -127,7 +127,7 @@ assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "op
 const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
 assert.ok(chartMount.includes("new DOMParser()"), "chart SVG is parsed and sanitized before display");
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
-assert.ok(chartMount.includes("vertical-12-lane-svg-chart"), "the chart is rebuilt as one full-width 12-lane vertical chart");
+assert.ok(chartMount.includes("vertical-12-lane-svg-chart-lazy-segments"), "the chart is rebuilt as one full-width 12-lane vertical chart with lazy-loaded segments");
 assert.ok(chartMount.includes("dataset.chartLaneCount = \"12\""), "the chart retains all twelve gameplay lanes");
 assert.ok(chartMount.includes('segment.setAttribute("x", "0")') && chartMount.includes("sentenceJoinOverlap"), "sentence panels are stacked vertically with their time padding joined");
 assert.ok(chartMount.includes("serializer.serializeToString(segmentSvg)") && chartMount.includes('image.loading = "lazy"'), "twelve-lane sentence images are rendered independently and lazy-loaded");
