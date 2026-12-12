@@ -810,7 +810,7 @@ jobs:
               loadingHidden: !!document.querySelector('#songChartLoading')?.hidden,
               width: Number(media?.naturalWidth || media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
               height: Number(media?.naturalHeight || media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
-              imageCount: stack?.querySelectorAll('img').length || 0,
+              imageCount: media instanceof HTMLImageElement ? 1 : stack?.querySelectorAll('img').length || 0,
               renderMode: stack?.dataset.chartRenderMode || media?.dataset.chartRenderMode || '',
               rasterWidth: Number(stack?.dataset.chartRasterWidth) || 0,
               rasterHeight: Number(stack?.dataset.chartRasterHeight) || 0,
