@@ -140,7 +140,7 @@ assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SV
 assert.match(js, /vertical-12-lane-svg-chart-lazy-segments/, "SVG sentence panels are assembled into a vertical twelve-lane chart with lazy image loading");
 assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
 assert.ok(js.includes("serializer.serializeToString(segmentSvg)"), "each complete chart sentence is rendered without slicing its SVG internals");
-assert.ok(html.includes("songs.js?v=20261212-12-lane-vertical-chart-v3"), "the browser loads the twelve-lane vertical chart renderer");
+assert.ok(html.includes("songs.js?v=20261212-12-lane-vertical-chart-v4"), "the browser loads the twelve-lane vertical chart renderer");
 assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
 assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
