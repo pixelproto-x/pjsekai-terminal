@@ -43,10 +43,6 @@ try {
     "#00712: 34",
     "#00812: 44"
   ].join("\n");
-  await page.route("**/api/chart/**", route =>
-    route.fulfill({ status: 200, contentType: "text/plain", body: susFixture }));
-  await page.route("https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/**", route =>
-    route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=", "base64") }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -60,7 +56,7 @@ try {
   await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
   await page.locator('#songList [data-action="chart"]').first().click();
   await page.waitForFunction(() => {
-    const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
+    const image = document.querySelector("#songChartContent .song-chart-image");
     const loading = document.querySelector("#songChartLoading");
     const content = document.querySelector("#songChartContent");
     return Boolean(content && !content.hidden && loading?.hidden &&
@@ -70,43 +66,28 @@ try {
     loading: { hidden: document.querySelector("#songChartLoading")?.hidden, text: document.querySelector("#songChartLoading")?.textContent },
     visible: !document.querySelector("#songChartContent")?.hidden,
     stack: (() => {
-      const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+      const node = document.querySelector("#songChartContent .song-chart-image");
       return node ? { mode: node.dataset.chartRenderMode, width: node.dataset.chartRasterWidth, height: node.dataset.chartRasterHeight, images: node.querySelectorAll("img").length } : null;
     })()
   }));
   console.log("WASM RENDER DIAGNOSTIC", JSON.stringify(renderDiagnostic));
   if (!renderDiagnostic.visible || !renderDiagnostic.loading.hidden || !renderDiagnostic.stack?.images) throw new Error("Real WASM chart renderer did not finish mounting: " + JSON.stringify(renderDiagnostic));
-  const chartLayout = await page.evaluate(async () => {
-    const stack = document.querySelector("#songChartContent .song-chart-raster-stack");
-    const images = [...(stack?.querySelectorAll("img") || [])];
-    return {
-      mode: stack?.dataset.chartRenderMode,
-      width: Number(stack?.dataset.chartRasterWidth),
-      height: Number(stack?.dataset.chartRasterHeight),
-      images: await Promise.all(images.map(async image => {
-        const sourceText = await fetch(image.src).then(response => response.text());
-        const doc = new DOMParser().parseFromString(sourceText, "image/svg+xml");
-        const panel = doc.documentElement.querySelector("svg");
-        return {
-          index: Number(image.dataset.chartSegmentIndex),
-          top: Number(image.dataset.chartSegmentTop),
-          width: image.naturalWidth || image.width,
-          height: image.naturalHeight || image.height,
-          loading: image.loading,
-          source: { width: Number(panel?.getAttribute("width")), viewBox: panel?.getAttribute("viewBox") }
-        };
-      }))
-    };
+  const chartLayout = await page.evaluate(() => {
+    const image = document.querySelector("#songChartContent .song-chart-image");
+    return image ? {
+      mode: image.dataset.chartRenderMode,
+      width: Number(image.dataset.chartWidth),
+      height: Number(image.dataset.chartHeight),
+      naturalWidth: image.naturalWidth,
+      naturalHeight: image.naturalHeight,
+      complete: image.complete,
+      src: image.src
+    } : null;
   });
-  assert.equal(chartLayout.mode, "vertical-12-lane-svg-chart-lazy-segments", "all sentence panels must form one vertical twelve-lane chart");
-  assert.ok(chartLayout.images.length >= 2, "the real WASM renderer must produce multiple chart sentences");
-  assert.ok(chartLayout.images.every(image => image.width >= 300), "each sentence image spans a readable full twelve-lane field on mobile");
-  assert.ok(chartLayout.images.every(image => image.source.width >= 300 && image.source.viewBox.startsWith("0 0 ")), "each actual WASM sentence receives an explicit original-coordinate viewBox before its 12 lanes are widened");
-  assert.ok(chartLayout.images[0].top > chartLayout.images[1].top, "later sentences are stacked above earlier sentences");
-  assert.ok(chartLayout.images.every(image => image.top >= -1 && image.top + image.height <= chartLayout.height + 2), "every sentence image stays inside the chart canvas (allowing SVG pixel rounding): " + JSON.stringify(chartLayout));
-  assert.ok(Math.abs(chartLayout.images.at(-1).top) < 0.001, "the uppermost sentence starts at the top of the chart canvas");
-  assert.ok(chartLayout.images.every(image => image.loading === "lazy"), "off-screen sentence images are lazy-loaded");
-  assert.ok(chartLayout.height > chartLayout.images[0].height, "the complete chart remains vertically scrollable");
+  assert.equal(chartLayout.mode, "moesekai-complete-svg", "the chart is the original complete Moesekai SVG output");
+  assert.ok(chartLayout.width > 1000 && chartLayout.height > 500, "the full chart keeps its original high-resolution dimensions");
+  assert.ok(chartLayout.complete && chartLayout.naturalWidth > 1000 && chartLayout.naturalHeight > 500, "the complete SVG image is decoded before display");
+  assert.ok(chartLayout.src.startsWith("blob:"), "the complete sanitized SVG is mounted as one browser image");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   const wrap = page.locator("#songChartContentWrap");
   await assert.doesNotReject(() => wrap.waitFor({ state: "visible" }));
@@ -122,12 +103,12 @@ try {
   ]});
   const initial = await page.evaluate(() => {
     const wrap = document.querySelector("#songChartContentWrap");
-    const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+    const node = document.querySelector("#songChartContent .song-chart-image");
     const r = wrap.getBoundingClientRect();
     const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
     return { left: r.left, top: r.top, scale: m.a, x: m.e, y: m.f, minScale: 0.08, maxScale: 6 };
   });
-  const anchor = { x: (midpoint.x - initial.left - initial.x) / initial.scale, y: (midpoint.y - initial.top - initial.y) / (initial.scale * 1.5) };
+  const anchor = { x: (midpoint.x - initial.left - initial.x) / initial.scale, y: (midpoint.y - initial.top - initial.y) / initial.scale };
 
   async function move(p1, p2, expectedDistanceRatio, label) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
@@ -137,16 +118,16 @@ try {
     const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
     const expectedScale = Math.max(initial.minScale, Math.min(initial.maxScale, initial.scale * expectedDistanceRatio));
     const expectedX = mid.x - initial.left - anchor.x * expectedScale;
-    const expectedY = mid.y - initial.top - anchor.y * expectedScale * 1.5;
+    const expectedY = mid.y - initial.top - anchor.y * expectedScale;
     await page.waitForFunction(expected => {
-      const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+      const node = document.querySelector("#songChartContent .song-chart-image");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
       return Math.abs(m.a - expected.scale) < 0.002 &&
         Math.abs(m.e - expected.x) < 0.2 &&
         Math.abs(m.f - expected.y) < 0.2;
     }, { scale: expectedScale, x: expectedX, y: expectedY }, { timeout: 5000 });
     const current = await page.evaluate(() => {
-      const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+      const node = document.querySelector("#songChartContent .song-chart-image");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
       return { scale: m.a, x: m.e, y: m.f };
     });
@@ -205,7 +186,7 @@ try {
     { id: 3, x: fastStart.p1.x, y: fastStart.p1.y, radiusX: 2, radiusY: 2, force: 1 },
     { id: 4, x: fastStart.p2.x, y: fastStart.p2.y, radiusX: 2, radiusY: 2, force: 1 }
   ]});
-  let previousScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-raster-stack")).transform).a);
+  let previousScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-image")).transform).a);
   let largestFrameRatio = 1;
   for (let step = 1; step <= 16; step++) {
     const distance = 160 + step * 90;
@@ -214,14 +195,14 @@ try {
       { id: 4, x: midpoint.x + distance / 2, y: midpoint.y, radiusX: 2, radiusY: 2, force: 1 }
     ]});
     await page.waitForTimeout(16);
-    const nextScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-raster-stack")).transform).a);
+    const nextScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-image")).transform).a);
     const ratio = Math.max(nextScale / previousScale, previousScale / nextScale);
     largestFrameRatio = Math.max(largestFrameRatio, ratio);
     assert.ok(ratio <= 1.225, "fast pinch snapped between frames: ratio=" + ratio);
     previousScale = nextScale;
   }
   await page.waitForFunction(() => {
-    const scale = new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-raster-stack")).transform).a;
+    const scale = new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-image")).transform).a;
     return Math.abs(scale - 6) < 0.002;
   }, null, { timeout: 5000 });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
