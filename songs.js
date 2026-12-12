@@ -564,7 +564,7 @@ async function mountChartSvg(svgText, target, requestId) {
   stack.className = "song-chart-raster-stack";
   stack.dataset.chartRasterWidth = String(chartWidth);
   stack.dataset.chartRasterHeight = String(chartHeight);
-  stack.dataset.chartRenderMode = "vertical-12-lane-svg-chart";
+  stack.dataset.chartRenderMode = "vertical-12-lane-svg-chart-lazy-segments";
   stack.dataset.chartSentenceCount = String(segments.length);
   stack.dataset.chartLaneCount = "12";
   stack.style.cssText = "position:absolute;left:0;top:0;width:" + chartWidth + "px;height:" + chartHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
