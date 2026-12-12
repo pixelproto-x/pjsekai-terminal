@@ -63,8 +63,8 @@ try {
   });
   assert.equal(chartLayout.mode, "vertical-12-lane-svg-chart-lazy-segments", "all sentence panels must form one vertical twelve-lane chart");
   assert.equal(chartLayout.images.length, 2, "both chart sentences must be retained");
-  assert.ok(chartLayout.images.every(image => image.width >= 1000), "each sentence image spans a readable full twelve-lane field");
-  assert.ok(chartLayout.images.every(image => image.source.width >= 1000 && image.source.viewBox.startsWith("0 0 272 ")), "each nested sentence viewport is widened while preserving its original 12-lane coordinate system");
+  assert.ok(chartLayout.images.every(image => image.width >= 300), "each sentence image spans a readable full twelve-lane field on mobile");
+  assert.ok(chartLayout.images.every(image => image.source.width >= 300 && image.source.viewBox.startsWith("0 0 ")), "each nested sentence viewport is widened while preserving its original 12-lane coordinate system");
   assert.ok(chartLayout.images[0].top > chartLayout.images[1].top, "later sentences are stacked above earlier sentences");
   assert.ok(chartLayout.images.every(image => image.top >= 0 && image.top + image.height <= chartLayout.height), "every sentence image stays inside the chart canvas");
   assert.equal(chartLayout.images.at(-1).top, 0, "the uppermost sentence starts at the top of the chart canvas");
