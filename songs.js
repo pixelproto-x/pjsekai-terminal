@@ -570,16 +570,37 @@ async function mountChartSvg(svgText, target, requestId) {
   stack.style.cssText = "position:absolute;left:0;top:0;width:" + chartWidth + "px;height:" + chartHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   target.replaceChildren(stack);
 
-  const verticalSvg = serializer.serializeToString(root);
-  const url = URL.createObjectURL(new Blob([verticalSvg], { type: "image/svg+xml;charset=utf-8" }));
-  chartTileObjectUrls.push(url);
-  const image = new Image();
-  image.alt = "完整 12 軌道歌曲譜面";
-  image.draggable = false;
-  image.decoding = "async";
-  image.src = url;
-  image.style.cssText = "display:block;width:" + chartWidth + "px;height:" + chartHeight + "px;max-width:none;";
-  stack.append(image);
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index].cloneNode(true);
+    const segmentHeight = segmentHeights[index];
+    cursor -= segmentHeight;
+    const segmentTop = cursor;
+    cursor += sentenceJoinOverlap;
+    segment.setAttribute("x", "0");
+    segment.setAttribute("y", "0");
+
+    const segmentSvg = document.createElementNS(svgNS, "svg");
+    segmentSvg.setAttribute("xmlns", svgNS);
+    segmentSvg.setAttribute("width", String(chartWidth));
+    segmentSvg.setAttribute("height", String(segmentHeight));
+    segmentSvg.setAttribute("viewBox", [0, 0, chartWidth, segmentHeight].join(" "));
+    if (defs) segmentSvg.append(defs.cloneNode(true));
+    segmentSvg.append(segment);
+    const segmentText = serializer.serializeToString(segmentSvg);
+    const url = URL.createObjectURL(new Blob([segmentText], { type: "image/svg+xml;charset=utf-8" }));
+    chartTileObjectUrls.push(url);
+
+    const image = new Image();
+    image.alt = "歌曲譜面第 " + (index + 1) + " 段";
+    image.draggable = false;
+    image.decoding = "async";
+    image.loading = "lazy";
+    image.dataset.chartSegmentIndex = String(index);
+    image.dataset.chartSegmentTop = String(segmentTop);
+    image.src = url;
+    image.style.cssText = "position:absolute;left:0;top:" + segmentTop + "px;display:block;width:" + chartWidth + "px;height:" + segmentHeight + "px;max-width:none;user-select:none;-webkit-user-drag:none;";
+    stack.append(image);
+  }
   console.info("[PJSK chart performance]", {
     bytes: new TextEncoder().encode(svgText).length,
     rasterWidth: width,
@@ -587,7 +608,7 @@ async function mountChartSvg(svgText, target, requestId) {
     segmentCount: segments.length,
     embeddedAssets: assets.length,
     setupMs: Math.round(performance.now() - startedAt),
-    renderMode: segments.length > 1 ? "vertical-12-lane-svg-chart" : "single-svg-image",
+    renderMode: segments.length > 1 ? "vertical-12-lane-svg-chart-lazy-segments" : "single-svg-image",
   });
   return true;
 }
