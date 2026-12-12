@@ -174,7 +174,7 @@ try {
   let previousScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-image")).transform).a);
   let largestFrameRatio = 1;
   for (let step = 1; step <= 16; step++) {
-    const distance = 160 + step * 80;
+    const distance = 160 + step * 75;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
       { id: 3, x: midpoint.x - distance / 2, y: midpoint.y, radiusX: 2, radiusY: 2, force: 1 },
       { id: 4, x: midpoint.x + distance / 2, y: midpoint.y, radiusX: 2, radiusY: 2, force: 1 }
