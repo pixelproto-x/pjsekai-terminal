@@ -59,6 +59,8 @@ try {
   assert.equal(chartLayout.images.length, 2, "both chart sentences must be retained");
   assert.ok(chartLayout.images.every(image => image.width >= 1000), "each sentence spans a readable full twelve-lane field");
   assert.ok(chartLayout.images[0].top > chartLayout.images[1].top, "later sentences are stacked above earlier sentences");
+  assert.ok(chartLayout.images.every(image => image.top >= 0 && image.top + image.height <= chartLayout.height), "every sentence image stays inside the chart canvas");
+  assert.equal(chartLayout.images.at(-1).top, 0, "the uppermost sentence starts at the top of the chart canvas");
   assert.ok(chartLayout.images.every(image => image.loading === "lazy"), "off-screen sentence images are lazy-loaded");
   assert.ok(chartLayout.height > chartLayout.images[0].height, "the complete chart remains vertically scrollable");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
