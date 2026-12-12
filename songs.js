@@ -886,6 +886,7 @@ $("#songRegion").addEventListener("change", () => {
   songsLoaded = false;
   loadSongs($("#songRegion").value);
   loadMvDatabase($("#songRegion").value);
+  if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
 });
 state.favorites = new Set(readStorage(STORAGE.favorites, []));
 
