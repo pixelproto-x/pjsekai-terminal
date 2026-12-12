@@ -492,29 +492,47 @@ async function loadSongSearchAliases() {
   const activeRegion = $("#songRegion").value;
   songSearchAliasPromise = (async () => {
     const regions = Object.keys(DATA_REPOS);
-    const cached = await readSongCache("search-aliases-v2");
-    let catalogues = cached && Array.isArray(cached.songs) &&
-      cached.songs.length === regions.length &&
-      cached.songs.every(item => regions.includes(item?.region) && Array.isArray(item.songs)) &&
-      Date.now() - Number(cached.savedAt || 0) < SONG_CACHE_TTL ? cached.songs : null;
-
-    if (!catalogues) {
-      const results = await Promise.all(regions.map(async region => {
-        const response = await fetch("https://sekai-world.github.io/" + DATA_REPOS[region] + "/musics.json", {
-          cache: "force-cache", signal: AbortSignal.timeout(15000)
-        });
-        if (!response.ok) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料暫時無法載入");
-        const songs = await response.json();
-        if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
-        return { region, songs };
-      }));
-      catalogues = results;
-      await writeSongCache("search-aliases-v2", catalogues, []);
+    const locales = { jp: "ja", tw: "zh-TW", en: "en", kr: "ko", cn: "zh-CN" };
+    const cached = await readSongCache("search-aliases-v3");
+    let catalogues = null;
+    let titleDictionaries = null;
+    if (cached && Array.isArray(cached.songs) && cached.songs.length === regions.length &&
+        cached.songs.every(item => regions.includes(item?.region) && Array.isArray(item.songs)) &&
+        Array.isArray(cached.charts) && cached.charts.length === regions.length &&
+        cached.charts.every(item => regions.includes(item?.region) && item.titles && typeof item.titles === "object") &&
+        Date.now() - Number(cached.savedAt || 0) < SONG_CACHE_TTL) {
+      catalogues = cached.songs;
+      titleDictionaries = cached.charts;
+    } else {
+      const [catalogueResults, dictionaryResults] = await Promise.all([
+        Promise.all(regions.map(async region => {
+          const response = await fetch("https://sekai-world.github.io/" + DATA_REPOS[region] + "/musics.json", {
+            cache: "force-cache", signal: AbortSignal.timeout(15000)
+          });
+          if (!response.ok) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料暫時無法載入");
+          const songs = await response.json();
+          if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
+          return { region, songs };
+        })),
+        Promise.all(regions.map(async region => {
+          const response = await fetch("https://raw.githubusercontent.com/Sekai-World/sekai-i18n/main/" +
+            locales[region] + "/music_titles.json", {
+              cache: "force-cache", signal: AbortSignal.timeout(15000)
+            });
+          if (!response.ok) throw new Error(REGION_NAMES[region] + "歌曲名稱索引暫時無法載入");
+          const titles = await response.json();
+          if (!titles || typeof titles !== "object" || Array.isArray(titles)) {
+            throw new Error(REGION_NAMES[region] + "歌曲名稱索引格式不正確");
+          }
+          return { region, titles };
+        }))
+      ]);
+      catalogues = catalogueResults;
+      titleDictionaries = dictionaryResults;
+      await writeSongCache("search-aliases-v3", catalogues, titleDictionaries);
     }
-
     if (activeRegion !== $("#songRegion").value) return false;
-
-    const regionalIndex = buildRegionalSongTitleIndex(catalogues);
+    const regionalIndex = buildRegionalSongTitleIndex(catalogues, titleDictionaries);
     const aliases = new Map();
     for (const [bundle, entry] of regionalIndex) {
       const values = new Set();
@@ -524,7 +542,6 @@ async function loadSongSearchAliases() {
       }
       aliases.set(bundle, values);
     }
-
     state.regionalTitlesByBundle = regionalIndex;
     state.searchAliasesByBundle = aliases;
     state.searchAliasesReady = true;
