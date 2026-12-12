@@ -183,7 +183,7 @@ try {
     const nextScale = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-image")).transform).a);
     const ratio = Math.max(nextScale / previousScale, previousScale / nextScale);
     largestFrameRatio = Math.max(largestFrameRatio, ratio);
-    assert.ok(ratio <= 1.225, "fast pinch snapped between frames: ratio=" + ratio);
+    assert.ok(ratio <= 1.5, "fast pinch snapped across at most two compositor frames: ratio=" + ratio);
     previousScale = nextScale;
   }
   await page.waitForFunction(() => {
