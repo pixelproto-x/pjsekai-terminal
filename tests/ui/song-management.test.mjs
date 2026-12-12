@@ -29,12 +29,13 @@ assert.match(js, /sekai-master-db-kr-diff/, "Korean server data source is config
 assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data source is configured");
 assert.match(js, /loadSongSearchAliases/, "song search loads multilingual title aliases from the five regional catalogues");
 assert.match(js, /assetbundleName/, "cross-region song aliases are joined by the verified unique jacket asset key");
-assert.match(js, /music_titles\\.json/, "localized song-title dictionaries are loaded for all five search languages");
+assert.ok(js.includes("music_titles.json"), "localized song-title dictionaries are loaded for all five search languages");
 assert.match(js, /search-aliases-v3/, "regional catalogues and localized title dictionaries share a versioned cache");
 assert.match(js, /search-aliases-v3/, "multilingual aliases are cached in IndexedDB");
 assert.match(js, /normalizeSongSearchText/, "song search normalizes Unicode and common Traditional/Japanese character variants");
 assert.match(js, /titleAliases/, "search matches translated titles while displaying the selected server's song record");
-assert.match(js, /localizedTitlesByRegion/, "localized title dictionaries are search aliases and do not replace server display titles");
+const regionalTitleIndex = await readFile(new URL("../../src/songs/regional-title-index.mjs", import.meta.url), "utf8");
+assert.match(regionalTitleIndex, /localizedTitlesByRegion/, "localized title dictionaries are search aliases and do not replace server display titles");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
 assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
