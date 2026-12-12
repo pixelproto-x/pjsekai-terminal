@@ -60,3 +60,28 @@ test("ignores malformed catalogues, dictionaries and songs without a shared iden
   ]);
   assert.equal(index.size, 0);
 });
+
+
+test("rejects null, empty, false and zero IDs and ignores full-length duplicate bundles", () => {
+  const index = buildRegionalSongTitleIndex([
+    { region: "jp", songs: [
+      { id: null, assetbundleName: "jacket_s_000", title: "bad null" },
+      { id: "", assetbundleName: "jacket_s_001", title: "bad empty" },
+      { id: false, assetbundleName: "jacket_s_002", title: "bad false" },
+      { id: 0, assetbundleName: "jacket_s_003", title: "bad zero" },
+      { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" },
+      { id: 111, assetbundleName: "jacket_s_111", title: "full length", isFullLength: true },
+      { id: 112, assetbundleName: "jacket_s_112", title: "first valid title" },
+      { id: 113, assetbundleName: "jacket_s_112", title: "" },
+    ] },
+  ], [
+    { region: "tw", titles: { "0": "must not map", "": "must not map", "110": "千本櫻" } },
+  ]);
+  assert.equal(index.has("jacket_s_000"), false);
+  assert.equal(index.has("jacket_s_001"), false);
+  assert.equal(index.has("jacket_s_002"), false);
+  assert.equal(index.has("jacket_s_003"), false);
+  assert.equal(index.has("jacket_s_111"), false);
+  assert.equal(index.get("jacket_s_112").titlesByRegion.jp.title, "first valid title");
+  assert.equal(index.get("jacket_s_110").localizedTitlesByRegion.tw, "千本櫻");
+});
