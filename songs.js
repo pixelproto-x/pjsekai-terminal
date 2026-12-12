@@ -570,6 +570,9 @@ async function mountChartSvg(svgText, target, requestId) {
   stack.style.cssText = "position:absolute;left:0;top:0;width:" + chartWidth + "px;height:" + chartHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   target.replaceChildren(stack);
 
+  // The previous pass consumed the layout cursor while assigning the
+  // nested SVG sentence coordinates. Start a fresh cursor for image placement.
+  cursor = chartHeight;
   for (let index = 0; index < segments.length; index++) {
     const segment = segments[index].cloneNode(true);
     const segmentHeight = segmentHeights[index];
