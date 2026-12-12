@@ -91,7 +91,7 @@ try {
     const node = document.querySelector("#songChartContent .song-chart-image");
     const r = wrap.getBoundingClientRect();
     const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
-    return { left: r.left, top: r.top, scale: m.a, x: m.e, y: m.f, minScale: 0.08, maxScale: 6 };
+    return { left: r.left, top: r.top, scale: m.a, x: m.e, y: m.f, minScale: Math.min(0.08, m.a), maxScale: 6 };
   });
   const anchor = { x: (midpoint.x - initial.left - initial.x) / initial.scale, y: (midpoint.y - initial.top - initial.y) / initial.scale };
 
