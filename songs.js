@@ -28,7 +28,7 @@ function decodePlaylist(value) { return JSON.parse(new TextDecoder().decode(Uint
 async function copyPlaylistLink(url){try{await navigator.clipboard.writeText(url);window.PJSEKAI?.toast("歌單分享連結已複製")}catch{const input=document.createElement("textarea");input.value=url;input.style.position="fixed";input.style.opacity="0";document.body.append(input);input.select();const ok=document.execCommand("copy");input.remove();window.PJSEKAI?.toast(ok?"歌單分享連結已複製":"無法複製分享連結")}}
 function applySharedPlaylist(region) {
   if (!sharedPlaylist || sharedPlaylistApplied || sharedPlaylist.region !== region) return;
-  const ids = [...new Set(sharedPlaylist.songIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number).filter(id => state.songs.some(song => Number(song.id) === id)))];
+  const ids = [...new Set(sharedPlaylist.songIds.filter(id => isValidSongId(id)).map(Number).filter(id => state.songs.some(song => Number(song.id) === id)))];
   if (!ids.length) { sharedPlaylistApplied = true; window.PJSEKAI?.toast("分享歌單沒有目前伺服器可用的歌曲"); return; }
   if (!window.confirm("要將分享歌單「" + String(sharedPlaylist.name || "未命名歌單").slice(0, 32) + "」加入我的歌單嗎？")) { sharedPlaylistApplied = true; return; }
   const base = ("分享 " + String(sharedPlaylist.name || "歌單")).slice(0, 32);
@@ -119,6 +119,12 @@ function escapeHTML(value) {
 }
 function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
+}
+function isValidSongId(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") return false;
+  if (typeof value !== "number" && typeof value !== "string") return false;
+  if (typeof value === "string" && !/^\\d+$/.test(value.trim())) return false;
+  return Number.isSafeInteger(Number(value)) && Number(value) > 0;
 }
 function createTimeoutSignal(ms) {
   if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
@@ -857,12 +863,12 @@ function setFilter(filter) {
 function applySongCatalogue(songs, charts, { applyShared = true } = {}) {
   const now = Date.now();
   state.songs = songs.filter(song => song && song.title && !song.isFullLength &&
-    song.id !== null && song.id !== undefined && song.id !== "" && Number.isSafeInteger(Number(song.id)) && Number(song.id) > 0 &&
+    isValidSongId(song.id) &&
     song.publishedAt !== null && song.publishedAt !== undefined && song.publishedAt !== "" &&
     Number.isFinite(Number(song.publishedAt)) && Number(song.publishedAt) <= now);
   const availableSongIds = new Set(state.songs.map((song) => Number(song.id)));
   state.difficulties = charts.filter((chart) =>
-    availableSongIds.has(Number(chart.musicId)) && chart.musicDifficulty
+    isValidSongId(chart.musicId) && availableSongIds.has(Number(chart.musicId)) && chart.musicDifficulty
   );
   indexCharts(state.difficulties);
   songsLoaded = true;
@@ -920,7 +926,7 @@ try {
   if (encodedPlaylist) {
     const payload = decodePlaylist(encodedPlaylist);
     if (payload && DATA_REPOS[payload.region] && Array.isArray(payload.songIds) && payload.songIds.length <= 1000) {
-      sharedPlaylist = { name: String(payload.name || "分享歌單").slice(0, 32), songIds: payload.songIds, region: payload.region };
+      sharedPlaylist = { name: String(payload.name || "分享歌單").slice(0, 32), songIds: payload.songIds.filter(isValidSongId), region: payload.region };
       $("#songRegion").value = payload.region;
     }
   }
@@ -931,13 +937,13 @@ catch { $("#songSearch").value = ""; }
 $("#songDifficulty").value = savedSongView.difficulty || "";
 $("#songLevel").value = savedSongView.level || "";
 $("#songSort").value = savedSongView.sort || "title";
-state.playlistFilterIds = Array.isArray(savedSongView.playlistFilterIds) ? new Set(savedSongView.playlistFilterIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number)) : null;
+state.playlistFilterIds = Array.isArray(savedSongView.playlistFilterIds) ? new Set(savedSongView.playlistFilterIds.filter(id => isValidSongId(id)).map(Number)) : null;
 state.filter = ["all", "favorites"].includes(savedSongView.filter)
   ? savedSongView.filter
   : savedSongView.filter === "playlist" && state.playlistFilterIds
     ? "playlist"
     : "all";
-state.randomId = savedSongView.randomId !== null && savedSongView.randomId !== undefined && savedSongView.randomId !== "" && Number.isSafeInteger(Number(savedSongView.randomId)) && Number(savedSongView.randomId) > 0 ? Number(savedSongView.randomId) : null;
+state.randomId = isValidSongId(savedSongView.randomId) ? Number(savedSongView.randomId) : null;
 syncSongFilterButtons();
 window.PJSEKAI?.syncServerSelect?.($("#songRegion"));
 $("#songRegion").addEventListener("change", () => {
@@ -953,9 +959,9 @@ $("#songRegion").addEventListener("change", () => {
   if (!state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
 });
 const storedFavorites = readStorage(STORAGE.favorites, []);
-state.favorites = new Set(Array.isArray(storedFavorites) ? storedFavorites.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number) : []);
+state.favorites = new Set(Array.isArray(storedFavorites) ? storedFavorites.filter(id => isValidSongId(id)).map(Number) : []);
 const storedPlaylists = readStorage(STORAGE.playlists, []);
-state.playlists = Array.isArray(storedPlaylists) ? storedPlaylists.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.name === "string" && Array.isArray(item.songIds)).map(item => ({ name: item.name.slice(0,32), songIds: [...new Set(item.songIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number))] })) : [];
+state.playlists = Array.isArray(storedPlaylists) ? storedPlaylists.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.name === "string" && Array.isArray(item.songIds)).map(item => ({ name: item.name.slice(0,32), songIds: [...new Set(item.songIds.filter(id => isValidSongId(id)).map(Number))] })) : [];
 
 $("#songSearch").addEventListener("input", () => {
   try { sessionStorage.setItem("pjskSongSearchSession", $("#songSearch").value); } catch {}
@@ -1073,9 +1079,9 @@ $("#songPlaylistList").addEventListener("click", (event) => {
 });
 window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   const cloudFavorites = readStorage(STORAGE.favorites, []);
-  state.favorites = new Set(Array.isArray(cloudFavorites) ? cloudFavorites.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number) : []);
+  state.favorites = new Set(Array.isArray(cloudFavorites) ? cloudFavorites.filter(id => isValidSongId(id)).map(Number) : []);
   const cloudPlaylists = readStorage(STORAGE.playlists, []);
-  state.playlists = Array.isArray(cloudPlaylists) ? cloudPlaylists.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.name === "string" && Array.isArray(item.songIds)).map(item => ({ name: item.name.slice(0,32), songIds: [...new Set(item.songIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number))] })) : [];
+  state.playlists = Array.isArray(cloudPlaylists) ? cloudPlaylists.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.name === "string" && Array.isArray(item.songIds)).map(item => ({ name: item.name.slice(0,32), songIds: [...new Set(item.songIds.filter(id => isValidSongId(id)).map(Number))] })) : [];
   const requestedRegion = readStorage("pjskSongRegion", "tw");
   const cloudRegion = Object.hasOwn(DATA_REPOS, requestedRegion) ? requestedRegion : "tw";
   const rawCloudView = readStorage(SONG_VIEW_KEY, {});
@@ -1083,13 +1089,13 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
   $("#songDifficulty").value = cloudView.difficulty || "";
   $("#songLevel").value = cloudView.level || "";
   $("#songSort").value = cloudView.sort || "title";
-  state.playlistFilterIds = Array.isArray(cloudView.playlistFilterIds) ? new Set(cloudView.playlistFilterIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number)) : null;
+  state.playlistFilterIds = Array.isArray(cloudView.playlistFilterIds) ? new Set(cloudView.playlistFilterIds.filter(id => isValidSongId(id)).map(Number)) : null;
   state.filter = ["all", "favorites"].includes(cloudView.filter)
     ? cloudView.filter
     : cloudView.filter === "playlist" && state.playlistFilterIds
       ? "playlist"
       : "all";
-  state.randomId = cloudView.randomId !== null && cloudView.randomId !== undefined && cloudView.randomId !== "" && Number.isSafeInteger(Number(cloudView.randomId)) && Number(cloudView.randomId) > 0 ? Number(cloudView.randomId) : null;
+  state.randomId = isValidSongId(cloudView.randomId) ? Number(cloudView.randomId) : null;
   syncSongFilterButtons();
   if (cloudRegion !== $("#songRegion").value) {
     $("#songRegion").value = cloudRegion;
