@@ -3,17 +3,16 @@ import assert from "node:assert/strict";
 import { buildRegionalSongTitleIndex } from "../../src/songs/regional-title-index.mjs";
 
 const catalogues = [
-  { region: "jp", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
-  { region: "tw", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
+  { region: "jp", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" }] },
+  { region: "tw", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" }] },
   { region: "en", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ROKI", pronunciation: "roki" }] },
   { region: "kr", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
   { region: "cn", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
 ];
 
-test("keeps each server's own in-game title under the shared song identity", () => {
+test("keeps each server's own master-data title under the shared song identity", () => {
   const index = buildRegionalSongTitleIndex(catalogues);
   const entry = index.get("jacket_s_002");
-
   assert.deepEqual(Object.keys(entry.titlesByRegion).sort(), ["cn", "en", "jp", "kr", "tw"]);
   assert.equal(entry.titlesByRegion.jp.title, "ロキ");
   assert.equal(entry.titlesByRegion.tw.title, "ロキ");
@@ -24,20 +23,40 @@ test("keeps each server's own in-game title under the shared song identity", () 
   assert.ok(entry.aliases.has("ロキ"));
 });
 
+test("resolves localized dictionary titles through JP IDs and shared bundle identity", () => {
+  const index = buildRegionalSongTitleIndex(catalogues, [
+    { region: "tw", titles: { "110": "千本櫻", "2": "ROKI" } },
+    { region: "en", titles: { "110": "Thousands of Cherry Trees" } },
+    { region: "kr", titles: { "110": "천본앵" } },
+    { region: "cn", titles: { "110": "千本樱" } },
+  ]);
+  const song = index.get("jacket_s_110");
+  assert.ok(song.aliases.has("千本櫻"));
+  assert.ok(song.aliases.has("Thousands of Cherry Trees"));
+  assert.ok(song.aliases.has("천본앵"));
+  assert.ok(song.aliases.has("千本樱"));
+  assert.equal(song.localizedTitlesByRegion.tw, "千本櫻");
+  assert.equal(song.titlesByRegion.tw.title, "千本桜", "search aliases do not overwrite the selected server master title");
+  assert.equal(index.get("jacket_s_002").localizedTitlesByRegion.tw, "ROKI");
+});
+
 test("matches shared songs by asset bundle identity rather than regional numeric IDs", () => {
   const index = buildRegionalSongTitleIndex([
     { region: "jp", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ" }] },
     { region: "en", songs: [{ id: 9002, assetbundleName: "jacket_s_002", title: "ROKI" }] },
   ]);
-
   assert.equal(index.size, 1);
   assert.deepEqual(Object.keys(index.get("jacket_s_002").titlesByRegion).sort(), ["en", "jp"]);
 });
 
-test("ignores malformed catalogues and songs without a shared identity", () => {
+test("ignores malformed catalogues, dictionaries and songs without a shared identity", () => {
   const index = buildRegionalSongTitleIndex([
     null,
     { region: "tw", songs: [{ id: 1, title: "missing bundle" }, null] },
+  ], [
+    null,
+    { region: "tw", titles: ["not", "an", "object"] },
+    { region: "tw", titles: { "1": "unmapped title" } },
   ]);
   assert.equal(index.size, 0);
 });
