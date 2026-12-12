@@ -46,20 +46,18 @@ try {
       mode: stack?.dataset.chartRenderMode,
       width: Number(stack?.dataset.chartRasterWidth),
       height: Number(stack?.dataset.chartRasterHeight),
-      images: images.map(image => ({
-        index: Number(image.dataset.chartSegmentIndex),
-        top: Number(image.dataset.chartSegmentTop),
-        width: image.naturalWidth || image.width,
-        height: image.naturalHeight || image.height,
-        loading: image.loading,
-        source: (() => {
-          const request = new XMLHttpRequest();
-          request.open("GET", image.src, false);
-          request.send();
-          const doc = new DOMParser().parseFromString(request.responseText, "image/svg+xml");
-          const panel = doc.documentElement.querySelector("svg");
-          return { width: Number(panel?.getAttribute("width")), viewBox: panel?.getAttribute("viewBox") };
-        })()
+      images: await Promise.all(images.map(async image => {
+        const sourceText = await fetch(image.src).then(response => response.text());
+        const doc = new DOMParser().parseFromString(sourceText, "image/svg+xml");
+        const panel = doc.documentElement.querySelector("svg");
+        return {
+          index: Number(image.dataset.chartSegmentIndex),
+          top: Number(image.dataset.chartSegmentTop),
+          width: image.naturalWidth || image.width,
+          height: image.naturalHeight || image.height,
+          loading: image.loading,
+          source: { width: Number(panel?.getAttribute("width")), viewBox: panel?.getAttribute("viewBox") }
+        };
       }))
     };
   });
