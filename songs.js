@@ -13,10 +13,9 @@ let loadVersion = 0;
 const STORAGE = {
   favorites: "pjskSongFavorites",
   playlists: "pjskSongPlaylists",
-  playHistory: "pjskSongPlayHistoryV1",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), regionalTitlesByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), regionalTitlesByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
@@ -151,31 +150,24 @@ async function fetchChartSvg(musicId, difficulty) {
 
 const chartViewportState = {
   scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6,
-  x: 0, y: 0, displayScale: 1, displayX: 0, displayY: 0,
-  pointers: new Map(), pinchDistance: 0, pinchScale: 1,
-  pinchAnchor: null, dragging: false, lastPoint: null,
-  svgWidth: 0, svgHeight: 0, wrapLeft: 0, wrapTop: 0, frameId: 0
+  x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1,
+  pinchAnchor: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0
 };
 function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
     content: $("#songChartContent", chartViewerModal),
     svg: $("#songChartContent > .song-chart-image", chartViewerModal),
-    zoom: $("#songChartZoom", chartViewerModal),
   };
 }
 function updateChartViewport() {
   if (!chartViewerModal || chartViewerModal.hidden) return;
-  const { svg, zoom } = chartViewportElements();
+  const { svg } = chartViewportElements();
   if (!svg) return;
   const state = chartViewportState;
   // Apply the target transform in the same frame as the input event.
   // No easing/RAF catch-up: wheel and pinch must track the user's fingers.
-  state.displayScale = state.scale;
-  state.displayX = state.x;
-  state.displayY = state.y;
   svg.style.transform = "translate3d(" + state.x + "px," + state.y + "px,0) scale(" + state.scale + ")";
-  if (zoom) zoom.textContent = Math.round(state.scale * 100) + "%";
 }
 function fitChartToViewport() {
   const { wrap, content, svg } = chartViewportElements();
@@ -186,8 +178,6 @@ function fitChartToViewport() {
   chartViewportState.svgWidth = width;
   chartViewportState.svgHeight = height;
   const rect = wrap.getBoundingClientRect();
-  chartViewportState.wrapLeft = rect.left;
-  chartViewportState.wrapTop = rect.top;
   const availableWidth = Math.max(80, wrap.clientWidth - 24);
   const fitScale = Math.min(1, availableWidth / width);
   chartViewportState.fitScale = fitScale;
@@ -235,9 +225,7 @@ function setupChartViewport() {
   wrap.addEventListener("pointerdown", event => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const rect = wrap.getBoundingClientRect();
-    chartViewportState.wrapLeft = rect.left;
-    chartViewportState.wrapTop = rect.top;
-    event.preventDefault();
+        event.preventDefault();
     wrap.setPointerCapture?.(event.pointerId);
     chartViewportState.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (chartViewportState.pointers.size === 1) {
@@ -510,11 +498,7 @@ function indexCharts(charts) {
     grouped.get(key).push(chart);
   }
   const order = ["easy", "normal", "hard", "expert", "master", "append"];
-  state.maxLevelBySong = new Map();
-  for (const [songId, entries] of grouped) {
-    entries.sort((a, b) => order.indexOf(a.musicDifficulty) - order.indexOf(b.musicDifficulty));
-    state.maxLevelBySong.set(songId, entries.reduce((max, chart) => Math.max(max, Number(chart.playLevel) || 0), 0));
-  }
+  for (const entries of grouped.values()) entries.sort((a, b) => order.indexOf(a.musicDifficulty) - order.indexOf(b.musicDifficulty));
   state.chartsBySong = grouped;
 }
 function updateOverview() {
@@ -1122,7 +1106,6 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
     if (!songsLoaded) loadSongs(cloudRegion).then(() => loadMvDatabase(cloudRegion));
     else loadMvDatabase(cloudRegion);
     if (!state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
-    if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
     if (songsLoaded) renderSongs();
   }
 } };
