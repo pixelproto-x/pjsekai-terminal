@@ -22,7 +22,7 @@ try {
   await page.route("**/api/chart/**", route =>
     route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "TEST_SVG_FALLBACK" }) }));
   await page.route("**/api/chart-svg/1/expert", route =>
-    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="2120" height="650" viewBox="0 0 2120 650"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#eee"/></linearGradient></defs><rect width="720" height="900" fill="#fff"/><svg x="40" y="32" width="1020" height="420" viewBox="0 0 272 420"><rect width="272" height="420" fill="url(#g)"/><path d="M40 0V420 M80 0V420 M120 0V420 M160 0V420 M200 0V420 M240 0V420" stroke="#aaa"/><circle cx="120" cy="320" r="12" fill="#8de5d0"/></svg><svg x="1120" y="32" width="1020" height="520" viewBox="0 0 272 520"><rect width="272" height="520" fill="url(#g)"/><path d="M40 0V520 M80 0V520 M120 0V520 M160 0V520 M200 0V520 M240 0V520" stroke="#aaa"/><circle cx="160" cy="120" r="12" fill="#f08ab8"/></svg></svg>' }));
+    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="2120" height="650" viewBox="0 0 2120 650"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#eee"/></linearGradient></defs><rect width="720" height="900" fill="#fff"/><svg x="40" y="32" width="272" height="420" viewBox="0 0 272 420"><rect width="272" height="420" fill="url(#g)"/><path d="M40 0V420 M80 0V420 M120 0V420 M160 0V420 M200 0V420 M240 0V420" stroke="#aaa"/><circle cx="120" cy="320" r="12" fill="#8de5d0"/></svg><svg x="1120" y="32" width="272" height="520" viewBox="0 0 272 520"><rect width="272" height="520" fill="url(#g)"/><path d="M40 0V520 M80 0V520 M120 0V520 M160 0V520 M200 0V520 M240 0V520" stroke="#aaa"/><circle cx="160" cy="120" r="12" fill="#f08ab8"/></svg></svg>' }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -51,13 +51,22 @@ try {
         top: Number(image.dataset.chartSegmentTop),
         width: image.naturalWidth || image.width,
         height: image.naturalHeight || image.height,
-        loading: image.loading
+        loading: image.loading,
+        source: (() => {
+          const request = new XMLHttpRequest();
+          request.open("GET", image.src, false);
+          request.send();
+          const doc = new DOMParser().parseFromString(request.responseText, "image/svg+xml");
+          const panel = doc.documentElement.querySelector("svg");
+          return { width: Number(panel?.getAttribute("width")), viewBox: panel?.getAttribute("viewBox") };
+        })()
       }))
     };
   });
   assert.equal(chartLayout.mode, "vertical-12-lane-svg-chart-lazy-segments", "all sentence panels must form one vertical twelve-lane chart");
   assert.equal(chartLayout.images.length, 2, "both chart sentences must be retained");
-  assert.ok(chartLayout.images.every(image => image.width >= 1000), "each sentence spans a readable full twelve-lane field");
+  assert.ok(chartLayout.images.every(image => image.width >= 1000), "each sentence image spans a readable full twelve-lane field");
+  assert.ok(chartLayout.images.every(image => image.source.width >= 1000 && image.source.viewBox.startsWith("0 0 272 ")), "each nested sentence viewport is widened while preserving its original 12-lane coordinate system");
   assert.ok(chartLayout.images[0].top > chartLayout.images[1].top, "later sentences are stacked above earlier sentences");
   assert.ok(chartLayout.images.every(image => image.top >= 0 && image.top + image.height <= chartLayout.height), "every sentence image stays inside the chart canvas");
   assert.equal(chartLayout.images.at(-1).top, 0, "the uppermost sentence starts at the top of the chart canvas");
