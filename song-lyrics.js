@@ -195,12 +195,19 @@ function writeMachineTranslationCache(key, value) {
     localStorage.setItem(MACHINE_TRANSLATION_CACHE, JSON.stringify(cache));
   } catch {}
 }
+function createLyricsTimeoutSignal(ms) {
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  window.setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), ms);
+  return controller.signal;
+}
+
 async function translateWithOnlineService(sourceTexts, locale, sourceLocale) {
   const target = locale === "zh-CN" ? "zh-CN" : locale === "zh-TW" ? "zh-TW" : locale === "en-US" ? "en" : "ko";
   const source = sourceLocale === "zh-CN" ? "zh-CN" : "ja";
   const translateOne = async text => {
     const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(source) + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(text);
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    const response = await fetch(url, { cache: "no-store", signal: createLyricsTimeoutSignal(15000) });
     if (!response.ok) throw new Error("線上翻譯服務暫時無法使用（HTTP " + response.status + "）");
     const data = await response.json();
     const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("") : "";
