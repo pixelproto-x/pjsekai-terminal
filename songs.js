@@ -122,7 +122,7 @@ function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
 }
 function createTimeoutSignal(ms) {
-  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return createTimeoutSignal(ms);
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
   const controller = new AbortController();
   window.setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), ms);
   return controller.signal;
