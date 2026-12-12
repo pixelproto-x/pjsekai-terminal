@@ -35,7 +35,8 @@ assert.match(js, /search-aliases-v3/, "multilingual aliases are cached in Indexe
 assert.match(js, /normalizeSongSearchText/, "song search normalizes Unicode and common Traditional/Japanese character variants");
 assert.match(js, /titleAliases/, "search matches translated titles while displaying the selected server's song record");
 const regionalTitleIndex = await readFile(new URL("../../src/songs/regional-title-index.mjs", import.meta.url), "utf8");
-assert.match(regionalTitleIndex, /localizedTitlesByRegion/, "localized title dictionaries are search aliases and do not replace server display titles");
+assert.match(regionalTitleIndex, /entry\.aliases\.add\(title\)/, "localized title dictionaries are added to search aliases");
+assert.doesNotMatch(regionalTitleIndex, /localizedTitlesByRegion|titlesByRegion/, "unused per-region title payloads are not retained in memory");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
 assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
