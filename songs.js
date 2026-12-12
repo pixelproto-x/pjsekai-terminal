@@ -14,7 +14,7 @@ const STORAGE = {
   playHistory: "pjskSongPlayHistoryV1",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
@@ -477,8 +477,60 @@ function updateOverview() {
   $("#songFavoriteTotal").textContent = state.favorites.size.toLocaleString("zh-TW");
   $("#songPlaylistTotal").textContent = state.playlists.length.toLocaleString("zh-TW");
 }
+const SONG_SEARCH_VARIANTS = { "櫻":"桜", "樂":"楽", "國":"国", "學":"学", "體":"体", "會":"会", "發":"発", "氣":"気", "圖":"図", "關":"関", "應":"応", "變":"変", "鐵":"鉄", "廣":"広", "點":"点", "實":"実", "對":"対", "來":"来", "萬":"万", "與":"与", "龍":"竜", "戰":"戦", "聲":"声", "邊":"辺", "澤":"沢", "豐":"豊", "壓":"圧", "寫":"写", "畫":"画", "處":"処", "傳":"伝", "轉":"転", "續":"続", "讀":"読", "賣":"売", "買":"買", "驛":"駅", "劍":"剣", "藝":"芸", "證":"証", "團":"団", "權":"権", "惡":"悪", "從":"従", "區":"区", "兩":"両", "參":"参", "專":"専", "舊":"旧", "號":"号", "變":"変", "醫":"医", "險":"険", "隨":"随", "戀":"恋", "淚":"涙", "絲":"糸", "經":"経", "濟":"済", "濃":"濃", "淨":"浄", "濱":"浜", "圓":"円", "價":"価", "齒":"歯", "顏":"顔", "歡":"歓", "歲":"歳", "歲":"歳", "麵":"麺", "黃":"黄", "黑":"黒", "靑":"青", "綠":"緑", "黃":"黄" };
+function normalizeSongSearchText(value) {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase()
+    .replace(/[\\s\\p{P}\\p{S}]/gu, "")
+    .replace(/[\\u3400-\\u9fff]/g, char => SONG_SEARCH_VARIANTS[char] || char);
+}
+let songSearchAliasPromise = null;
+async function loadSongSearchAliases() {
+  if (state.searchAliasesReady) return true;
+  if (songSearchAliasPromise) return songSearchAliasPromise;
+  const activeRegion = $("#songRegion").value;
+  songSearchAliasPromise = (async () => {
+    const regions = Object.keys(DATA_REPOS);
+    const cached = await readSongCache("search-aliases-v1");
+    let catalogues = cached && Array.isArray(cached.songs) && cached.songs.length === regions.length &&
+      Date.now() - Number(cached.savedAt || 0) < SONG_CACHE_TTL ? cached.songs : null;
+    if (!catalogues) {
+      const results = await Promise.all(regions.map(async region => {
+        const response = await fetch("https://sekai-world.github.io/" + DATA_REPOS[region] + "/musics.json", {
+          cache: "force-cache", signal: AbortSignal.timeout(15000)
+        });
+        if (!response.ok) throw new Error("跨語言歌曲索引暫時無法載入");
+        const songs = await response.json();
+        if (!Array.isArray(songs)) throw new Error("跨語言歌曲索引格式不正確");
+        return songs;
+      }));
+      catalogues = results;
+      await writeSongCache("search-aliases-v1", catalogues, []);
+    }
+    if (activeRegion !== $("#songRegion").value) return false;
+    const aliases = new Map();
+    for (const catalogue of catalogues) {
+      for (const song of catalogue) {
+        const key = String(song.assetbundleName || "");
+        if (!key) continue;
+        if (!aliases.has(key)) aliases.set(key, new Set());
+        const values = aliases.get(key);
+        for (const value of [song.title, song.pronunciation]) {
+          const normalized = normalizeSongSearchText(value);
+          if (normalized) values.add(normalized);
+        }
+      }
+    }
+    state.searchAliasesByBundle = aliases;
+    state.searchAliasesReady = true;
+    return true;
+  })().catch(error => {
+    console.warn("[PJSK song search] multilingual aliases unavailable:", error);
+    return false;
+  }).finally(() => { songSearchAliasPromise = null; });
+  return songSearchAliasPromise;
+}
 function visibleSongs() {
-  const query = $("#songSearch").value.trim().toLocaleLowerCase();
+  const query = normalizeSongSearchText($("#songSearch").value.trim());
   const difficulty = $("#songDifficulty").value;
   const levelRange = $("#songLevel").value;
   const [minLevel, maxLevel] = levelRange ? levelRange.split("-").map(Number) : [0, 99];
@@ -488,7 +540,8 @@ function visibleSongs() {
       (!difficulty || chart.musicDifficulty === difficulty) &&
       (!levelRange || (Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel))
     );
-    const matchesQuery = !query || [song.title, song.lyricist, song.composer, song.arranger].some((value) => String(value || "").toLocaleLowerCase().includes(query));
+    const titleAliases = state.searchAliasesByBundle.get(String(song.assetbundleName || ""));
+    const matchesQuery = !query || [song.title, song.lyricist, song.composer, song.arranger, ...(titleAliases || [])].some((value) => normalizeSongSearchText(value).includes(query));
     const matchesDifficulty = !difficulty || charts.some((chart) => chart.musicDifficulty === difficulty);
     const matchesLevel = matchingCharts.length > 0;
     const matchesFavorite = state.filter !== "favorites" || state.favorites.has(song.id);
@@ -840,6 +893,9 @@ state.playlists = readStorage(STORAGE.playlists, []);
 
 $("#songSearch").addEventListener("input", () => {
   try { sessionStorage.setItem("pjskSongSearchSession", $("#songSearch").value); } catch {}
+  if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => {
+    if (ready && $("#songSearch").value.trim()) { renderedSongLimit = SONGS_PER_RENDER; renderSongs(); }
+  });
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     renderedSongLimit = SONGS_PER_RENDER;
