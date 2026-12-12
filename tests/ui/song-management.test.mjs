@@ -39,7 +39,8 @@ assert.match(regionalTitleIndex, /localizedTitlesByRegion/, "localized title dic
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
 assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
-assert.match(js, /fetchChartSvg\(song\.id, difficulty\)/, "song difficulty clicks request the external complete chart");
+assert.match(js, /fetchChartSvg\(chartMusicId, difficulty\)/, "song difficulty clicks request the Japanese-ID chart endpoint");
+assert.match(js, /titleEntry\?\.jpMusicId/, "regional song IDs are resolved to the Japanese chart ID before external lookup");
 assert.doesNotMatch(js, /chart-renderer\.js|pjsekai_scores_rs|renderProjectSekaiChart|fetchChartScore\(/, "the old local renderer and SUS-to-WASM path are removed");
 assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOverlap|renderChartSegment/, "the custom SVG segment rearrangement is removed");
 assert.match(js, /dataset\.chartRenderMode = "moesekai-complete-svg"/, "the upstream SVG is mounted as one complete image");
@@ -55,7 +56,8 @@ assert.match(js, /localStorage/, "personal data persists locally");
 assert.match(js, /window\.addEventListener\("pjsekai:pagechange"/, "song data loads only when the song page is opened");
 assert.doesNotMatch(js, /\nloadSongs\(\);\s*$/, "song data is not fetched unconditionally during startup");
 assert.match(js, /fetch\(dataRoot \+ "\/musics\.json", \{ signal: catalogueSignal \}\)/, "song catalogue uses normal browser HTTP caching with bounded requests");
-assert.doesNotMatch(js, /cache:\s*"no-cache"/, "song catalogue does not force network revalidation on every refresh");
+const catalogueLoader = js.slice(js.indexOf("async function loadSongs("), js.indexOf('const storedSongRegion'));
+assert.doesNotMatch(catalogueLoader, /cache:\s*"no-cache"/, "song catalogue does not force network revalidation on every refresh");
 assert.match(js, /maxLevelBySong/, "chart maximum levels are indexed once instead of recalculated during sorting");
 assert.match(js, /pjskSongViewV1/, "song filter preferences persist locally");
 assert.doesNotMatch(js, /search:\s*\$\("#songSearch"\)\.value/, "temporary song search text is not saved");
@@ -143,10 +145,9 @@ assert.match(lyricsAvailabilitySource, /label\.textContent = "沒有收錄歌詞
 assert.match(lyricsAvailabilitySource, /if \(!hasReadableLyrics\(doc, id\)\)/, "opening a lyric file validates that it contains readable lines for the same song");
 assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
 
-assert.match(js, /AbortSignal\.timeout\(15000\)/, "song catalogue requests cannot remain pending forever");
-
-assert.match(js, /AbortSignal\.timeout\(25000\)/, "external complete-chart requests have a finite timeout");
-assert.match(js, /const mvSignal = AbortSignal\.timeout\(15000\)/, "MV source requests have a finite timeout");
+assert.match(js, /createTimeoutSignal\(15000\)/, "song catalogue requests have a finite timeout with a browser fallback");
+assert.match(js, /createTimeoutSignal\(25000\)/, "external complete-chart requests have a finite timeout with a browser fallback");
+assert.match(js, /const mvSignal = createTimeoutSignal\(15000\)/, "MV source requests have a finite timeout with a browser fallback");
 
 const translatorSource = lyricsJs;
 assert.match(translatorSource, /translateWithOnlineService/, "lyrics use direct online translation without a browser AI model");
