@@ -102,88 +102,39 @@ function getCharts(songId) {
   return state.chartsBySong.get(Number(songId)) || [];
 }
 
-const SCORE_ASSET_REGIONS = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" };
+const CHART_SVG_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/";
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 let chartSvgObjectUrl = null;
-let chartTileObjectUrls = [];
-let chartTileObserver = null;
 const chartSpriteDataUrlCache = new Map();
-const chartScorePromises = new Map();
-const CHART_RENDERER_MODULE = "./chart-renderer.js?v=20261209-note-render-fallback-v11";
 
-async function fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion) {
-  const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/" + String(Number(musicId)) + "/" + difficulty;
-  try {
-    const response = await fetch(url, { cache: "force-cache", signal: AbortSignal.timeout(25000) });
-    if (!response.ok) return null;
-    const svgText = await response.text();
-    if (!svgText || !svgText.includes("<svg")) return null;
-    return {
-      svgText,
-      sourceType: "svg",
-      assetRegion: selectedAssetRegion,
-      assetHost: response.headers.get("x-chart-source-host") || "pjsk.moe",
-      url,
-    };
-  } catch {
-    return null;
+async function fetchChartSvg(musicId, difficulty) {
+  const url = CHART_SVG_API + String(Number(musicId)) + "/" + difficulty;
+  const response = await fetch(url, { cache: "force-cache", signal: AbortSignal.timeout(25000) });
+  if (!response.ok) {
+    let detail = "";
+    try { detail = (await response.json()).error || ""; } catch {}
+    throw new Error(response.status === 404
+      ? "這首歌目前沒有可用的完整譜面"
+      : "外部譜面服務暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
   }
+  const svgText = await response.text();
+  if (!svgText || !/<svg\b/i.test(svgText)) throw new Error("外部譜面服務回傳了無效的 SVG");
+  return svgText;
 }
 
-async function fetchChartScore(musicId, difficulty, region) {
-  const key = region + ":" + Number(musicId) + ":" + difficulty;
-  if (chartScorePromises.has(key)) return chartScorePromises.get(key);
-  const task = (async () => {
-    const selectedAssetRegion = SCORE_ASSET_REGIONS[region] || "jp";
-    const paddedMusicId = String(Number(musicId)).padStart(4, "0");
-    const url = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/" + selectedAssetRegion + "/" + paddedMusicId + "/" + difficulty;
-    let response;
-    try {
-      response = await fetch(url, { cache: "force-cache", signal: AbortSignal.timeout(12000) });
-    } catch {
-      const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
-      if (fallback) return fallback;
-      throw new Error("SUS 譜面來源連線失敗，而且 SVG 備援也無法取得");
-    }
-    if (!response.ok) {
-      const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
-      if (fallback) return fallback;
-      let detail = "";
-      try {
-        const payload = await response.json();
-        detail = payload.error === "CHART_NOT_FOUND"
-          ? "公開 SUS 鏡像與 SVG 備援都沒有這個難度的譜面"
-          : payload.error || "";
-      } catch {}
-      throw new Error("找不到這首歌的公開譜面檔。" + (detail ? "（" + detail + "）" : "（HTTP " + response.status + "）"));
-    }
-    const susText = await response.text();
-    if (!susText || (!susText.includes("#BPM") && !susText.includes("#00002"))) {
-      const fallback = await fetchChartSvgFallback(musicId, difficulty, selectedAssetRegion);
-      if (fallback) return fallback;
-      throw new Error("譜面來源回傳的內容不是有效的 SUS 檔");
-    }
-    return {
-      susText,
-      assetRegion: response.headers.get("x-chart-source-region") || selectedAssetRegion,
-      assetHost: response.headers.get("x-chart-source-host") || "",
-      url,
-    };
-  })().catch((error) => {
-    chartScorePromises.delete(key);
-    throw error;
-  });
-  chartScorePromises.set(key, task);
-  return task;
-}
-
-const chartViewportState = { scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6, x: 0, y: 0, displayScale: 1, displayX: 0, displayY: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1, pinchMidpoint: null, pinchAnchor: null, dragging: false, lastPoint: null, svgWidth: 0, svgHeight: 0, rasterScale: 1, wrapLeft: 0, wrapTop: 0, frameId: 0 };
+const chartViewportState = {
+  scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6,
+  x: 0, y: 0, displayScale: 1, displayX: 0, displayY: 0,
+  pointers: new Map(), pinchDistance: 0, pinchScale: 1,
+  pinchAnchor: null, dragging: false, lastPoint: null,
+  svgWidth: 0, svgHeight: 0, wrapLeft: 0, wrapTop: 0, frameId: 0
+};
 function chartViewportElements() {
   return {
     wrap: $("#songChartContentWrap", chartViewerModal),
     content: $("#songChartContent", chartViewerModal),
-    svg: $("#songChartContent > .song-chart-raster-stack", chartViewerModal),
+    svg: $("#songChartContent > .song-chart-image", chartViewerModal),
     zoom: $("#songChartZoom", chartViewerModal),
   };
 }
@@ -194,54 +145,33 @@ function updateChartViewport() {
     if (!chartViewerModal || chartViewerModal.hidden) return;
     const { svg, zoom } = chartViewportElements();
     if (!svg) return;
-
-    // Pointer events can arrive in large bursts when the user pinches quickly.
-    // Keep the target transform exact, but ease the compositor transform toward
-    // it with a bounded per-frame scale change so a fast gesture cannot snap.
     const state = chartViewportState;
-    const scaleRatio = state.scale / Math.max(0.0001, state.displayScale);
-    const boundedRatio = Math.max(0.82, Math.min(1.22, scaleRatio));
-    state.displayScale *= boundedRatio;
+    const ratio = state.scale / Math.max(0.0001, state.displayScale);
+    state.displayScale *= Math.max(0.82, Math.min(1.22, ratio));
     if (Math.abs(state.scale - state.displayScale) < 0.0008) state.displayScale = state.scale;
-
-    const positionEase = 0.42;
-    state.displayX += (state.x - state.displayX) * positionEase;
-    state.displayY += (state.y - state.displayY) * positionEase;
+    state.displayX += (state.x - state.displayX) * 0.42;
+    state.displayY += (state.y - state.displayY) * 0.42;
     if (Math.abs(state.x - state.displayX) < 0.08) state.displayX = state.x;
     if (Math.abs(state.y - state.displayY) < 0.08) state.displayY = state.y;
-
-    // Let the browser compositor move the already-decoded chart image layer.
-    // No canvas redraw or full-chart rasterization occurs during a gesture.
-    svg.style.transform = "translate3d(" + state.displayX + "px," + state.displayY + "px,0) scale(" + state.displayScale + ") scaleY(1.5)";
+    svg.style.transform = "translate3d(" + state.displayX + "px," + state.displayY + "px,0) scale(" + state.displayScale + ")";
     if (zoom) zoom.textContent = Math.round(state.displayScale * 100) + "%";
-
     if (Math.abs(state.scale - state.displayScale) >= 0.0008 ||
         Math.abs(state.x - state.displayX) >= 0.08 ||
-        Math.abs(state.y - state.displayY) >= 0.08) {
-      updateChartViewport();
-    }
+        Math.abs(state.y - state.displayY) >= 0.08) updateChartViewport();
   });
 }
 function fitChartToViewport() {
   const { wrap, content, svg } = chartViewportElements();
   if (!wrap || !content || !svg) return;
-  const viewBox = (svg.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
-  const width = Number(svg.dataset.chartRasterWidth) || Number(svg.getAttribute("width")) || viewBox[2] || svg.getBBox().width;
-  const height = Number(svg.dataset.chartRasterHeight) || Number(svg.getAttribute("height")) || viewBox[3] || svg.getBBox().height;
+  const width = Number(svg.dataset.chartWidth) || svg.naturalWidth;
+  const height = Number(svg.dataset.chartHeight) || svg.naturalHeight;
   if (!width || !height) return;
   chartViewportState.svgWidth = width;
   chartViewportState.svgHeight = height;
-  const wrapRect = wrap.getBoundingClientRect();
-  chartViewportState.wrapLeft = wrapRect.left;
-  chartViewportState.wrapTop = wrapRect.top;
-  svg.setAttribute("width", String(width));
-  svg.setAttribute("height", String(height));
-  svg.style.width = width + "px";
-  svg.style.height = height + "px";
-  const inset = 24;
-  const availableWidth = Math.max(80, wrap.clientWidth - inset);
-  // Fit every lane across the viewport first. Keep the full chart height
-  // navigable by dragging instead of shrinking it into an unreadable thumbnail.
+  const rect = wrap.getBoundingClientRect();
+  chartViewportState.wrapLeft = rect.left;
+  chartViewportState.wrapTop = rect.top;
+  const availableWidth = Math.max(80, wrap.clientWidth - 24);
   const fitScale = Math.min(1, availableWidth / width);
   chartViewportState.fitScale = fitScale;
   chartViewportState.minScale = Math.min(0.08, fitScale);
@@ -297,15 +227,10 @@ function setupChartViewport() {
       const points = [...chartViewportState.pointers.values()];
       chartViewportState.pinchDistance = Math.max(1, Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y));
       chartViewportState.pinchScale = chartViewportState.scale;
-      chartViewportState.pinchMidpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
-      const localX = chartViewportState.pinchMidpoint.x - chartViewportState.wrapLeft;
-      const localY = chartViewportState.pinchMidpoint.y - chartViewportState.wrapTop;
+      const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
       chartViewportState.pinchAnchor = {
-        // The rendered chart is additionally stretched 1.5x vertically.
-        // Convert the touch point using the actual rendered Y scale or the
-        // zoom center drifts vertically, most noticeably during fast pinches.
-        x: (localX - chartViewportState.x) / chartViewportState.scale,
-        y: (localY - chartViewportState.y) / (chartViewportState.scale * 1.5)
+        x: (midpoint.x - chartViewportState.wrapLeft - chartViewportState.x) / chartViewportState.scale,
+        y: (midpoint.y - chartViewportState.wrapTop - chartViewportState.y) / chartViewportState.scale
       };
     }
   });
@@ -319,19 +244,11 @@ function setupChartViewport() {
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
       const anchor = chartViewportState.pinchAnchor;
       if (anchor && chartViewportState.pinchDistance > 0) {
-        // Always derive from the gesture's initial distance and scale.
-        // Incremental updates drift when the scale hits min/max, causing
-        // both pinch-in and pinch-out to jump on the next pointer frame.
-        const scale = Math.max(
-          chartViewportState.minScale,
-          Math.min(chartViewportState.maxScale,
-            chartViewportState.pinchScale * distance / chartViewportState.pinchDistance)
-        );
-        const localX = midpoint.x - chartViewportState.wrapLeft;
-        const localY = midpoint.y - chartViewportState.wrapTop;
+        const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale,
+          chartViewportState.pinchScale * distance / chartViewportState.pinchDistance));
         chartViewportState.scale = scale;
-        chartViewportState.x = localX - anchor.x * scale;
-        chartViewportState.y = localY - anchor.y * scale * 1.5;
+        chartViewportState.x = midpoint.x - chartViewportState.wrapLeft - anchor.x * scale;
+        chartViewportState.y = midpoint.y - chartViewportState.wrapTop - anchor.y * scale;
         updateChartViewport();
       }
       return;
@@ -347,23 +264,20 @@ function setupChartViewport() {
     chartViewportState.pointers.delete(event.pointerId);
     if (chartViewportState.pointers.size < 2) {
       chartViewportState.pinchDistance = 0;
-      chartViewportState.pinchMidpoint = null;
       chartViewportState.pinchAnchor = null;
     }
     if (!chartViewportState.pointers.size) {
       chartViewportState.dragging = false;
       chartViewportState.lastPoint = null;
     } else {
-      const point = [...chartViewportState.pointers.values()][0];
-      chartViewportState.lastPoint = point;
+      chartViewportState.lastPoint = [...chartViewportState.pointers.values()][0];
     }
   };
   wrap.addEventListener("pointerup", endPointer);
   wrap.addEventListener("pointercancel", endPointer);
   window.addEventListener("resize", () => {
     if (!chartViewerModal || chartViewerModal.hidden) return;
-    const wasAtFit = Math.abs(chartViewportState.scale - chartViewportState.fitScale) < 0.015;
-    if (wasAtFit) requestAnimationFrame(fitChartToViewport);
+    if (Math.abs(chartViewportState.scale - chartViewportState.fitScale) < 0.015) requestAnimationFrame(fitChartToViewport);
   });
 }
 
@@ -381,25 +295,23 @@ function ensureChartViewerModal() {
       '</div>' +
     '</section>';
   document.body.append(chartViewerModal);
-  $(".song-chart-exit", chartViewerModal).addEventListener("click", (event) => {
+  $(".song-chart-exit", chartViewerModal).addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();
     closeChartViewer();
   });
   setupChartViewport();
-  chartViewerModal.addEventListener("click", (event) => {
+  chartViewerModal.addEventListener("click", event => {
     if (event.target === chartViewerModal) closeChartViewer();
   });
-  document.addEventListener("keydown", (event) => {
+  document.addEventListener("keydown", event => {
     if (event.key === "Escape" && chartViewerModal && !chartViewerModal.hidden) closeChartViewer();
   });
   return chartViewerModal;
 }
-
 function closeChartViewer() {
   if (!chartViewerModal || chartViewerModal.hidden || chartViewerModal.classList.contains("is-closing")) return;
   chartRenderRequest += 1;
-  releaseChartTiles();
   document.body.classList.remove("song-chart-open");
   const finish = () => {
     chartViewerModal?.removeEventListener("animationend", onEnd);
@@ -422,57 +334,21 @@ function closeChartViewer() {
   chartViewerModal.addEventListener("animationend", onEnd);
 }
 
-// Attribution retained in source (not displayed in the chart-only viewer): Moesekai (pjsk.moe).
-// Source metadata kept out of the UI: "Moesekai SVG 備援" and note-count metadata are intentionally not rendered in chart-only view.
-// Keep this renderer benchmarked against real high-density charts in browser CI.
-function releaseChartTiles() {
-  chartTileObserver?.disconnect();
-  chartTileObserver = null;
-  chartTileObjectUrls.forEach(url => URL.revokeObjectURL(url));
-  chartTileObjectUrls = [];
-}
-function createChartSegmentImage(item, requestId) {
-  if (requestId !== chartRenderRequest) return null;
-  // Keep each sentence as its own SVG image. The browser rasterizes these small
-  // independent images asynchronously; avoid a full-size Canvas + PNG encode
-  // on the main thread, which duplicates pixel buffers and blocks interaction.
-  const url = URL.createObjectURL(new Blob([item.svgText], { type: "image/svg+xml;charset=utf-8" }));
-  chartTileObjectUrls.push(url);
-  return url;
-}
-async function renderChartSegment(item, requestId) {
-  if (item.rendered || item.rendering) return;
-  item.rendering = true;
-  try {
-    if (requestId !== chartRenderRequest) return;
-    const url = createChartSegmentImage(item, requestId);
-    if (!url || requestId !== chartRenderRequest) return;
-    const output = new Image();
-    output.alt = "歌曲譜面區段";
-    output.draggable = false;
-    output.decoding = "async";
-    output.src = url;
-    output.style.cssText = "position:absolute;left:" + item.x + "px;top:" + item.y + "px;width:" + item.width + "px;height:" + item.height + "px;max-width:none;";
-    item.stack.append(output);
-    item.rendered = true;
-    item.placeholder.remove();
-  } catch (error) {
-    item.placeholder.textContent = "此段譜面載入失敗：" + (error?.message || "未知錯誤");
-    item.placeholder.dataset.renderError = "true";
-  } finally {
-    item.rendering = false;
-  }
-}
+// Moesekai renders the complete official chart SVG. This viewer only sanitizes
+// its SVG resources and displays the finished artwork as one image.
 async function mountChartSvg(svgText, target, requestId) {
-  const startedAt = performance.now();
-  const allowedHosts = new Set(["asset3.pjsekai.moe","storage.sekai.best","storage.pjsk.moe","storage.exmeaning.com","raw.githubusercontent.com","charts-new.unipjsk.com","viewer.unipjsk.com"]);
+  const allowedHosts = new Set([
+    "raw.githubusercontent.com", "asset3.pjsekai.moe", "storage.sekai.best",
+    "storage.pjsk.moe", "storage.exmeaning.com", "charts-new.unipjsk.com",
+    "viewer.unipjsk.com", "pjsk.moe"
+  ]);
   let safeSvg = String(svgText || "")
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
     .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>/gi, "")
     .replace(/\s+on[a-z][\w:-]*\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
   safeSvg = safeSvg.replace(/\s+(href|xlink:href)\s*=\s*(["'])(.*?)\2/gi, (attribute, name, quote, rawValue) => {
     const value = rawValue.trim();
-    if (value.startsWith("#") || /^data:image\/(?:png|jpeg|webp|gif);/i.test(value)) return attribute;
+    if (value.startsWith("#") || /^data:image\/(?:png|jpeg|webp|gif|svg\+xml);/i.test(value)) return attribute;
     try {
       const url = new URL(value, location.href);
       return url.protocol === "https:" && allowedHosts.has(url.hostname) ? attribute : "";
@@ -481,20 +357,19 @@ async function mountChartSvg(svgText, target, requestId) {
   if (requestId !== chartRenderRequest) return false;
   const parsed = new DOMParser().parseFromString(safeSvg, "image/svg+xml");
   const root = parsed.documentElement;
-  if (!root || root.localName !== "svg" || parsed.querySelector("parsererror")) throw new Error("譜面繪製結果格式不正確");
+  if (!root || root.localName !== "svg" || parsed.querySelector("parsererror")) throw new Error("外部譜面 SVG 格式不正確");
   const viewBox = (root.getAttribute("viewBox") || "").trim().split(/[ ,]+/).map(Number);
   const width = Number.parseFloat(root.getAttribute("width")) || viewBox[2] || 0;
   const height = Number.parseFloat(root.getAttribute("height")) || viewBox[3] || 0;
-  if (!width || !height) throw new Error("譜面尺寸資料不正確");
-  const rootViewBox = viewBox.length === 4 && viewBox.every(Number.isFinite) ? viewBox : [0, 0, width, height];
-  // Some upstream SUS/SVG payloads still contain retired character-thumbnail URLs.
-  // They are not chart-note sprites; requesting them produces a guaranteed 403/NoSuchKey
-  // (and a misleading CORS error). Drop only these obsolete decorative images.
+  if (!width || !height) throw new Error("外部譜面 SVG 缺少有效尺寸");
+  if (!root.hasAttribute("viewBox")) root.setAttribute("viewBox", [0, 0, width, height].join(" "));
   root.querySelectorAll("image").forEach(node => {
     const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "";
-    if (/\/thumbnail\/chara_rip\//i.test(href) || /chara_rip/i.test(href)) node.remove();
+    if (/chara_rip/i.test(href)) node.remove();
   });
-  const remoteUrls = new Set([...root.querySelectorAll("image")].map(node => node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "").filter(url => /^https:\/\//i.test(url)));
+  const remoteUrls = new Set([...root.querySelectorAll("image")]
+    .map(node => node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href") || "")
+    .filter(url => /^https:\/\//i.test(url)));
   const assets = await Promise.all([...remoteUrls].map(async url => {
     let data = chartSpriteDataUrlCache.get(url);
     if (!data) {
@@ -521,121 +396,38 @@ async function mountChartSvg(svgText, target, requestId) {
       }
     });
   }
-  const serializer = new XMLSerializer();
-  const svgNS = "http://www.w3.org/2000/svg";
-  const defs = [...root.children].find(node => node.namespaceURI === svgNS && node.localName === "defs");
-  const segments = [...root.children].filter(node =>
-    node.namespaceURI === svgNS &&
-    node.localName === "svg" &&
-    node.hasAttribute("x") &&
-    node.hasAttribute("y") &&
-    node.hasAttribute("width") &&
-    node.hasAttribute("height")
-  );
-  if (!segments.length) throw new Error("譜面沒有可排列的 12 軌道段落");
-  const segmentWidths = segments.map(node => Number(node.getAttribute("width")));
-  const segmentHeights = segments.map(node => Number(node.getAttribute("height")));
-  if (segmentWidths.some(value => !Number.isFinite(value) || value <= 0) ||
-      segmentHeights.some(value => !Number.isFinite(value) || value <= 0)) {
-    throw new Error("譜面段落尺寸資料不正確");
+  const svgUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)], {
+    type: "image/svg+xml;charset=utf-8"
+  }));
+  const image = new Image();
+  image.className = "song-chart-image";
+  image.alt = "完整歌曲譜面";
+  image.draggable = false;
+  image.decoding = "async";
+  image.dataset.chartWidth = String(width);
+  image.dataset.chartHeight = String(height);
+  image.dataset.chartRenderMode = "moesekai-complete-svg";
+  image.src = svgUrl;
+  try {
+    await image.decode();
+  } catch {
+    URL.revokeObjectURL(svgUrl);
+    throw new Error("外部完整譜面 SVG 無法解碼");
   }
-  // Some chart sources still emit the renderer's legacy 272px-wide
-  // twelve-lane panels. Scale each complete sentence uniformly to the
-  // available viewer width; changing width alone would leave SVG content
-  // letterboxed at its old size because preserveAspectRatio defaults to meet.
-  const viewportWidth = target.clientWidth || window.innerWidth;
-  const chartWidth = Math.max(1, Math.round(viewportWidth * 0.9));
-  const segmentScales = segmentWidths.map(width => chartWidth / width);
-  const renderedHeights = segmentHeights.map((height, index) => height * segmentScales[index]);
-  // Join sentence padding proportionally, preserving the original chart's
-  // time direction and each sentence's aspect ratio.
-  const sentenceJoinOverlap = Math.min(64 * Math.max(...segmentScales), ...renderedHeights.map(value => Math.max(0, value - 1)));
-  const chartHeight = Math.max(1, renderedHeights.reduce((sum, value) => sum + value, 0) - sentenceJoinOverlap * (segments.length - 1));
-  let cursor = chartHeight;
-  for (let index = 0; index < segments.length; index++) {
-    const segment = segments[index];
-    cursor -= segmentHeights[index];
-    segment.setAttribute("x", "0");
-    segment.setAttribute("y", String(cursor));
-    cursor += sentenceJoinOverlap;
+  if (requestId !== chartRenderRequest) {
+    URL.revokeObjectURL(svgUrl);
+    return false;
   }
-  [...root.children].forEach(node => {
-    if (node !== defs && !segments.includes(node)) node.remove();
-  });
-  root.setAttribute("viewBox", [0, 0, chartWidth, chartHeight].join(" "));
-  root.setAttribute("width", String(chartWidth));
-  root.setAttribute("height", String(chartHeight));
-
-  const stack = document.createElement("div");
-  stack.className = "song-chart-raster-stack";
-  stack.dataset.chartRasterWidth = String(chartWidth);
-  stack.dataset.chartRasterHeight = String(chartHeight);
-  stack.dataset.chartRenderMode = "vertical-12-lane-svg-chart-lazy-segments";
-  stack.dataset.chartSentenceCount = String(segments.length);
-  stack.dataset.chartLaneCount = "12";
-  stack.style.cssText = "position:absolute;left:0;top:0;width:" + chartWidth + "px;height:" + chartHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
-  target.replaceChildren(stack);
-
-  // The previous pass consumed the layout cursor while assigning the
-  // nested SVG sentence coordinates. Start a fresh cursor for image placement.
-  cursor = chartHeight;
-  for (let index = 0; index < segments.length; index++) {
-    const segment = segments[index].cloneNode(true);
-    const segmentHeight = renderedHeights[index];
-    cursor -= segmentHeight;
-    const segmentTop = cursor;
-    cursor += sentenceJoinOverlap;
-    segment.setAttribute("x", "0");
-    segment.setAttribute("y", "0");
-    // Scale the nested SVG's width and height together. Its original viewBox
-    // remains untouched, so the 12 lanes expand without distortion.
-    // Upstream pjsekai-scores-rs emits sentence <svg> elements without
-    // viewBox attributes. Resizing such an SVG only enlarges its viewport;
-    // its note geometry stays at the old lane width and looks like one strip.
-    // Give the original local coordinate space an explicit viewBox before
-    // changing its rendered dimensions so all twelve lanes scale together.
-    segment.setAttribute("viewBox", [0, 0, segmentWidths[index], segmentHeights[index]].join(" "));
-    segment.setAttribute("preserveAspectRatio", "xMidYMid meet");
-    segment.setAttribute("width", String(chartWidth));
-    segment.setAttribute("height", String(segmentHeight));
-
-    const segmentSvg = document.createElementNS(svgNS, "svg");
-    segmentSvg.setAttribute("xmlns", svgNS);
-    segmentSvg.setAttribute("width", String(chartWidth));
-    segmentSvg.setAttribute("height", String(segmentHeight));
-    segmentSvg.setAttribute("viewBox", [0, 0, chartWidth, segmentHeight].join(" "));
-    if (defs) segmentSvg.append(defs.cloneNode(true));
-    segmentSvg.append(segment);
-    const segmentText = serializer.serializeToString(segmentSvg);
-    const url = URL.createObjectURL(new Blob([segmentText], { type: "image/svg+xml;charset=utf-8" }));
-    chartTileObjectUrls.push(url);
-
-    const image = new Image();
-    image.alt = "歌曲譜面第 " + (index + 1) + " 段";
-    image.draggable = false;
-    image.decoding = "async";
-    image.loading = "lazy";
-    image.dataset.chartSegmentIndex = String(index);
-    image.dataset.chartSegmentTop = String(segmentTop);
-    image.src = url;
-    image.style.cssText = "position:absolute;left:0;top:" + segmentTop + "px;display:block;width:" + chartWidth + "px;height:" + segmentHeight + "px;max-width:none;user-select:none;-webkit-user-drag:none;";
-    stack.append(image);
-  }
-  console.info("[PJSK chart performance]", {
-    bytes: new TextEncoder().encode(svgText).length,
-    rasterWidth: width,
-    rasterHeight: height,
-    segmentCount: segments.length,
-    embeddedAssets: assets.length,
-    setupMs: Math.round(performance.now() - startedAt),
-    renderMode: segments.length > 1 ? "vertical-12-lane-svg-chart-lazy-segments" : "single-svg-image",
-  });
+  if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
+  chartSvgObjectUrl = svgUrl;
+  image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none;";
+  target.replaceChildren(image);
+  console.info("[PJSK chart]", { renderer: "Moesekai chart-svg", width, height, embeddedSprites: assets.length });
   return true;
 }
 async function openChartViewer(song, chart) {
   const modal = ensureChartViewerModal();
   const requestId = ++chartRenderRequest;
-  releaseChartTiles();
   const loading = $("#songChartLoading", modal);
   const content = $("#songChartContent", modal);
   const difficulty = String(chart.musicDifficulty || "").toLowerCase();
@@ -645,7 +437,7 @@ async function openChartViewer(song, chart) {
   if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
   chartSvgObjectUrl = null;
   loading.hidden = false;
-  loading.textContent = "正在取得官方譜面資料…";
+  loading.textContent = "正在取得完整譜面…";
   modal.classList.remove("is-closing", "is-opening");
   modal.hidden = false;
   document.body.classList.add("song-chart-open");
@@ -657,38 +449,18 @@ async function openChartViewer(song, chart) {
     }, { once: true });
   }
   try {
-    const region = $("#songRegion").value;
-    // Use the original SUS/SVG data and arrange each sentence vertically.
-    // The pre-rendered PNG assets are horizontal score sheets, not a playable
-    // top-to-bottom chart, so they must not be used in this vertical viewer.
-    const score = await fetchChartScore(song.id, difficulty, region);
+    const svgText = await fetchChartSvg(song.id, difficulty);
     if (requestId !== chartRenderRequest) return;
-    loading.textContent = "正在準備譜面畫面…";
-    let svgText = score.svgText || "";
-    if (!svgText) {
-      loading.textContent = "正在繪製完整譜面…";
-      const renderer = await import(CHART_RENDERER_MODULE);
-      const viewportWidth = $("#songChartContentWrap", modal)?.clientWidth || window.innerWidth;
-      const chartLaneWidth = Math.max(18, Math.min(96, (viewportWidth * 0.9 - 80) / 12));
-      svgText = await renderer.renderProjectSekaiChart({
-        laneWidth: chartLaneWidth,
-        susText: score.susText,
-        title: song.title,
-        difficulty,
-        playLevel: chart.playLevel,
-        musicId: song.id,
-      });
-    }
-    if (requestId !== chartRenderRequest) return;
+    loading.textContent = "正在載入完整譜面圖像…";
     const mounted = await mountChartSvg(svgText, content, requestId);
     if (!mounted || requestId !== chartRenderRequest) return;
     content.hidden = false;
     loading.hidden = true;
-    requestAnimationFrame(() => fitChartToViewport());
+    requestAnimationFrame(fitChartToViewport);
   } catch (error) {
     if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
-    loading.textContent = error?.message || "譜面載入或繪製失敗，請稍後再試。";
+    loading.textContent = error?.message || "外部完整譜面載入失敗，請稍後再試。";
   }
 }
 
