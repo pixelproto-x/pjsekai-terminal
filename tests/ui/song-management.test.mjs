@@ -29,12 +29,13 @@ assert.match(js, /sekai-master-db-kr-diff/, "Korean server data source is config
 assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data source is configured");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
-const chartRendererJs = await readFile(new URL("../../chart-renderer.js", import.meta.url), "utf8");
-assert.ok(js.includes('/api/chart/" + selectedAssetRegion'), "official SUS chart files are fetched through the same-origin Worker proxy and use Worker-resolved mirror fallback");
-assert.match(js, /renderer\.renderProjectSekaiChart/, "song difficulty clicks use the in-site chart renderer");
-assert.doesNotMatch(js, /sdvx\.in|viewer\.php|song-chart-frame-wrap iframe/, "the chart viewer does not embed the external chart website");
-assert.match(chartRendererJs, /Score\.fromSus/, "the renderer parses official SUS data in the browser");
-assert.match(chartRendererJs, /drawing\.svg\(score\)/, "the renderer creates the full chart as SVG");
+assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
+assert.match(js, /fetchChartSvg\(song\.id, difficulty\)/, "song difficulty clicks request the external complete chart");
+assert.doesNotMatch(js, /chart-renderer\.js|pjsekai_scores_rs|renderProjectSekaiChart|fetchChartScore\(/, "the old local renderer and SUS-to-WASM path are removed");
+assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOverlap|renderChartSegment/, "the custom SVG segment rearrangement is removed");
+assert.match(js, /dataset\.chartRenderMode = "moesekai-complete-svg"/, "the upstream SVG is mounted as one complete image");
+assert.match(js, /await image\.decode\(\)/, "the viewer waits for the complete upstream chart image to decode");
+assert.match(js, /Moesekai chart-svg/, "the external renderer is identified in diagnostics");
 assert.match(css, /song-chart-content-wrap/, "the full chart has its own scrollable in-page viewer");
 assert.match(js, /localStorage/, "personal data persists locally");
 assert.match(js, /window\.addEventListener\("pjsekai:pagechange"/, "song data loads only when the song page is opened");
@@ -94,21 +95,9 @@ assert.match(js, /\$\("#songRandom"\)\.addEventListener\("click"/, "random selec
 assert.match(js, /state\.randomId = null;[\s\S]*?const songs = visibleSongs\(\)/, "repeated random selections start from the full currently filtered song list");
 assert.match(js, /syncSongFilterButtons\(\);[\s\S]*?saveSongView\(\);[\s\S]*?renderSongs\(\);/, "random selection synchronizes button state before rendering");
 
-assert.ok(chartRendererJs.includes("https://raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01"), "chart note sprites use the verified Moesekai public mirror instead of the retired unipjsk CDN");
-assert.ok(js.includes("raw.githubusercontent.com"), "inline chart SVG sanitizer permits the exact note sprite host");
-assert.ok(js.includes("Moesekai (pjsk.moe)"), "chart viewer credits the public note sprite source");
-
-assert.ok(css.includes(".song-chart-content{width:max-content;min-width:100%"), "long charts keep their natural full-size width inside the scrollable viewer");
-assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "full-size chart image layers are not shrunk to fit the modal width");
-
-assert.ok(js.includes("fetchChartScore(song.id, difficulty, region)") && !js.includes("fetchChartPng") && !js.includes("sekai-music-charts/"), "the chart viewer uses SUS/SVG data instead of horizontal pre-rendered PNG sheets");
-assert.ok(js.includes("/api/chart-svg/"), "unavailable SUS charts fall back to the Moesekai SVG Worker proxy");
-
-assert.ok(chartRendererJs.includes("\nconst NOTE_ASSET_HOST ="), "note asset host must be a live module constant, not commented text");
-assert.ok(chartRendererJs.includes("drawing.laneWidth = lane") && chartRendererJs.includes("drawing.noteSize = 18 * scale") && chartRendererJs.includes("drawing.timeHeight = 240 * scale"), "the twelve-lane chart scales its lane, note and time dimensions together");
-assert.ok(js.includes("(viewportWidth * 0.9 - 80) / 12"), "the twelve lanes are sized to use most of the available screen width");
-
-
+assert.ok(js.includes("raw.githubusercontent.com"), "the upstream note sprite host is allowed for inlining");
+assert.ok(js.includes("chart-svg service"), "the chart display uses the upstream rendered output rather than locally drawing notes");
+assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "the complete chart image retains its intrinsic dimensions");
 assert.ok(js.includes("(!difficulty || chart.musicDifficulty === difficulty)"), "song cards apply the selected difficulty even without a level range");
 assert.ok(js.includes('savedSongView.filter === "playlist" && state.playlistFilterIds'), "playlist filter is restored consistently after refresh");
 assert.ok(js.includes('cloudView.filter === "playlist" && state.playlistFilterIds'), "cloud-restored playlist filter keeps the playlist active state");
@@ -123,29 +112,10 @@ const gameToolsJs = await readFile(new URL("../../game-tools.js", import.meta.ur
 assert.ok(!gameToolsJs.includes("到歌曲頁按下「記錄這次遊玩」"), "play history no longer points to a song-page action that does not exist");
 
 
-assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "opening a chart fits every lane across the viewer without shrinking its full height");
-const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
-assert.ok(chartMount.includes("new DOMParser()"), "chart SVG is parsed and sanitized before display");
-assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
-assert.ok(chartMount.includes("vertical-12-lane-svg-chart-lazy-segments"), "the chart is rebuilt as one full-width 12-lane vertical chart with lazy-loaded segments");
-assert.ok(chartMount.includes("dataset.chartLaneCount = \"12\""), "the chart retains all twelve gameplay lanes");
-assert.ok(chartMount.includes('segment.setAttribute("x", "0")') && chartMount.includes("sentenceJoinOverlap"), "sentence panels are stacked vertically with their time padding joined");
-assert.ok(chartMount.includes("serializer.serializeToString(segmentSvg)") && chartMount.includes('image.loading = "lazy"'), "twelve-lane sentence images are rendered independently and lazy-loaded");
-assert.doesNotMatch(chartMount, /independent-svg-segments-chart-only|backgroundNodes|renderChartSegment\(item, requestId\)/, "charts are not shown as separate horizontal strips");
-assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
-assert.match(css, /\.song-chart-dialog\{[^}]*width:100vw;[^}]*height:100dvh/, "chart-only viewer fills the entire viewport");
-assert.ok(js.includes('wrap.addEventListener("wheel"') && js.includes('wrap.addEventListener("pointerdown"'), "zoom and pan remain available through gestures without extra controls");
-
-assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
-assert.match(js, /vertical-12-lane-svg-chart-lazy-segments/, "SVG sentence panels are assembled into a vertical twelve-lane chart with lazy image loading");
-assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
-assert.ok(js.includes("serializer.serializeToString(segmentSvg)"), "each complete chart sentence is rendered without slicing its SVG internals");
-assert.ok(html.includes("songs.js?v=20261212-wasm-sentence-viewbox-v2"), "the browser loads the twelve-lane vertical chart renderer");
-assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
-assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
-assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
-
-
+assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "the complete upstream chart fits the viewport width");
+const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\\nasync function openChartViewer("));
+assert.ok(chartMount.includes("new DOMParser()") && chartMount.includes("allowedHosts"), "external SVG is sanitized and restricted to trusted image hosts");
+assert.doesNotMatch(chartMount, /sentenceJoinOverlap|segmentSvg|renderChartSegment/, "the upstream full chart is not cut into custom segments");
 const lyricsAvailabilitySource = await readFile(new URL("../../song-lyrics.js", import.meta.url), "utf8");
 assert.match(lyricsAvailabilitySource, /function hasReadableLyrics\(doc, id\)/, "lyric detail files must be verified against the requested song ID");
 assert.match(lyricsAvailabilitySource, /entry\.state === "complete" \|\| entry\.state === "game_only"/, "only indexed complete or game-only songs expose lyric buttons");
@@ -161,6 +131,5 @@ assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return
 
 assert.match(js, /AbortSignal\.timeout\(15000\)/, "song catalogue requests cannot remain pending forever");
 
-assert.match(js, /AbortSignal\.timeout\(12000\)/, "primary chart requests have a finite timeout");
-assert.match(js, /AbortSignal\.timeout\(25000\)/, "SVG chart fallback requests have a finite timeout");
+assert.match(js, /AbortSignal\.timeout\(25000\)/, "external complete-chart requests have a finite timeout");
 assert.match(js, /const mvSignal = AbortSignal\.timeout\(15000\)/, "MV source requests have a finite timeout");
