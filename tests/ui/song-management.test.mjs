@@ -96,7 +96,7 @@ assert.match(js, /state\.randomId = null;[\s\S]*?const songs = visibleSongs\(\)/
 assert.match(js, /syncSongFilterButtons\(\);[\s\S]*?saveSongView\(\);[\s\S]*?renderSongs\(\);/, "random selection synchronizes button state before rendering");
 
 assert.ok(js.includes("raw.githubusercontent.com"), "the upstream note sprite host is allowed for inlining");
-assert.ok(js.includes("chart-svg service"), "the chart display uses the upstream rendered output rather than locally drawing notes");
+assert.ok(js.includes("Moesekai chart-svg"), "the chart display uses the upstream rendered output rather than locally drawing notes");
 assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "the complete chart image retains its intrinsic dimensions");
 assert.ok(js.includes("(!difficulty || chart.musicDifficulty === difficulty)"), "song cards apply the selected difficulty even without a level range");
 assert.ok(js.includes('savedSongView.filter === "playlist" && state.playlistFilterIds'), "playlist filter is restored consistently after refresh");
@@ -113,7 +113,7 @@ assert.ok(!gameToolsJs.includes("到歌曲頁按下「記錄這次遊玩」"), "
 
 
 assert.match(js, /const fitScale = Math\.min\(1, availableWidth \/ width\)/, "the complete upstream chart fits the viewport width");
-const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\\nasync function openChartViewer("));
+const chartMount = js.slice(js.indexOf("async function mountChartSvg("), js.indexOf("\nasync function openChartViewer("));
 assert.ok(chartMount.includes("new DOMParser()") && chartMount.includes("allowedHosts"), "external SVG is sanitized and restricted to trusted image hosts");
 assert.doesNotMatch(chartMount, /sentenceJoinOverlap|segmentSvg|renderChartSegment/, "the upstream full chart is not cut into custom segments");
 const lyricsAvailabilitySource = await readFile(new URL("../../song-lyrics.js", import.meta.url), "utf8");
