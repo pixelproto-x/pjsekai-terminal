@@ -1,3 +1,5 @@
+import { buildRegionalSongTitleIndex } from "./src/songs/regional-title-index.mjs";
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
   jp: "sekai-master-db-diff",
@@ -14,7 +16,7 @@ const STORAGE = {
   playHistory: "pjskSongPlayHistoryV1",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), maxLevelBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), regionalTitlesByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
@@ -490,41 +492,45 @@ async function loadSongSearchAliases() {
   const activeRegion = $("#songRegion").value;
   songSearchAliasPromise = (async () => {
     const regions = Object.keys(DATA_REPOS);
-    const cached = await readSongCache("search-aliases-v1");
-    let catalogues = cached && Array.isArray(cached.songs) && cached.songs.length === regions.length &&
+    const cached = await readSongCache("search-aliases-v2");
+    let catalogues = cached && Array.isArray(cached.songs) &&
+      cached.songs.length === regions.length &&
+      cached.songs.every(item => regions.includes(item?.region) && Array.isArray(item.songs)) &&
       Date.now() - Number(cached.savedAt || 0) < SONG_CACHE_TTL ? cached.songs : null;
+
     if (!catalogues) {
       const results = await Promise.all(regions.map(async region => {
         const response = await fetch("https://sekai-world.github.io/" + DATA_REPOS[region] + "/musics.json", {
           cache: "force-cache", signal: AbortSignal.timeout(15000)
         });
-        if (!response.ok) throw new Error("跨語言歌曲索引暫時無法載入");
+        if (!response.ok) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料暫時無法載入");
         const songs = await response.json();
-        if (!Array.isArray(songs)) throw new Error("跨語言歌曲索引格式不正確");
-        return songs;
+        if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
+        return { region, songs };
       }));
       catalogues = results;
-      await writeSongCache("search-aliases-v1", catalogues, []);
+      await writeSongCache("search-aliases-v2", catalogues, []);
     }
+
     if (activeRegion !== $("#songRegion").value) return false;
+
+    const regionalIndex = buildRegionalSongTitleIndex(catalogues);
     const aliases = new Map();
-    for (const catalogue of catalogues) {
-      for (const song of catalogue) {
-        const key = String(song.assetbundleName || "");
-        if (!key) continue;
-        if (!aliases.has(key)) aliases.set(key, new Set());
-        const values = aliases.get(key);
-        for (const value of [song.title, song.pronunciation]) {
-          const normalized = normalizeSongSearchText(value);
-          if (normalized) values.add(normalized);
-        }
+    for (const [bundle, entry] of regionalIndex) {
+      const values = new Set();
+      for (const value of entry.aliases) {
+        const normalized = normalizeSongSearchText(value);
+        if (normalized) values.add(normalized);
       }
+      aliases.set(bundle, values);
     }
+
+    state.regionalTitlesByBundle = regionalIndex;
     state.searchAliasesByBundle = aliases;
     state.searchAliasesReady = true;
     return true;
   })().catch(error => {
-    console.warn("[PJSK song search] multilingual aliases unavailable:", error);
+    console.warn("[PJSK song search] five-server game-title index unavailable:", error);
     return false;
   }).finally(() => { songSearchAliasPromise = null; });
   return songSearchAliasPromise;
