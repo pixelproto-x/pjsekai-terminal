@@ -174,7 +174,7 @@ const PAGE_MODULES = {
   profile: ["./honor-search.js?v=20261210-lazy-honor-search-v1"],
   songs: [
     "./songs-mobile.js?v=20261210-lazy-songs-mobile-v1",
-    "./song-lyrics.js?v=20261212-online-lyrics-v1"
+    "./song-lyrics.js?v=20261212-lyrics-timeout-fallback-v1"
   ],
   "game-tools": ["./game-tools.js?v=20261211-lazy-game-tools-init-v2"],
   community: ["./community.js?v=20261210-lazy-community-v1"],
