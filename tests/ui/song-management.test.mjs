@@ -27,6 +27,11 @@ assert.match(js, /if \(fresh\) return;/, "fresh local song data skips repeat net
 assert.match(js, /sekai-master-db-en-diff/, "English server data source is configured");
 assert.match(js, /sekai-master-db-kr-diff/, "Korean server data source is configured");
 assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data source is configured");
+assert.match(js, /loadSongSearchAliases/, "song search loads multilingual title aliases from the five regional catalogues");
+assert.match(js, /assetbundleName/, "cross-region song aliases are joined by the verified unique jacket asset key");
+assert.match(js, /search-aliases-v1/, "multilingual aliases are cached in IndexedDB");
+assert.match(js, /normalizeSongSearchText/, "song search normalizes Unicode and common Traditional/Japanese character variants");
+assert.match(js, /titleAliases/, "search matches translated titles while displaying the selected server's song record");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
 assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
