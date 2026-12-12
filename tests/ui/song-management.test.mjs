@@ -157,3 +157,15 @@ assert.match(translatorSource, /Google 線上翻譯/, "the active translation en
 assert.match(translatorSource, /online-translation-v1/, "online translation uses a fresh cache namespace");
 assert.doesNotMatch(translatorSource, /self\.Translator|Translator\.create|Translator\.availability|BROWSER_TRANSLATOR_LANGUAGES/, "lyrics never initialize or download a browser translation model");
 assert.match(translatorSource, /translation\.lines/, "translated lines and the translation engine are cached together");
+
+assert.match(js, /function isValidSongId\(value\)/, "stored song IDs share strict validation");
+assert.match(js, /typeof value === "boolean"/, "boolean IDs cannot coerce into valid numeric IDs");
+assert.match(js, /base\.slice\(0, Math\.max\(0, 32 - tag\.length\)\)/, "long shared playlist names reserve room for the numeric suffix");
+assert.match(js, /const jpMusicId = state\.regionalTitlesByBundle/, "MV rendering joins local and Japanese song identities");
+assert.match(js, /MV_DURATION_DIRECTORY_URL/, "MV duration data discovers the latest upstream file instead of pinning timestamped names");
+const variantSource = js.match(/const SONG_SEARCH_VARIANTS = \{([\s\S]*?)\};/)?.[1] || "";
+const variantKeys = [...variantSource.matchAll(/"([^"]+)":/g)].map(match => match[1]);
+assert.equal(new Set(variantKeys).size, variantKeys.length, "song search variants contain no duplicate keys");
+assert.match(variantSource, /"樱":"桜"/, "simplified Chinese song titles normalize to Japanese-compatible characters");
+assert.match(variantSource, /"买":"買"/, "simplified Chinese 买 normalizes to Japanese 買");
+assert.match(variantSource, /"浓":"濃"/, "simplified Chinese 浓 normalizes to Japanese 濃");
