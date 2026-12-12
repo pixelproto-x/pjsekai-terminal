@@ -176,7 +176,7 @@ const LOCALE_LABELS = {
   "ko-KR": "韓文翻譯",
 };
 function translationCacheKey(doc, rendition, version, locale, editionKey) {
-  return [doc.musicId, doc.revision || 0, rendition?.key || "", version, editionKey || "", locale].join(":");
+  return ["browser-ai-v2", doc.musicId, doc.revision || 0, rendition?.key || "", version, editionKey || "", locale].join(":");
 }
 function readMachineTranslationCache(key) {
   try {
@@ -195,36 +195,101 @@ function writeMachineTranslationCache(key, value) {
     localStorage.setItem(MACHINE_TRANSLATION_CACHE, JSON.stringify(cache));
   } catch {}
 }
-async function translateLyricsLines(lines, locale, sourceLocale) {
-  const sourceTexts = lines.map(line => String(sourceLocale === "zh-CN" ? line["zh-CN"] || "" : line.japanese || ""));
-  if (sourceTexts.some(value => !value.trim())) throw new Error("部分歌詞缺少可翻譯的原文");
+const BROWSER_TRANSLATOR_LANGUAGES = {
+  "ja-JP": "ja",
+  "zh-CN": "zh",
+  "zh-TW": "zh-Hant",
+  "en-US": "en",
+  "ko-KR": "ko",
+};
+const browserTranslatorInstances = new Map();
+
+async function getBrowserTranslator(sourceLocale, targetLocale) {
+  const sourceLanguage = BROWSER_TRANSLATOR_LANGUAGES[sourceLocale];
+  const targetLanguage = BROWSER_TRANSLATOR_LANGUAGES[targetLocale];
+  if (!sourceLanguage || !targetLanguage || sourceLanguage === targetLanguage) {
+    throw new Error("目前瀏覽器翻譯不支援這組語言");
+  }
+  if (!("Translator" in self) || typeof self.Translator?.create !== "function") {
+    throw new Error("此瀏覽器沒有內建裝置端翻譯功能");
+  }
+  const key = sourceLanguage + ":" + targetLanguage;
+  if (browserTranslatorInstances.has(key)) return browserTranslatorInstances.get(key);
+  const options = { sourceLanguage, targetLanguage };
+  const availability = await self.Translator.availability(options);
+  if (availability === "unavailable") throw new Error("這組語言的裝置端翻譯模型目前不可用");
+  const translator = await self.Translator.create(options);
+  browserTranslatorInstances.set(key, translator);
+  return translator;
+}
+
+async function translateWithBrowserAI(sourceTexts, locale, sourceLocale) {
+  const translator = await getBrowserTranslator(sourceLocale, locale);
+  const translated = [];
+  for (let index = 0; index < sourceTexts.length; index += 4) {
+    const batch = sourceTexts.slice(index, index + 4);
+    const joined = batch.join("\n");
+    const usage = typeof translator.measureInputUsage === "function"
+      ? await translator.measureInputUsage(joined)
+      : 0;
+    if (translator.inputQuota && usage > translator.inputQuota) {
+      for (const line of batch) translated.push(await translator.translate(line));
+      continue;
+    }
+    const result = await translator.translate(joined);
+    const lines = String(result || "").split(/\r?\n/);
+    if (lines.length !== batch.length || lines.some(line => !line.trim())) {
+      for (const line of batch) translated.push(await translator.translate(line));
+    } else {
+      translated.push(...lines);
+    }
+  }
+  if (translated.length !== sourceTexts.length || translated.some(value => !String(value || "").trim())) {
+    throw new Error("裝置端翻譯未能完整保留逐句內容");
+  }
+  return translated;
+}
+
+async function translateWithGoogleFallback(sourceTexts, locale, sourceLocale) {
   const target = locale === "zh-CN" ? "zh-CN" : locale === "zh-TW" ? "zh-TW" : locale === "en-US" ? "en" : "ko";
+  const source = sourceLocale === "zh-CN" ? "zh-CN" : "ja";
   const translateBatch = async texts => {
-    const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(sourceLocale === "zh-CN" ? "zh-CN" : "ja") + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(texts.join("\n"));
+    const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(source) + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(texts.join("\n"));
     const response = await fetch(url, { cache: "no-store" });
-    if (!response.ok) throw new Error("翻譯服務暫時無法使用（HTTP " + response.status + "）");
+    if (!response.ok) throw new Error("備援翻譯服務暫時無法使用（HTTP " + response.status + "）");
     const data = await response.json();
     const result = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("") : "";
-    const translated = result.split(/\r?\n/);
-    if (translated.length !== texts.length || translated.some(value => !value.trim())) throw new Error("翻譯服務未能保留逐行對應");
-    return translated;
+    const lines = result.split(/\r?\n/);
+    if (lines.length !== texts.length || lines.some(value => !value.trim())) throw new Error("備援翻譯未能保留逐句對應");
+    return lines;
   };
   try { return await translateBatch(sourceTexts); }
   catch {
     const result = [];
-    for (let i = 0; i < sourceTexts.length; i += 4) {
-      const batch = sourceTexts.slice(i, i + 4);
+    for (let index = 0; index < sourceTexts.length; index += 4) {
+      const batch = sourceTexts.slice(index, index + 4);
       const translated = await Promise.all(batch.map(async value => {
-        const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(sourceLocale === "zh-CN" ? "zh-CN" : "ja") + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(value);
+        const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" + encodeURIComponent(source) + "&tl=" + encodeURIComponent(target) + "&dt=t&q=" + encodeURIComponent(value);
         const response = await fetch(url, { cache: "no-store" });
-        if (!response.ok) throw new Error("翻譯服務暫時無法使用");
+        if (!response.ok) throw new Error("備援翻譯服務暫時無法使用");
         const data = await response.json();
         return Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("") : "";
       }));
       result.push(...translated);
     }
-    if (result.length !== lines.length || result.some(value => !value.trim())) throw new Error("翻譯服務未能完成逐行翻譯");
+    if (result.length !== sourceTexts.length || result.some(value => !value.trim())) throw new Error("備援翻譯未能完成逐句翻譯");
     return result;
+  }
+}
+
+async function translateLyricsLines(lines, locale, sourceLocale) {
+  const sourceTexts = lines.map(line => String(sourceLocale === "zh-CN" ? line["zh-CN"] || "" : line.japanese || ""));
+  if (sourceTexts.some(value => !value.trim())) throw new Error("部分歌詞缺少可翻譯的原文");
+  try {
+    return { lines: await translateWithBrowserAI(sourceTexts, locale, sourceLocale), engine: "Chrome 裝置端 AI" };
+  } catch (browserError) {
+    console.info("[PJSK lyrics] 裝置端翻譯不可用，改用備援：", browserError.message);
+    return { lines: await translateWithGoogleFallback(sourceTexts, locale, sourceLocale), engine: "Google 備援翻譯" };
   }
 }
 
@@ -299,7 +364,7 @@ function renderDocument(doc, entry, serverLocale, requestId) {
       (lineHtml || '<p class="song-lyrics-empty">這個版本沒有可顯示的歌詞。</p>') +
       '<footer class="song-lyrics-attribution"><div>資料來源：' + (sourceHtml || "玩家整理資料庫") + '</div>' +
       (translator ? '<div>' + translator + '</div>' : '') +
-      (needsMachineTranslation ? '<div>此語言缺少已收錄的官方／玩家譯文，使用 Google 翻譯自動補足；非官方翻譯，僅供參考。</div>' : '<div>玩家社群整理的歌詞與翻譯，並非遊戲官方翻譯。</div>') +
+      (needsMachineTranslation ? '<div>自動翻譯引擎：' + esc(generated?.engine || "正在選擇翻譯引擎") + '；非官方翻譯，僅供參考。</div>' : '<div>玩家社群整理的歌詞與翻譯，並非遊戲官方翻譯。</div>') +
       '</footer>';
 
     dialog.querySelectorAll("[data-lyrics-control]").forEach(control => {
@@ -318,9 +383,9 @@ function renderDocument(doc, entry, serverLocale, requestId) {
       const sourceLines = locale === "zh-TW" && doc.version === 4 && editionTranslations.length
         ? lines.map((line, i) => ({ ...line, "zh-CN": editionTranslations[i] || "" }))
         : lines;
-      translateLyricsLines(sourceLines, locale, sourceLocale).then(translated => {
+      translateLyricsLines(sourceLines, locale, sourceLocale).then(translation => {
         if (generation !== renderGeneration || requestId !== openLyricsGeneration || !dialog.open) return;
-        const result = { lines: translated, generatedAt: new Date().toISOString() };
+        const result = { lines: translation.lines, engine: translation.engine, generatedAt: new Date().toISOString() };
         state.generated.set(cacheKey, result);
         writeMachineTranslationCache(cacheKey, result);
         render(selection);
