@@ -750,7 +750,7 @@ jobs:
               modalHidden: document.querySelector('.song-chart-modal')?.hidden ?? true,
               width: Number(media?.naturalWidth || media?.dataset.chartWidth || media?.getAttribute('width')) || 0,
               height: Number(media?.naturalHeight || media?.dataset.chartHeight || media?.getAttribute('height')) || 0,
-              imageCount: stack?.querySelectorAll('img').length || 0,
+              imageCount: media instanceof HTMLImageElement ? 1 : stack?.querySelectorAll('img').length || 0,
               renderMode: stack?.dataset.chartRenderMode || media?.dataset.chartRenderMode || '',
               rasterWidth: Number(stack?.dataset.chartRasterWidth) || 0,
               rasterHeight: Number(stack?.dataset.chartRasterHeight) || 0,
@@ -759,12 +759,11 @@ jobs:
             };
           });
           interactions.push({
-            label: 'live-prebuilt-PNG-chart-and-visible-image',
+            label: 'live-Moesekai-SVG-chart-and-visible-image',
             result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
               renderedChart.imageReady && renderedChart.loadingHidden &&
-              renderedChart.renderMode === 'prebuilt-png-chart-only' &&
-              renderedChart.rasterWidth > 0 && renderedChart.rasterHeight > 0 &&
-              renderedChart.imageUrl.includes('/sekai-music-charts/') ? 'passed' : 'failed',
+              renderedChart.renderMode === 'moesekai-complete-svg' &&
+              renderedChart.imageUrl.startsWith('blob:') ? 'passed' : 'failed',
             renderedChart,
             chartWorkerResponses,
             chartAssetResponses
@@ -772,10 +771,10 @@ jobs:
           if (!renderedChart.modalHidden) await songsPage.screenshot({ path: 'browser-output/chart-primary-svg-modal.png', fullPage: false });
           const desktopZoom = await songsPage.evaluate(async () => {
             const wrap = document.querySelector('#songChartContentWrap');
-            const stack = document.querySelector('#songChartContent > .song-chart-raster-stack');
-            const readScale = () => Number((stack?.style.transform.match(/scale\(([-\d.]+)\)/) || [])[1] || 0);
+            const image = document.querySelector('#songChartContent > .song-chart-image');
+            const readScale = () => Number((image?.style.transform.match(/scale\(([-\d.]+)\)/) || [])[1] || 0);
             const frames = async count => { for (let i = 0; i < count; i++) await new Promise(resolve => requestAnimationFrame(resolve)); };
-            if (!wrap || !stack) return { initial: 0, zoomed: 0, restored: 0 };
+            if (!wrap || !image) return { initial: 0, zoomed: 0, restored: 0 };
             const rect = wrap.getBoundingClientRect();
             const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
             const initial = readScale();
@@ -821,9 +820,8 @@ jobs:
           interactions.push({
             label: 'missing-PNG-falls-back-to-Moesekai-SVG-in-modal',
             result: fallbackChartVisible && fallbackChart.imageReady && fallbackChart.loadingHidden &&
-              fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount > 0 &&
-              fallbackChart.renderMode === 'independent-svg-segments-chart-only' &&
-              fallbackChart.rasterWidth > 0 && fallbackChart.rasterHeight > 0 &&
+              fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount === 1 &&
+              fallbackChart.renderMode === 'moesekai-complete-svg' &&
               chartSvgWorkerResponses.some(item => item.status === 200 && item.sourceHost === 'pjsk.moe') ? 'passed' : 'failed',
             fallbackChart,
             chartWorkerResponses,
@@ -1027,16 +1025,16 @@ jobs:
             result: mobileChartVisible && mobileChart.imageReady && mobileChart.loadingHidden &&
               mobileChart.dialogWidth <= mobileChart.viewportWidth && mobileChart.dialogHeight <= mobileChart.viewportHeight &&
               mobileChart.svgWidth > 0 && mobileChart.svgHeight > 0 &&
-              ['prebuilt-png-chart-only', 'independent-svg-segments-chart-only'].includes(mobileChart.renderMode) ? 'passed' : 'failed',
+              mobileChart.renderMode === 'moesekai-complete-svg' && mobileNotesLoaded ? 'passed' : 'failed',
             mobileChart,
             mobileChartAssetResponses
           });
           const mobileZoom = await mobileSongsPage.evaluate(async () => {
             const wrap = document.querySelector('#songChartContentWrap');
-            const stack = document.querySelector('#songChartContent > .song-chart-raster-stack');
-            const readScale = () => Number((stack?.style.transform.match(/scale\(([-\d.]+)\)/) || [])[1] || 0);
+            const image = document.querySelector('#songChartContent > .song-chart-image');
+            const readScale = () => Number((image?.style.transform.match(/scale\(([-\d.]+)\)/) || [])[1] || 0);
             const frames = async count => { for (let i = 0; i < count; i++) await new Promise(resolve => requestAnimationFrame(resolve)); };
-            if (!wrap || !stack) return { initial: 0, zoomed: 0 };
+            if (!wrap || !image) return { initial: 0, zoomed: 0 };
             const rect = wrap.getBoundingClientRect();
             const y = rect.top + rect.height / 2;
             const x1 = rect.left + rect.width * 0.3;
