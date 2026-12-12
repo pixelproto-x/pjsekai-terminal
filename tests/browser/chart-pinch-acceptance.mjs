@@ -39,24 +39,28 @@ try {
     const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
     return Boolean(image?.complete && image.naturalWidth > 0);
   }, null, { timeout: 30000 });
-  const chartLayout = await page.evaluate(async () => {
+  const chartLayout = await page.evaluate(() => {
     const stack = document.querySelector("#songChartContent .song-chart-raster-stack");
-    const image = stack?.querySelector("img");
-    const source = await fetch(image.src).then(response => response.text());
-    const doc = new DOMParser().parseFromString(source, "image/svg+xml");
-    const panels = [...doc.documentElement.children].filter(node => node.localName === "svg");
+    const images = [...(stack?.querySelectorAll("img") || [])];
     return {
       mode: stack?.dataset.chartRenderMode,
       width: Number(stack?.dataset.chartRasterWidth),
       height: Number(stack?.dataset.chartRasterHeight),
-      panels: panels.map(node => ({ x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")), width: Number(node.getAttribute("width")), height: Number(node.getAttribute("height")), viewBox: node.getAttribute("viewBox") }))
+      images: images.map(image => ({
+        index: Number(image.dataset.chartSegmentIndex),
+        top: Number(image.dataset.chartSegmentTop),
+        width: image.naturalWidth || image.width,
+        height: image.naturalHeight || image.height,
+        loading: image.loading
+      }))
     };
   });
-  assert.equal(chartLayout.mode, "vertical-12-lane-svg-chart", "all sentence panels must form one vertical twelve-lane chart");
-  assert.equal(chartLayout.panels.length, 2, "both chart sentences must be retained");
-  assert.ok(chartLayout.panels.every(panel => panel.x === 0), "all sentence panels share one twelve-lane field");
-  assert.ok(chartLayout.panels[0].y > chartLayout.panels[1].y, "later sentences are stacked above earlier sentences");
-  assert.ok(chartLayout.width >= 1000 && chartLayout.width < 1100, "the chart preserves a readable full twelve-lane width");
+  assert.equal(chartLayout.mode, "vertical-12-lane-svg-chart-lazy-segments", "all sentence panels must form one vertical twelve-lane chart");
+  assert.equal(chartLayout.images.length, 2, "both chart sentences must be retained");
+  assert.ok(chartLayout.images.every(image => image.width >= 1000), "each sentence spans a readable full twelve-lane field");
+  assert.ok(chartLayout.images[0].top > chartLayout.images[1].top, "later sentences are stacked above earlier sentences");
+  assert.ok(chartLayout.images.every(image => image.loading === "lazy"), "off-screen sentence images are lazy-loaded");
+  assert.ok(chartLayout.height > chartLayout.images[0].height, "the complete chart remains vertically scrollable");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   const wrap = page.locator("#songChartContentWrap");
   await assert.doesNotReject(() => wrap.waitFor({ state: "visible" }));
