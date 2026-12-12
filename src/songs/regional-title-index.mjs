@@ -1,6 +1,7 @@
 /**
- * Cross-server song identity is the shared assetbundleName.
- * Server master-data titles remain separate; localized dictionary titles are search aliases.
+ * Builds a minimal cross-server search index keyed by shared assetbundleName.
+ * Only searchable aliases and the JP music ID are retained; display titles are
+ * already supplied by the selected server's own music catalogue.
  */
 export function buildRegionalSongTitleIndex(catalogues, titleDictionaries = []) {
   const index = new Map();
@@ -8,6 +9,7 @@ export function buildRegionalSongTitleIndex(catalogues, titleDictionaries = []) 
   const validId = value => value !== null && value !== undefined && value !== "" &&
     (typeof value === "number" || /^\d+$/.test(String(value).trim())) &&
     Number.isSafeInteger(Number(value)) && Number(value) > 0;
+
   for (const catalogue of catalogues || []) {
     const region = String(catalogue?.region || "").trim();
     if (!region || !Array.isArray(catalogue?.songs)) continue;
@@ -17,15 +19,11 @@ export function buildRegionalSongTitleIndex(catalogues, titleDictionaries = []) 
       if (!bundle) continue;
       let entry = index.get(bundle);
       if (!entry) {
-        entry = { titlesByRegion: Object.create(null), localizedTitlesByRegion: Object.create(null), aliases: new Set(), jpMusicId: null };
+        entry = { aliases: new Set(), jpMusicId: null };
         index.set(bundle, entry);
       }
       const title = String(song.title || "").trim();
       const pronunciation = String(song.pronunciation || "").trim();
-      const previous = entry.titlesByRegion[region];
-      if (!previous || (!previous.title && title) || (!previous.pronunciation && pronunciation)) {
-        entry.titlesByRegion[region] = { title: title || previous?.title || "", pronunciation: pronunciation || previous?.pronunciation || "" };
-      }
       if (title) entry.aliases.add(title);
       if (pronunciation) entry.aliases.add(pronunciation);
       if (region === "jp" && validId(song.id)) {
@@ -35,18 +33,17 @@ export function buildRegionalSongTitleIndex(catalogues, titleDictionaries = []) 
       }
     }
   }
+
+  // Community localized dictionaries are keyed by JP music ID.
   for (const dictionary of titleDictionaries || []) {
-    const region = String(dictionary?.region || "").trim();
     const titles = dictionary?.titles;
-    if (!region || !titles || typeof titles !== "object" || Array.isArray(titles)) continue;
+    if (!titles || typeof titles !== "object" || Array.isArray(titles)) continue;
     for (const [musicId, rawTitle] of Object.entries(titles)) {
       if (!validId(musicId)) continue;
       const bundle = jpBundleById.get(String(Number(musicId)));
       const title = String(rawTitle || "").trim();
       const entry = bundle ? index.get(bundle) : null;
-      if (!entry || !title) continue;
-      if (!entry.localizedTitlesByRegion[region]) entry.localizedTitlesByRegion[region] = title;
-      entry.aliases.add(title);
+      if (entry && title) entry.aliases.add(title);
     }
   }
   return index;
