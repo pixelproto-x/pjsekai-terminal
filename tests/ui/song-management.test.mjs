@@ -105,6 +105,8 @@ assert.ok(js.includes("fetchChartScore(song.id, difficulty, region)") && !js.inc
 assert.ok(js.includes("/api/chart-svg/"), "unavailable SUS charts fall back to the Moesekai SVG Worker proxy");
 
 assert.ok(chartRendererJs.includes("\nconst NOTE_ASSET_HOST ="), "note asset host must be a live module constant, not commented text");
+assert.ok(chartRendererJs.includes("drawing.laneWidth = lane") && chartRendererJs.includes("drawing.noteSize = 18 * scale") && chartRendererJs.includes("drawing.timeHeight = 240 * scale"), "the twelve-lane chart scales its lane, note and time dimensions together");
+assert.ok(js.includes("(viewportWidth * 0.9 - 80) / 12"), "the twelve lanes are sized to use most of the available screen width");
 
 
 assert.ok(js.includes("(!difficulty || chart.musicDifficulty === difficulty)"), "song cards apply the selected difficulty even without a level range");
@@ -127,7 +129,7 @@ assert.ok(chartMount.includes("new DOMParser()"), "chart SVG is parsed and sanit
 assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restricted to known HTTPS hosts");
 assert.ok(chartMount.includes("vertical-12-lane-svg-chart"), "the chart is rebuilt as one full-width 12-lane vertical chart");
 assert.ok(chartMount.includes("dataset.chartLaneCount = \"12\""), "the chart retains all twelve gameplay lanes");
-assert.doesNotMatch(chartMount, /segment\.setAttribute\("(?:x|y)"/, "the original sentence panel positions are not rewritten");
+assert.ok(chartMount.includes('segment.setAttribute("x", "0")') && chartMount.includes("sentenceJoinOverlap"), "sentence panels are stacked vertically with their time padding joined");
 assert.ok(chartMount.includes("serializer.serializeToString(root)"), "the complete twelve-lane chart is mounted as one SVG image");
 assert.doesNotMatch(chartMount, /independent-svg-segments-chart-only|backgroundNodes|renderChartSegment\(item, requestId\)/, "charts are not shown as separate horizontal strips");
 assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
