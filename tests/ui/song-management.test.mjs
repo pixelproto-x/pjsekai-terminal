@@ -169,3 +169,5 @@ assert.equal(new Set(variantKeys).size, variantKeys.length, "song search variant
 assert.match(variantSource, /"樱":"桜"/, "simplified Chinese song titles normalize to Japanese-compatible characters");
 assert.match(variantSource, /"买":"買"/, "simplified Chinese 买 normalizes to Japanese 買");
 assert.match(variantSource, /"浓":"濃"/, "simplified Chinese 浓 normalizes to Japanese 濃");
+
+assert.match(js, /function isValidPublishedAt\(value\)/, "null, blank and boolean publication timestamps are rejected");
