@@ -46,8 +46,7 @@ assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOv
 assert.match(js, /dataset\.chartRenderMode = "moesekai-complete-svg"/, "the upstream SVG is mounted as one complete image");
 assert.match(js, /await image\.decode\(\)/, "the viewer waits for the complete upstream chart image to decode");
 assert.match(js, /Moesekai chart-svg/, "the external renderer is identified in diagnostics");
-assert.match(js, /state\.displayScale = state\.scale/, "chart zoom applies scale immediately without animation lag");
-assert.match(js, /state\.displayX = state\.x/, "chart pan applies immediately without animation lag");
+assert.match(js, /svg\.style\.transform = "translate3d\("/, "chart transforms are applied directly without an intermediate display state");
 assert.match(js, /Math\.exp\(-delta \* 0\.0015\)/, "mouse wheel zoom scales smoothly according to wheel delta");
 assert.doesNotMatch(js.slice(js.indexOf("function updateChartViewport()"), js.indexOf("function fitChartToViewport()")), /requestAnimationFrame|0\.42|0\.82|1\.22/, "chart zoom does not interpolate through delayed animation frames");
 
@@ -58,7 +57,8 @@ assert.doesNotMatch(js, /\nloadSongs\(\);\s*$/, "song data is not fetched uncond
 assert.match(js, /fetch\(dataRoot \+ "\/musics\.json", \{ signal: catalogueSignal \}\)/, "song catalogue uses normal browser HTTP caching with bounded requests");
 const catalogueLoader = js.slice(js.indexOf("async function loadSongs("), js.indexOf('const storedSongRegion'));
 assert.doesNotMatch(catalogueLoader, /cache:\s*"no-cache"/, "song catalogue does not force network revalidation on every refresh");
-assert.match(js, /maxLevelBySong/, "chart maximum levels are indexed once instead of recalculated during sorting");
+assert.match(js, /matchingLevels/, "level sorting uses the charts that match the current difficulty and level filters");
+assert.doesNotMatch(js, /maxLevelBySong/, "the unused global maximum-level index is removed");
 assert.match(js, /pjskSongViewV1/, "song filter preferences persist locally");
 assert.doesNotMatch(js, /search:\s*\$\("#songSearch"\)\.value/, "temporary song search text is not saved");
 assert.match(js, /sessionStorage\.getItem\("pjskSongSearchSession"\)/, "song search is restored for the current tab after refresh");
