@@ -126,6 +126,13 @@ function isValidSongId(value) {
   if (typeof value === "string" && !/^\d+$/.test(value.trim())) return false;
   return Number.isSafeInteger(Number(value)) && Number(value) > 0;
 }
+function isValidPublishedAt(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") return false;
+  if (typeof value !== "number" && typeof value !== "string") return false;
+  if (typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value.trim())) return false;
+  const timestamp = Number(value);
+  return Number.isFinite(timestamp) && timestamp > 0 && timestamp <= Date.now();
+}
 function createTimeoutSignal(ms) {
   if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
   const controller = new AbortController();
@@ -863,9 +870,7 @@ function setFilter(filter) {
 function applySongCatalogue(songs, charts, { applyShared = true } = {}) {
   const now = Date.now();
   state.songs = songs.filter(song => song && song.title && !song.isFullLength &&
-    isValidSongId(song.id) &&
-    song.publishedAt !== null && song.publishedAt !== undefined && song.publishedAt !== "" &&
-    Number.isFinite(Number(song.publishedAt)) && Number(song.publishedAt) <= now);
+    isValidSongId(song.id) && isValidPublishedAt(song.publishedAt));
   const availableSongIds = new Set(state.songs.map((song) => Number(song.id)));
   state.difficulties = charts.filter((chart) =>
     isValidSongId(chart.musicId) && availableSongIds.has(Number(chart.musicId)) && chart.musicDifficulty
