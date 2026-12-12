@@ -522,36 +522,63 @@ async function mountChartSvg(svgText, target, requestId) {
     });
   }
   const serializer = new XMLSerializer();
-  // Preserve the upstream score sheet geometry. The official renderer places
-  // consecutive 12-lane sentence panels side-by-side; they are meant to form
-  // one wide chart sheet, not one tall single-lane strip. Never rewrite their
-  // x/y coordinates or replace the root viewBox with an individual panel.
+  const svgNS = "http://www.w3.org/2000/svg";
+  const defs = [...root.children].find(node => node.namespaceURI === svgNS && node.localName === "defs");
   const segments = [...root.children].filter(node =>
-    node.namespaceURI === "http://www.w3.org/2000/svg" &&
+    node.namespaceURI === svgNS &&
     node.localName === "svg" &&
     node.hasAttribute("x") &&
     node.hasAttribute("y") &&
     node.hasAttribute("width") &&
     node.hasAttribute("height")
   );
+  if (!segments.length) throw new Error("譜面沒有可排列的 12 軌道段落");
+  const segmentWidths = segments.map(node => Number(node.getAttribute("width")));
+  const segmentHeights = segments.map(node => Number(node.getAttribute("height")));
+  if (segmentWidths.some(value => !Number.isFinite(value) || value <= 0) ||
+      segmentHeights.some(value => !Number.isFinite(value) || value <= 0)) {
+    throw new Error("譜面段落尺寸資料不正確");
+  }
+  const chartWidth = Math.max(...segmentWidths);
+  // Each sentence contains the same 12-lane field. Remove its blank top and
+  // bottom time padding when joining consecutive sentences, then stack later
+  // sentences above earlier ones so song time runs from bottom to top.
+  const sentenceJoinOverlap = Math.min(2 * (chartWidth / 17) * 2, ...segmentHeights.map(value => Math.max(0, value - 1)));
+  const chartHeight = Math.max(1, segmentHeights.reduce((sum, value) => sum + value, 0) - sentenceJoinOverlap * (segments.length - 1));
+  let cursor = chartHeight;
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
+    cursor -= segmentHeights[index];
+    segment.setAttribute("x", "0");
+    segment.setAttribute("y", String(cursor));
+    cursor += sentenceJoinOverlap;
+  }
+  [...root.children].forEach(node => {
+    if (node !== defs && !segments.includes(node)) node.remove();
+  });
+  root.setAttribute("viewBox", [0, 0, chartWidth, chartHeight].join(" "));
+  root.setAttribute("width", String(chartWidth));
+  root.setAttribute("height", String(chartHeight));
+
   const stack = document.createElement("div");
   stack.className = "song-chart-raster-stack";
-  stack.dataset.chartRasterWidth = String(width);
-  stack.dataset.chartRasterHeight = String(height);
-  stack.dataset.chartRenderMode = "original-horizontal-svg-sheet";
+  stack.dataset.chartRasterWidth = String(chartWidth);
+  stack.dataset.chartRasterHeight = String(chartHeight);
+  stack.dataset.chartRenderMode = "vertical-12-lane-svg-chart";
   stack.dataset.chartSentenceCount = String(segments.length);
-  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
+  stack.dataset.chartLaneCount = "12";
+  stack.style.cssText = "position:absolute;left:0;top:0;width:" + chartWidth + "px;height:" + chartHeight + "px;transform-origin:0 0;will-change:transform;contain:strict;overflow:hidden;background:#fff;";
   target.replaceChildren(stack);
 
-  const originalSvg = serializer.serializeToString(root);
-  const url = URL.createObjectURL(new Blob([originalSvg], { type: "image/svg+xml;charset=utf-8" }));
+  const verticalSvg = serializer.serializeToString(root);
+  const url = URL.createObjectURL(new Blob([verticalSvg], { type: "image/svg+xml;charset=utf-8" }));
   chartTileObjectUrls.push(url);
   const image = new Image();
-  image.alt = "完整歌曲譜面";
+  image.alt = "完整 12 軌道歌曲譜面";
   image.draggable = false;
   image.decoding = "async";
   image.src = url;
-  image.style.cssText = "display:block;width:" + width + "px;height:" + height + "px;max-width:none;";
+  image.style.cssText = "display:block;width:" + chartWidth + "px;height:" + chartHeight + "px;max-width:none;";
   stack.append(image);
   console.info("[PJSK chart performance]", {
     bytes: new TextEncoder().encode(svgText).length,
@@ -560,7 +587,7 @@ async function mountChartSvg(svgText, target, requestId) {
     segmentCount: segments.length,
     embeddedAssets: assets.length,
     setupMs: Math.round(performance.now() - startedAt),
-    renderMode: segments.length > 1 ? "original-horizontal-svg-sheet" : "single-svg-image",
+    renderMode: segments.length > 1 ? "vertical-12-lane-svg-chart" : "single-svg-image",
   });
   return true;
 }
@@ -600,7 +627,10 @@ async function openChartViewer(song, chart) {
     if (!svgText) {
       loading.textContent = "正在繪製完整譜面…";
       const renderer = await import(CHART_RENDERER_MODULE);
+      const viewportWidth = $("#songChartContentWrap", modal)?.clientWidth || window.innerWidth;
+      const chartLaneWidth = Math.max(18, Math.min(96, viewportWidth * 0.9 / 17));
       svgText = await renderer.renderProjectSekaiChart({
+        laneWidth: chartLaneWidth,
         susText: score.susText,
         title: song.title,
         difficulty,
