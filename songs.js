@@ -210,8 +210,9 @@ function fitChartToViewport() {
 function zoomChartAt(nextScale, clientX, clientY) {
   const { wrap } = chartViewportElements();
   if (!wrap || !chartViewportState.svgWidth) return;
-  const px = clientX == null ? wrap.clientWidth / 2 : clientX - chartViewportState.wrapLeft;
-  const py = clientY == null ? wrap.clientHeight / 2 : clientY - chartViewportState.wrapTop;
+  const rect = wrap.getBoundingClientRect();
+  const px = clientX == null ? wrap.clientWidth / 2 : clientX - rect.left;
+  const py = clientY == null ? wrap.clientHeight / 2 : clientY - rect.top;
   const oldScale = chartViewportState.scale;
   const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale, nextScale));
   const ratio = scale / oldScale;
@@ -266,8 +267,9 @@ function setupChartViewport() {
         const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale,
           chartViewportState.pinchScale * distance / chartViewportState.pinchDistance));
         chartViewportState.scale = scale;
-        chartViewportState.x = midpoint.x - chartViewportState.wrapLeft - anchor.x * scale;
-        chartViewportState.y = midpoint.y - chartViewportState.wrapTop - anchor.y * scale;
+        const rect = wrap.getBoundingClientRect();
+        chartViewportState.x = midpoint.x - rect.left - anchor.x * scale;
+        chartViewportState.y = midpoint.y - rect.top - anchor.y * scale;
         updateChartViewport();
       }
       return;
@@ -281,15 +283,18 @@ function setupChartViewport() {
   });
   const endPointer = event => {
     chartViewportState.pointers.delete(event.pointerId);
-    if (chartViewportState.pointers.size < 2) {
-      chartViewportState.pinchDistance = 0;
-      chartViewportState.pinchAnchor = null;
-    }
-    if (!chartViewportState.pointers.size) {
+    const points = [...chartViewportState.pointers.values()];
+    if (points.length >= 2) {
+      chartViewportState.pinchDistance = Math.max(1, Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y));
+      chartViewportState.pinchScale = chartViewportState.scale;
+      const rect = wrap.getBoundingClientRect();
+      const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+      chartViewportState.pinchAnchor = { x: (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale, y: (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale };
       chartViewportState.dragging = false;
-      chartViewportState.lastPoint = null;
     } else {
-      chartViewportState.lastPoint = [...chartViewportState.pointers.values()][0];
+      chartViewportState.pinchDistance = 0; chartViewportState.pinchAnchor = null;
+      chartViewportState.dragging = points.length === 1;
+      chartViewportState.lastPoint = points[0] || null;
     }
   };
   wrap.addEventListener("pointerup", endPointer);
@@ -328,29 +333,35 @@ function ensureChartViewerModal() {
   });
   return chartViewerModal;
 }
+let chartCloseTimer = 0;
+let chartCloseListener = null;
+function clearChartCloseState() {
+  if (chartCloseTimer) clearTimeout(chartCloseTimer);
+  chartCloseTimer = 0;
+  if (chartViewerModal && chartCloseListener) chartViewerModal.removeEventListener("animationend", chartCloseListener);
+  chartCloseListener = null;
+}
 function closeChartViewer() {
   if (!chartViewerModal || chartViewerModal.hidden || chartViewerModal.classList.contains("is-closing")) return;
   chartRenderRequest += 1;
   document.body.classList.remove("song-chart-open");
+  let finished = false;
   const finish = () => {
-    chartViewerModal?.removeEventListener("animationend", onEnd);
+    if (finished) return;
+    finished = true; clearChartCloseState();
     if (!chartViewerModal) return;
     chartViewerModal.hidden = true;
-    chartViewerModal.classList.remove("is-closing");
+    chartViewerModal.classList.remove("is-closing", "is-opening");
     $("#songChartContent", chartViewerModal).replaceChildren();
     if (chartSvgObjectUrl) URL.revokeObjectURL(chartSvgObjectUrl);
     chartSvgObjectUrl = null;
   };
-  const onEnd = event => {
-    if (event.target === chartViewerModal && event.animationName === "ui-backdrop-out") finish();
-  };
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-    finish();
-    return;
-  }
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return finish();
   chartViewerModal.classList.remove("is-opening");
   chartViewerModal.classList.add("is-closing");
-  chartViewerModal.addEventListener("animationend", onEnd);
+  chartCloseListener = event => { if (event.target === chartViewerModal && event.animationName === "ui-backdrop-out") finish(); };
+  chartViewerModal.addEventListener("animationend", chartCloseListener);
+  chartCloseTimer = window.setTimeout(finish, 600);
 }
 
 // Moesekai renders the complete official chart SVG. This viewer only sanitizes
@@ -446,6 +457,7 @@ async function mountChartSvg(svgText, target, requestId) {
 }
 async function openChartViewer(song, chart) {
   const modal = ensureChartViewerModal();
+  clearChartCloseState();
   const requestId = ++chartRenderRequest;
   const loading = $("#songChartLoading", modal);
   const content = $("#songChartContent", modal);
@@ -468,7 +480,8 @@ async function openChartViewer(song, chart) {
     }, { once: true });
   }
   try {
-    const svgText = await fetchChartSvg(song.id, difficulty);
+    const titleEntry = state.regionalTitlesByBundle.get(String(song.assetbundleName || "").trim());
+    const svgText = await fetchChartSvg(titleEntry?.jpMusicId || song.id, difficulty);
     if (requestId !== chartRenderRequest) return;
     loading.textContent = "正在載入完整譜面圖像…";
     const mounted = await mountChartSvg(svgText, content, requestId);
@@ -687,7 +700,7 @@ async function loadMvDatabase(region = $("#songRegion").value) {
         fetch(MV_DATABASE_URL, { cache: "force-cache", signal: mvSignal }).then(response => { if (!response.ok) throw new Error("2DMV 資料來源暫時無法連線"); return response.json(); }),
         fetch(dataRoot + "/musicOriginals.json", { cache: "force-cache", signal: mvSignal }).then(response => { if (!response.ok) throw new Error("官方歌曲原曲資料暫時無法連線"); return response.json(); }),
       ]),
-      loadMvDurationSources(mvSignal),
+      loadMvDurationSources(mvSignal).catch(() => []),
     ]);
     const [playlistResult, originalsResult] = mainResults;
     const playlistAvailable = playlistResult.status === "fulfilled" && Array.isArray(playlistResult.value?.songs);
@@ -705,8 +718,12 @@ async function loadMvDatabase(region = $("#songRegion").value) {
     }
     if (playlistResult.status === "fulfilled" && Array.isArray(playlistResult.value?.songs)) {
       for (const entry of playlistResult.value.songs) {
-        const songId = Number(entry.sekaiMusicId);
-        if (!Number.isInteger(songId) || !Array.isArray(entry.videos)) continue;
+        const jpSongId = Number(entry.sekaiMusicId);
+        if (!Number.isSafeInteger(jpSongId) || jpSongId <= 0 || !Array.isArray(entry.videos)) continue;
+        const bundle = [...state.regionalTitlesByBundle.entries()].find(([, titleEntry]) => titleEntry.jpMusicId === jpSongId)?.[0];
+        const regionalSong = bundle ? state.songs.find(song => String(song.assetbundleName || "").trim() === bundle) : null;
+        const songId = region === "jp" ? jpSongId : Number(regionalSong?.id);
+        if (!Number.isSafeInteger(songId) || songId <= 0) continue;
         for (const video of entry.videos) {
           if (!["official_2dmv", "original_mv"].includes(video.type)) continue;
           const url = normalizeMvUrl(video.url || (video.videoId ? "https://youtu.be/" + video.videoId : ""));
@@ -937,9 +954,8 @@ $("#songRegion").addEventListener("change", () => {
   state.mvLoadError = "";
   syncSongFilterButtons();
   songsLoaded = false;
-  loadSongs($("#songRegion").value);
-  loadMvDatabase($("#songRegion").value);
-  if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
+  const region = $("#songRegion").value;
+  loadSongs(region).then(() => loadSongSearchAliases()).then(() => loadMvDatabase(region));
 });
 const storedFavorites = readStorage(STORAGE.favorites, []);
 state.favorites = new Set(Array.isArray(storedFavorites) ? storedFavorites.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number) : []);
@@ -1002,7 +1018,8 @@ $("#songList").addEventListener("click", (event) => {
     if (state.favorites.has(songId)) state.favorites.delete(songId);
     else state.favorites.add(songId);
     writeStorage(STORAGE.favorites, [...state.favorites]);
-    renderSongs();
+    if (state.filter === "favorites") renderSongs();
+    else { button.textContent = state.favorites.has(songId) ? "已收藏" : "收藏"; button.setAttribute("aria-pressed", String(state.favorites.has(songId))); updateOverview(); }
   }
   if (button.dataset.action === "playlist-add") {
     if (!state.playlists.length) return window.PJSEKAI?.toast("請先建立歌單");
@@ -1027,7 +1044,6 @@ $("#songPlaylistForm").addEventListener("submit", (event) => {
   writeStorage(STORAGE.playlists, state.playlists);
   input.value = "";
   renderSongs();
-  updateOverview();
 });
 $("#songPlaylistList").addEventListener("click", (event) => {
   const button = event.target.closest("[data-playlist-action]");
@@ -1044,12 +1060,14 @@ $("#songPlaylistList").addEventListener("click", (event) => {
     return;
   }
   if (button.dataset.playlistAction === "remove") {
+    const wasActivePlaylist = state.filter === "playlist";
     state.playlists.splice(index, 1);
     writeStorage(STORAGE.playlists, state.playlists);
+    if (wasActivePlaylist) { state.filter = "all"; state.playlistFilterIds = null; syncSongFilterButtons(); saveSongView(); }
     renderSongs();
-    updateOverview();
   } else {
-    state.playlistFilterIds = new Set(playlist.songIds);
+    renderedSongLimit = SONGS_PER_RENDER;
+    state.playlistFilterIds = new Set(playlist.songIds.map(Number));
     state.filter = "playlist";
     state.randomId = null;
     saveSongView();
@@ -1059,9 +1077,10 @@ $("#songPlaylistList").addEventListener("click", (event) => {
   }
 });
 window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
-  state.favorites = new Set(readStorage(STORAGE.favorites, []));
-
-  state.playlists = readStorage(STORAGE.playlists, []);
+  const cloudFavorites = readStorage(STORAGE.favorites, []);
+  state.favorites = new Set(Array.isArray(cloudFavorites) ? cloudFavorites.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number) : []);
+  const cloudPlaylists = readStorage(STORAGE.playlists, []);
+  state.playlists = Array.isArray(cloudPlaylists) ? cloudPlaylists.filter(item => item && typeof item === "object" && !Array.isArray(item) && typeof item.name === "string" && Array.isArray(item.songIds)).map(item => ({ name: item.name.slice(0,32), songIds: [...new Set(item.songIds.filter(id => id !== null && id !== "" && Number.isSafeInteger(Number(id)) && Number(id) > 0).map(Number))] })) : [];
   const requestedRegion = readStorage("pjskSongRegion", "tw");
   const cloudRegion = Object.hasOwn(DATA_REPOS, requestedRegion) ? requestedRegion : "tw";
   const rawCloudView = readStorage(SONG_VIEW_KEY, {});
@@ -1084,17 +1103,18 @@ window.PJSEKAI = { ...(window.PJSEKAI || {}), refreshCloudSongData: () => {
     songsLoaded = false;
   }
   if (document.querySelector('.page.active[data-page="songs"]')) {
-    if (!songsLoaded) loadSongs(cloudRegion);
-    loadMvDatabase(cloudRegion);
+    if (!songsLoaded) loadSongs(cloudRegion).then(() => loadSongSearchAliases()).then(() => loadMvDatabase(cloudRegion));
+    else loadMvDatabase(cloudRegion);
     if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
     if (songsLoaded) renderSongs();
   }
 } };
 
 function ensureSongsLoaded() {
-  loadMvDatabase($("#songRegion").value);
-  if (!songsLoaded) loadSongs($("#songRegion").value);
-  if ($("#songSearch").value.trim() && !state.searchAliasesReady) loadSongSearchAliases().then(ready => { if (ready) renderSongs(); });
+  const region = $("#songRegion").value;
+  const catalogue = songsLoaded ? Promise.resolve() : loadSongs(region);
+  const aliases = loadSongSearchAliases();
+  Promise.allSettled([catalogue, aliases]).then(() => loadMvDatabase(region));
 }
 window.addEventListener("pjsekai:pagechange", (event) => {
   if (event.detail?.page === "songs") {
