@@ -33,7 +33,7 @@ assert.doesNotMatch(html, /<script type="module" src="(?:honor-search|songs-mobi
 for (const moduleUrl of [
   "./honor-search.js?v=20261210-lazy-honor-search-v1",
   "./songs-mobile.js?v=20261210-lazy-songs-mobile-v1",
-  "./song-lyrics.js?v=20261212-online-lyrics-v1",
+  "./song-lyrics.js?v=20261212-lyrics-timeout-fallback-v1",
   "./game-tools.js?v=20261211-lazy-game-tools-init-v2",
   "./community.js?v=20261210-lazy-community-v1",
   "./dojo.js?v=20261210-lazy-dojo-v1"
