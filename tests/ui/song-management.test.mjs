@@ -152,7 +152,8 @@ assert.match(js, /const mvSignal = createTimeoutSignal\(15000\)/, "MV source req
 const translatorSource = lyricsJs;
 assert.match(translatorSource, /translateWithOnlineService/, "lyrics use direct online translation without a browser AI model");
 assert.match(translatorSource, /translate\.googleapis\.com/, "online translation requests use the hosted translation service");
-assert.match(translatorSource, /AbortSignal\.timeout\(15000\)/, "online translation requests have a finite timeout");
+assert.match(translatorSource, /createLyricsTimeoutSignal\(15000\)/, "online translation requests have a finite timeout with a browser fallback");
+assert.match(translatorSource, /typeof AbortSignal\.timeout === "function"/, "lyrics translation uses the native timeout API when supported");
 assert.match(translatorSource, /Google 線上翻譯/, "the active translation engine is labelled clearly");
 assert.match(translatorSource, /online-translation-v1/, "online translation uses a fresh cache namespace");
 assert.doesNotMatch(translatorSource, /self\.Translator|Translator\.create|Translator\.availability|BROWSER_TRANSLATOR_LANGUAGES/, "lyrics never initialize or download a browser translation model");
