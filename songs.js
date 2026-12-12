@@ -15,7 +15,7 @@ const STORAGE = {
   playlists: "pjskSongPlaylists",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), regionalTitlesByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), jpMusicIdByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
@@ -477,12 +477,12 @@ async function openChartViewer(song, chart) {
     }, { once: true });
   }
   try {
-    let titleEntry = state.regionalTitlesByBundle.get(String(song.assetbundleName || "").trim());
-    if (!titleEntry && $("#songRegion").value !== "jp" && song.assetbundleName) {
+    let chartMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName || "").trim());
+    if (!chartMusicId && $("#songRegion").value !== "jp" && song.assetbundleName) {
       await loadSongSearchAliases();
-      titleEntry = state.regionalTitlesByBundle.get(String(song.assetbundleName).trim());
+      chartMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName).trim());
     }
-    const chartMusicId = titleEntry?.jpMusicId ?? ( $("#songRegion").value === "jp" || !song.assetbundleName ? song.id : null );
+    if (!chartMusicId && ($("#songRegion").value === "jp" || !song.assetbundleName)) chartMusicId = song.id;
     if (!Number.isSafeInteger(Number(chartMusicId)) || Number(chartMusicId) <= 0) throw new Error("找不到這首歌對應的日服歌曲 ID，已停止錯誤譜面查詢");
     const svgText = await fetchChartSvg(chartMusicId, difficulty);
     if (requestId !== chartRenderRequest) return;
@@ -574,6 +574,7 @@ async function loadSongSearchAliases() {
     }
     const regionalIndex = buildRegionalSongTitleIndex(catalogues, titleDictionaries);
     const aliases = new Map();
+    const jpMusicIdByBundle = new Map();
     for (const [bundle, entry] of regionalIndex) {
       const values = new Set();
       for (const value of entry.aliases) {
@@ -581,8 +582,9 @@ async function loadSongSearchAliases() {
         if (normalized) values.add(normalized);
       }
       aliases.set(bundle, values);
+      if (entry.jpMusicId != null) jpMusicIdByBundle.set(bundle, entry.jpMusicId);
     }
-    state.regionalTitlesByBundle = regionalIndex;
+    state.jpMusicIdByBundle = jpMusicIdByBundle;
     state.searchAliasesByBundle = aliases;
     state.searchAliasesReady = true;
     return true;
@@ -771,7 +773,7 @@ async function loadMvDatabase(region = $("#songRegion").value) {
 }
 function getSongMvVideos(song) {
   const localVideos = state.mvBySong.get(Number(song.id)) || [];
-  const jpMusicId = state.regionalTitlesByBundle.get(String(song.assetbundleName || "").trim())?.jpMusicId;
+  const jpMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName || "").trim());
   const jpVideos = jpMusicId ? state.mvBySong.get(Number(jpMusicId)) || [] : [];
   return [...new Map([...localVideos, ...jpVideos].map(video => [video.url, video])).values()];
 }
