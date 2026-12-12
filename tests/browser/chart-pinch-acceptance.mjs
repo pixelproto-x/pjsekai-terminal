@@ -22,7 +22,7 @@ try {
   await page.route("**/api/chart/**", route =>
     route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "TEST_SVG_FALLBACK" }) }));
   await page.route("**/api/chart-svg/1/expert", route =>
-    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="650" viewBox="0 0 1400 650"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#eee"/></linearGradient></defs><rect width="720" height="900" fill="#fff"/><svg x="40" y="32" width="272" height="420" viewBox="0 0 272 420"><rect width="272" height="420" fill="url(#g)"/><path d="M40 0V420 M80 0V420 M120 0V420 M160 0V420 M200 0V420 M240 0V420" stroke="#aaa"/><circle cx="120" cy="320" r="12" fill="#8de5d0"/></svg><svg x="752" y="32" width="272" height="520" viewBox="0 0 272 520"><rect width="272" height="520" fill="url(#g)"/><path d="M40 0V520 M80 0V520 M120 0V520 M160 0V520 M200 0V520 M240 0V520" stroke="#aaa"/><circle cx="160" cy="120" r="12" fill="#f08ab8"/></svg></svg>' }));
+    route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="2120" height="650" viewBox="0 0 2120 650"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#eee"/></linearGradient></defs><rect width="720" height="900" fill="#fff"/><svg x="40" y="32" width="1020" height="420" viewBox="0 0 272 420"><rect width="272" height="420" fill="url(#g)"/><path d="M40 0V420 M80 0V420 M120 0V420 M160 0V420 M200 0V420 M240 0V420" stroke="#aaa"/><circle cx="120" cy="320" r="12" fill="#8de5d0"/></svg><svg x="1120" y="32" width="1020" height="520" viewBox="0 0 272 520"><rect width="272" height="520" fill="url(#g)"/><path d="M40 0V520 M80 0V520 M120 0V520 M160 0V520 M200 0V520 M240 0V520" stroke="#aaa"/><circle cx="160" cy="120" r="12" fill="#f08ab8"/></svg></svg>' }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -52,11 +52,11 @@ try {
       panels: panels.map(node => ({ x: Number(node.getAttribute("x")), y: Number(node.getAttribute("y")), width: Number(node.getAttribute("width")), height: Number(node.getAttribute("height")), viewBox: node.getAttribute("viewBox") }))
     };
   });
-  assert.equal(chartLayout.mode, "original-horizontal-svg-sheet", "the complete original horizontal chart sheet must be retained");
+  assert.equal(chartLayout.mode, "vertical-12-lane-svg-chart", "all sentence panels must form one vertical twelve-lane chart");
   assert.equal(chartLayout.panels.length, 2, "both chart sentences must be retained");
-  assert.ok(chartLayout.panels[1].x > chartLayout.panels[0].x, "consecutive sentence panels retain their side-by-side positions");
-  assert.ok(chartLayout.panels.every(panel => panel.y === chartLayout.panels[0].y), "sentence panels retain their common top alignment");
-  assert.ok(chartLayout.width > chartLayout.height, "the chart remains a wide complete sheet rather than one tall strip");
+  assert.ok(chartLayout.panels.every(panel => panel.x === 0), "all sentence panels share one twelve-lane field");
+  assert.ok(chartLayout.panels[0].y > chartLayout.panels[1].y, "later sentences are stacked above earlier sentences");
+  assert.ok(chartLayout.width >= 1000 && chartLayout.width < 1100, "the chart preserves a readable full twelve-lane width");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   const wrap = page.locator("#songChartContentWrap");
   await assert.doesNotReject(() => wrap.waitFor({ state: "visible" }));
