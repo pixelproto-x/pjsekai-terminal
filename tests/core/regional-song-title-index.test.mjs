@@ -10,15 +10,13 @@ const catalogues = [
   { region: "cn", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
 ];
 
-test("keeps each server's own master-data title under the shared song identity", () => {
+test("collects each server's master title and pronunciation as searchable aliases", () => {
   const index = buildRegionalSongTitleIndex(catalogues);
   const entry = index.get("jacket_s_002");
-  assert.deepEqual(Object.keys(entry.titlesByRegion).sort(), ["cn", "en", "jp", "kr", "tw"]);
-  assert.equal(entry.titlesByRegion.jp.title, "ロキ");
-  assert.equal(entry.titlesByRegion.tw.title, "ロキ");
-  assert.equal(entry.titlesByRegion.en.title, "ROKI");
-  assert.equal(entry.titlesByRegion.kr.title, "ロキ");
-  assert.equal(entry.titlesByRegion.cn.title, "ロキ");
+  assert.equal(entry.jpMusicId, 2);
+  for (const alias of ["ロキ", "ろき", "ROKI", "roki"]) assert.ok(entry.aliases.has(alias));
+  assert.equal("titlesByRegion" in entry, false);
+  assert.equal("localizedTitlesByRegion" in entry, false);
   assert.ok(entry.aliases.has("ROKI"));
   assert.ok(entry.aliases.has("ロキ"));
 });
@@ -35,9 +33,8 @@ test("resolves localized dictionary titles through JP IDs and shared bundle iden
   assert.ok(song.aliases.has("Thousands of Cherry Trees"));
   assert.ok(song.aliases.has("천본앵"));
   assert.ok(song.aliases.has("千本樱"));
-  assert.equal(song.localizedTitlesByRegion.tw, "千本櫻");
-  assert.equal(song.titlesByRegion.tw.title, "千本桜", "search aliases do not overwrite the selected server master title");
-  assert.equal(index.get("jacket_s_002").localizedTitlesByRegion.tw, "ROKI");
+  assert.equal(song.jpMusicId, 110);
+  assert.ok(index.get("jacket_s_002").aliases.has("ROKI"));
 });
 
 test("matches shared songs by asset bundle identity rather than regional numeric IDs", () => {
@@ -46,7 +43,8 @@ test("matches shared songs by asset bundle identity rather than regional numeric
     { region: "en", songs: [{ id: 9002, assetbundleName: "jacket_s_002", title: "ROKI" }] },
   ]);
   assert.equal(index.size, 1);
-  assert.deepEqual(Object.keys(index.get("jacket_s_002").titlesByRegion).sort(), ["en", "jp"]);
+  assert.equal(index.get("jacket_s_002").jpMusicId, 2);
+  assert.ok(index.get("jacket_s_002").aliases.has("ROKI"));
 });
 
 test("ignores malformed catalogues, dictionaries and songs without a shared identity", () => {
@@ -83,9 +81,9 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
   assert.equal(index.get("jacket_s_002").jpMusicId, null);
   assert.equal(index.get("jacket_s_003").jpMusicId, null);
   assert.equal(index.get("jacket_s_004").jpMusicId, null);
-  assert.equal(index.get("jacket_s_004").localizedTitlesByRegion.tw, undefined);
-  assert.equal(index.get("jacket_s_000").localizedTitlesByRegion.tw, undefined, "zero dictionary IDs cannot be mapped through invalid source IDs");
+  assert.ok(!index.get("jacket_s_004").aliases.has("must not map"));
+  assert.ok(!index.get("jacket_s_000").aliases.has("must not map"), "zero dictionary IDs cannot be mapped through invalid source IDs");
   assert.equal(index.has("jacket_s_111"), false);
-  assert.equal(index.get("jacket_s_112").titlesByRegion.jp.title, "first valid title");
-  assert.equal(index.get("jacket_s_110").localizedTitlesByRegion.tw, "千本櫻");
+  assert.ok(index.get("jacket_s_112").aliases.has("first valid title"));
+  assert.ok(index.get("jacket_s_110").aliases.has("千本櫻"));
 });
