@@ -145,9 +145,10 @@ assert.match(js, /AbortSignal\.timeout\(25000\)/, "external complete-chart reque
 assert.match(js, /const mvSignal = AbortSignal\.timeout\(15000\)/, "MV source requests have a finite timeout");
 
 const translatorSource = lyricsJs;
-assert.match(translatorSource, /self\.Translator\.availability/, "Chrome built-in on-device Translator API is checked before translating");
-assert.match(translatorSource, /self\.Translator\.create/, "lyrics are translated with the browser's on-device AI model when available");
-assert.match(translatorSource, /zh-Hant/, "Traditional Chinese uses the browser's Traditional Chinese language code");
-assert.match(translatorSource, /Google 備援翻譯/, "unsupported browsers retain a clearly labelled translation fallback");
-assert.match(translatorSource, /browser-ai-v2/, "new translation engine invalidates old cached Google-only translations");
+assert.match(translatorSource, /translateWithOnlineService/, "lyrics use direct online translation without a browser AI model");
+assert.match(translatorSource, /translate\.googleapis\.com/, "online translation requests use the hosted translation service");
+assert.match(translatorSource, /AbortSignal\.timeout\(15000\)/, "online translation requests have a finite timeout");
+assert.match(translatorSource, /Google 線上翻譯/, "the active translation engine is labelled clearly");
+assert.match(translatorSource, /online-translation-v1/, "online translation uses a fresh cache namespace");
+assert.doesNotMatch(translatorSource, /self\.Translator|Translator\.create|Translator\.availability|BROWSER_TRANSLATOR_LANGUAGES/, "lyrics never initialize or download a browser translation model");
 assert.match(translatorSource, /translation\.lines/, "translated lines and the translation engine are cached together");
