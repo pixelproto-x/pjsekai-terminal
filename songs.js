@@ -543,7 +543,7 @@ async function mountChartSvg(svgText, target, requestId) {
   // Each sentence contains the same 12-lane field. Remove its blank top and
   // bottom time padding when joining consecutive sentences, then stack later
   // sentences above earlier ones so song time runs from bottom to top.
-  const sentenceJoinOverlap = Math.min(2 * (chartWidth / 17) * 2, ...segmentHeights.map(value => Math.max(0, value - 1)));
+  const sentenceJoinOverlap = Math.min(64, ...segmentHeights.map(value => Math.max(0, value - 1)));
   const chartHeight = Math.max(1, segmentHeights.reduce((sum, value) => sum + value, 0) - sentenceJoinOverlap * (segments.length - 1));
   let cursor = chartHeight;
   for (let index = 0; index < segments.length; index++) {
@@ -628,7 +628,7 @@ async function openChartViewer(song, chart) {
       loading.textContent = "正在繪製完整譜面…";
       const renderer = await import(CHART_RENDERER_MODULE);
       const viewportWidth = $("#songChartContentWrap", modal)?.clientWidth || window.innerWidth;
-      const chartLaneWidth = Math.max(18, Math.min(96, viewportWidth * 0.9 / 17));
+      const chartLaneWidth = Math.max(18, Math.min(96, (viewportWidth * 0.9 - 80) / 12));
       svgText = await renderer.renderProjectSekaiChart({
         laneWidth: chartLaneWidth,
         susText: score.susText,
