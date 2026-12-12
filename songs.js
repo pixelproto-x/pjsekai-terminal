@@ -139,26 +139,17 @@ function chartViewportElements() {
   };
 }
 function updateChartViewport() {
-  if (!chartViewerModal || chartViewportState.frameId) return;
-  chartViewportState.frameId = requestAnimationFrame(() => {
-    chartViewportState.frameId = 0;
-    if (!chartViewerModal || chartViewerModal.hidden) return;
-    const { svg, zoom } = chartViewportElements();
-    if (!svg) return;
-    const state = chartViewportState;
-    const ratio = state.scale / Math.max(0.0001, state.displayScale);
-    state.displayScale *= Math.max(0.82, Math.min(1.22, ratio));
-    if (Math.abs(state.scale - state.displayScale) < 0.0008) state.displayScale = state.scale;
-    state.displayX += (state.x - state.displayX) * 0.42;
-    state.displayY += (state.y - state.displayY) * 0.42;
-    if (Math.abs(state.x - state.displayX) < 0.08) state.displayX = state.x;
-    if (Math.abs(state.y - state.displayY) < 0.08) state.displayY = state.y;
-    svg.style.transform = "translate3d(" + state.displayX + "px," + state.displayY + "px,0) scale(" + state.displayScale + ")";
-    if (zoom) zoom.textContent = Math.round(state.displayScale * 100) + "%";
-    if (Math.abs(state.scale - state.displayScale) >= 0.0008 ||
-        Math.abs(state.x - state.displayX) >= 0.08 ||
-        Math.abs(state.y - state.displayY) >= 0.08) updateChartViewport();
-  });
+  if (!chartViewerModal || chartViewerModal.hidden) return;
+  const { svg, zoom } = chartViewportElements();
+  if (!svg) return;
+  const state = chartViewportState;
+  // Apply the target transform in the same frame as the input event.
+  // No easing/RAF catch-up: wheel and pinch must track the user's fingers.
+  state.displayScale = state.scale;
+  state.displayX = state.x;
+  state.displayY = state.y;
+  svg.style.transform = "translate3d(" + state.x + "px," + state.y + "px,0) scale(" + state.scale + ")";
+  if (zoom) zoom.textContent = Math.round(state.scale * 100) + "%";
 }
 function fitChartToViewport() {
   const { wrap, content, svg } = chartViewportElements();
@@ -210,7 +201,9 @@ function setupChartViewport() {
   wrap.dataset.zoomReady = "true";
   wrap.addEventListener("wheel", event => {
     event.preventDefault();
-    zoomChartAt(chartViewportState.scale * (event.deltaY < 0 ? 1.12 : 0.89), event.clientX, event.clientY);
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? wrap.clientHeight : 1;
+    const delta = Math.max(-240, Math.min(240, event.deltaY * unit));
+    zoomChartAt(chartViewportState.scale * Math.exp(-delta * 0.0015), event.clientX, event.clientY);
   }, { passive: false });
   wrap.addEventListener("pointerdown", event => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
