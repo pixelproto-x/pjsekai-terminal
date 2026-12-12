@@ -177,7 +177,6 @@ function fitChartToViewport() {
   if (!width || !height) return;
   chartViewportState.svgWidth = width;
   chartViewportState.svgHeight = height;
-  const rect = wrap.getBoundingClientRect();
   const availableWidth = Math.max(80, wrap.clientWidth - 24);
   const fitScale = Math.min(1, availableWidth / width);
   chartViewportState.fitScale = fitScale;
@@ -186,9 +185,6 @@ function fitChartToViewport() {
   chartViewportState.scale = fitScale;
   chartViewportState.x = (wrap.clientWidth - width * fitScale) / 2;
   chartViewportState.y = 12;
-  chartViewportState.displayScale = fitScale;
-  chartViewportState.displayX = chartViewportState.x;
-  chartViewportState.displayY = chartViewportState.y;
   content.style.width = "100%";
   content.style.height = "100%";
   content.style.position = "relative";
@@ -237,8 +233,8 @@ function setupChartViewport() {
       chartViewportState.pinchScale = chartViewportState.scale;
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
       chartViewportState.pinchAnchor = {
-        x: (midpoint.x - chartViewportState.wrapLeft - chartViewportState.x) / chartViewportState.scale,
-        y: (midpoint.y - chartViewportState.wrapTop - chartViewportState.y) / chartViewportState.scale
+        x: (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale,
+        y: (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale
       };
     }
   });
