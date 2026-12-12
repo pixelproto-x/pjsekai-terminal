@@ -20,7 +20,7 @@ try {
   await page.route("**/musicDifficulties.json", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
   await page.route("**/api/chart-svg/**", async route => {
-    const match = route.request().url().match(/\\/api\\/chart-svg\\/(\\d+)\\/(easy|normal|hard|expert|master|append)$/);
+    const match = route.request().url().match(/\/api\/chart-svg\/(\d+)\/(easy|normal|hard|expert|master|append)$/);
     if (!match) return route.fulfill({ status: 400, body: "Invalid chart test URL" });
     const upstream = await route.fetch({
       url: "https://pjsk.moe/chart-svg/" + match[1] + "/" + match[2] + ".svg",
