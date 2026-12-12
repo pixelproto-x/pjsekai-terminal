@@ -194,7 +194,7 @@ assert.match(html, /initialPageStyle\.id = "initial-page-bootstrap-style"/, "fir
 assert.match(shell, /getElementById\("initial-page-bootstrap-style"\)\?\.remove\(\)/, "first-paint page visibility rule is removed after route initialization");
 assert.match(shell, /removeAttribute\("data-initial-page"\)/, "first-paint route selector is cleared before later navigation");
 assert.match(html, /html\[data-restore-scroll="pending"\] body\{visibility:hidden\}/, "page stays hidden until saved scroll position is restored");
-assert.match(html, /app-shell\.js\?v=20261211-page-module-lazy-v2/, "app shell cache is refreshed for instant scroll restoration and navigation");
+assert.match(html, /app-shell\.js\?v=20261212-lyrics-timeout-fallback-v1/, "app shell cache is refreshed for instant scroll restoration and navigation");
 assert.match(app, /go\(sharedPage \|\| savedUiState\.activePage[^\n]+\{ preserveScroll: true \}\)/, "initial route restoration does not scroll to the top");
 assert.match(app, /window\.scrollTo\(\{ top: Number\(savedUiState\.scrollY\), behavior: "instant" \}\)/, "saved scroll position is restored instantly before showing the page");
 assert.match(app, /setTimeout\(saveUiState, 180\)/, "UI state persistence is debounced so typing does not synchronously serialize the whole form on every keystroke");
