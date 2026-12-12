@@ -36,6 +36,11 @@ assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOv
 assert.match(js, /dataset\.chartRenderMode = "moesekai-complete-svg"/, "the upstream SVG is mounted as one complete image");
 assert.match(js, /await image\.decode\(\)/, "the viewer waits for the complete upstream chart image to decode");
 assert.match(js, /Moesekai chart-svg/, "the external renderer is identified in diagnostics");
+assert.match(js, /state\.displayScale = state\.scale/, "chart zoom applies scale immediately without animation lag");
+assert.match(js, /state\.displayX = state\.x/, "chart pan applies immediately without animation lag");
+assert.match(js, /Math\.exp\(-delta \* 0\.0015\)/, "mouse wheel zoom scales smoothly according to wheel delta");
+assert.doesNotMatch(js.slice(js.indexOf("function updateChartViewport()"), js.indexOf("function fitChartToViewport()")), /requestAnimationFrame|0\.42|0\.82|1\.22/, "chart zoom does not interpolate through delayed animation frames");
+
 assert.match(css, /song-chart-content-wrap/, "the full chart has its own scrollable in-page viewer");
 assert.match(js, /localStorage/, "personal data persists locally");
 assert.match(js, /window\.addEventListener\("pjsekai:pagechange"/, "song data loads only when the song page is opened");
