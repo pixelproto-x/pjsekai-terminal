@@ -77,10 +77,11 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
   ], [
     { region: "tw", titles: { "0": "must not map", "": "must not map", "110": "千本櫻" } },
   ]);
-  assert.equal(index.has("jacket_s_000"), false);
-  assert.equal(index.has("jacket_s_001"), false);
-  assert.equal(index.has("jacket_s_002"), false);
-  assert.equal(index.has("jacket_s_003"), false);
+  assert.equal(index.get("jacket_s_000").jpMusicId, null);
+  assert.equal(index.get("jacket_s_001").jpMusicId, null);
+  assert.equal(index.get("jacket_s_002").jpMusicId, null);
+  assert.equal(index.get("jacket_s_003").jpMusicId, null);
+  assert.equal(index.get("jacket_s_000").localizedTitlesByRegion.tw, undefined, "zero dictionary IDs cannot be mapped through invalid source IDs");
   assert.equal(index.has("jacket_s_111"), false);
   assert.equal(index.get("jacket_s_112").titlesByRegion.jp.title, "first valid title");
   assert.equal(index.get("jacket_s_110").localizedTitlesByRegion.tw, "千本櫻");
