@@ -62,11 +62,12 @@ try {
   await page.waitForFunction(() => {
     const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
     const loading = document.querySelector("#songChartLoading");
-    return Boolean(image?.complete && image.naturalWidth > 0) ||
-      Boolean(loading && !loading.hidden && !loading.textContent.startsWith("正在"));
+    const content = document.querySelector("#songChartContent");
+    return Boolean(content && !content.hidden && loading?.hidden &&
+      image?.complete && image.naturalWidth > 0);
   }, null, { timeout: 30000 });
   const renderDiagnostic = await page.evaluate(() => ({
-    loading: document.querySelector("#songChartLoading")?.textContent,
+    loading: { hidden: document.querySelector("#songChartLoading")?.hidden, text: document.querySelector("#songChartLoading")?.textContent },
     visible: !document.querySelector("#songChartContent")?.hidden,
     stack: (() => {
       const node = document.querySelector("#songChartContent .song-chart-raster-stack");
@@ -74,7 +75,7 @@ try {
     })()
   }));
   console.log("WASM RENDER DIAGNOSTIC", JSON.stringify(renderDiagnostic));
-  if (!renderDiagnostic.visible) throw new Error("Real WASM chart renderer did not mount: " + JSON.stringify(renderDiagnostic));
+  if (!renderDiagnostic.visible || !renderDiagnostic.loading.hidden || !renderDiagnostic.stack?.images) throw new Error("Real WASM chart renderer did not finish mounting: " + JSON.stringify(renderDiagnostic));
   const chartLayout = await page.evaluate(async () => {
     const stack = document.querySelector("#songChartContent .song-chart-raster-stack");
     const images = [...(stack?.querySelectorAll("img") || [])];
