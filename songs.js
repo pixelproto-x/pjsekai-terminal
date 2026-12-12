@@ -709,10 +709,9 @@ async function loadMvDatabase(region = $("#songRegion").value) {
       for (const entry of playlistResult.value.songs) {
         const jpSongId = Number(entry.sekaiMusicId);
         if (!Number.isSafeInteger(jpSongId) || jpSongId <= 0 || !Array.isArray(entry.videos)) continue;
-        const bundle = [...state.regionalTitlesByBundle.entries()].find(([, titleEntry]) => titleEntry.jpMusicId === jpSongId)?.[0];
-        const regionalSong = bundle ? state.songs.find(song => String(song.assetbundleName || "").trim() === bundle) : null;
-        const songId = region === "jp" ? jpSongId : Number(regionalSong?.id);
-        if (!Number.isSafeInteger(songId) || songId <= 0) continue;
+        // Keep community MV records under their JP music IDs. The renderer joins
+        // those IDs to the selected server's local ID through assetbundleName.
+        const songId = jpSongId;
         for (const video of entry.videos) {
           if (!["official_2dmv", "original_mv"].includes(video.type)) continue;
           const url = normalizeMvUrl(video.url || (video.videoId ? "https://youtu.be/" + video.videoId : ""));
