@@ -61,8 +61,20 @@ try {
   await page.locator('#songList [data-action="chart"]').first().click();
   await page.waitForFunction(() => {
     const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
-    return Boolean(image?.complete && image.naturalWidth > 0);
+    const loading = document.querySelector("#songChartLoading");
+    return Boolean(image?.complete && image.naturalWidth > 0) ||
+      Boolean(loading && !loading.hidden && !loading.textContent.includes("正在取得官方譜面資料"));
   }, null, { timeout: 30000 });
+  const renderDiagnostic = await page.evaluate(() => ({
+    loading: document.querySelector("#songChartLoading")?.textContent,
+    visible: !document.querySelector("#songChartContent")?.hidden,
+    stack: (() => {
+      const node = document.querySelector("#songChartContent .song-chart-raster-stack");
+      return node ? { mode: node.dataset.chartRenderMode, width: node.dataset.chartRasterWidth, height: node.dataset.chartRasterHeight, images: node.querySelectorAll("img").length } : null;
+    })()
+  }));
+  console.log("WASM RENDER DIAGNOSTIC", JSON.stringify(renderDiagnostic));
+  if (!renderDiagnostic.visible) throw new Error("Real WASM chart renderer did not mount: " + JSON.stringify(renderDiagnostic));
   const chartLayout = await page.evaluate(async () => {
     const stack = document.querySelector("#songChartContent .song-chart-raster-stack");
     const images = [...(stack?.querySelectorAll("img") || [])];
