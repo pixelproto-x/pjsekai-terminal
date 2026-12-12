@@ -589,6 +589,13 @@ async function mountChartSvg(svgText, target, requestId) {
     segment.setAttribute("y", "0");
     // Scale the nested SVG's width and height together. Its original viewBox
     // remains untouched, so the 12 lanes expand without distortion.
+    // Upstream pjsekai-scores-rs emits sentence <svg> elements without
+    // viewBox attributes. Resizing such an SVG only enlarges its viewport;
+    // its note geometry stays at the old lane width and looks like one strip.
+    // Give the original local coordinate space an explicit viewBox before
+    // changing its rendered dimensions so all twelve lanes scale together.
+    segment.setAttribute("viewBox", [0, 0, segmentWidths[index], segmentHeights[index]].join(" "));
+    segment.setAttribute("preserveAspectRatio", "xMidYMid meet");
     segment.setAttribute("width", String(chartWidth));
     segment.setAttribute("height", String(segmentHeight));
 
