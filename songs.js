@@ -1,4 +1,4 @@
-import { buildRegionalSongTitleIndex } from "./src/songs/regional-title-index.mjs";
+import { buildRegionalSongTitleIndex } from "./src/songs/regional-title-index.mjs?v=20261212-regional-title-index-v2";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
