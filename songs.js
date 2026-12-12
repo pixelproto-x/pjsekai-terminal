@@ -581,6 +581,10 @@ async function mountChartSvg(svgText, target, requestId) {
     cursor += sentenceJoinOverlap;
     segment.setAttribute("x", "0");
     segment.setAttribute("y", "0");
+    // The upstream renderer keeps the sentence SVG width at its 272-unit
+    // native size even when the wrapper is widened. Expand the nested SVG
+    // viewport itself so its original viewBox scales across all 12 lanes.
+    segment.setAttribute("width", String(chartWidth));
 
     const segmentSvg = document.createElementNS(svgNS, "svg");
     segmentSvg.setAttribute("xmlns", svgNS);
