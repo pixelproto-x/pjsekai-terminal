@@ -68,6 +68,7 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
       { id: null, assetbundleName: "jacket_s_000", title: "bad null" },
       { id: "", assetbundleName: "jacket_s_001", title: "bad empty" },
       { id: false, assetbundleName: "jacket_s_002", title: "bad false" },
+      { id: true, assetbundleName: "jacket_s_004", title: "bad true" },
       { id: 0, assetbundleName: "jacket_s_003", title: "bad zero" },
       { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" },
       { id: 111, assetbundleName: "jacket_s_111", title: "full length", isFullLength: true },
@@ -75,12 +76,14 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
       { id: 113, assetbundleName: "jacket_s_112", title: "" },
     ] },
   ], [
-    { region: "tw", titles: { "0": "must not map", "": "must not map", "110": "千本櫻" } },
+    { region: "tw", titles: { "0": "must not map", "1": "must not map", "": "must not map", "110": "千本櫻" } },
   ]);
   assert.equal(index.get("jacket_s_000").jpMusicId, null);
   assert.equal(index.get("jacket_s_001").jpMusicId, null);
   assert.equal(index.get("jacket_s_002").jpMusicId, null);
   assert.equal(index.get("jacket_s_003").jpMusicId, null);
+  assert.equal(index.get("jacket_s_004").jpMusicId, null);
+  assert.equal(index.get("jacket_s_004").localizedTitlesByRegion.tw, undefined);
   assert.equal(index.get("jacket_s_000").localizedTitlesByRegion.tw, undefined, "zero dictionary IDs cannot be mapped through invalid source IDs");
   assert.equal(index.has("jacket_s_111"), false);
   assert.equal(index.get("jacket_s_112").titlesByRegion.jp.title, "first valid title");
