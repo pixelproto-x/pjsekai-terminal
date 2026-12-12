@@ -63,7 +63,7 @@ try {
     const image = document.querySelector("#songChartContent .song-chart-raster-stack img");
     const loading = document.querySelector("#songChartLoading");
     return Boolean(image?.complete && image.naturalWidth > 0) ||
-      Boolean(loading && !loading.hidden && !loading.textContent.includes("正在取得官方譜面資料"));
+      Boolean(loading && !loading.hidden && !loading.textContent.startsWith("正在"));
   }, null, { timeout: 30000 });
   const renderDiagnostic = await page.evaluate(() => ({
     loading: document.querySelector("#songChartLoading")?.textContent,
