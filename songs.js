@@ -264,12 +264,8 @@ function setupChartViewport() {
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
       const anchor = chartViewportState.pinchAnchor;
       if (anchor && chartViewportState.pinchDistance > 0) {
-        const targetScale = chartViewportState.pinchScale * distance / chartViewportState.pinchDistance;
-        const scale = Math.max(
-          chartViewportState.minScale,
-          Math.min(chartViewportState.maxScale,
-            Math.max(chartViewportState.scale / 1.5, Math.min(chartViewportState.scale * 1.5, targetScale)))
-        );
+        const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale,
+          chartViewportState.pinchScale * distance / chartViewportState.pinchDistance));
         chartViewportState.scale = scale;
         const rect = wrap.getBoundingClientRect();
         chartViewportState.x = midpoint.x - rect.left - anchor.x * scale;
