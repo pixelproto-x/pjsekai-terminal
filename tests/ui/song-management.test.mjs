@@ -130,17 +130,17 @@ assert.ok(chartMount.includes("allowedHosts"), "external SVG assets remain restr
 assert.ok(chartMount.includes("vertical-12-lane-svg-chart"), "the chart is rebuilt as one full-width 12-lane vertical chart");
 assert.ok(chartMount.includes("dataset.chartLaneCount = \"12\""), "the chart retains all twelve gameplay lanes");
 assert.ok(chartMount.includes('segment.setAttribute("x", "0")') && chartMount.includes("sentenceJoinOverlap"), "sentence panels are stacked vertically with their time padding joined");
-assert.ok(chartMount.includes("serializer.serializeToString(root)"), "the complete twelve-lane chart is mounted as one SVG image");
+assert.ok(chartMount.includes("serializer.serializeToString(segmentSvg)") && chartMount.includes('image.loading = "lazy"'), "twelve-lane sentence images are rendered independently and lazy-loaded");
 assert.doesNotMatch(chartMount, /independent-svg-segments-chart-only|backgroundNodes|renderChartSegment\(item, requestId\)/, "charts are not shown as separate horizontal strips");
 assert.doesNotMatch(js, /song-chart-header|song-chart-hint|song-chart-footer|data-chart-zoom=/, "chart-only viewer contains no title, help text, credits, or zoom toolbar");
 assert.match(css, /\.song-chart-dialog\{[^}]*width:100vw;[^}]*height:100dvh/, "chart-only viewer fills the entire viewport");
 assert.ok(js.includes('wrap.addEventListener("wheel"') && js.includes('wrap.addEventListener("pointerdown"'), "zoom and pan remain available through gestures without extra controls");
 
 assert.doesNotMatch(js, /new Worker\(new URL\("\.\/chart-render-worker\.js/, "SVG decoding does not use the unsupported worker bitmap path");
-assert.match(js, /vertical-12-lane-svg-chart/, "SVG sentence panels are assembled into a vertical twelve-lane chart");
+assert.match(js, /vertical-12-lane-svg-chart-lazy-segments/, "SVG sentence panels are assembled into a vertical twelve-lane chart with lazy image loading");
 assert.doesNotMatch(js, /canvas\.toBlob|svgToPngUrl/, "chart sections do not trigger main-thread canvas rasterization or PNG encoding");
-assert.ok(js.includes("serializer.serializeToString(root)"), "the complete sanitized SVG is mounted without slicing nested sections");
-assert.ok(html.includes("songs.js?v=20261212-12-lane-vertical-chart-v2"), "the browser loads the twelve-lane vertical chart renderer");
+assert.ok(js.includes("serializer.serializeToString(segmentSvg)"), "each complete chart sentence is rendered without slicing its SVG internals");
+assert.ok(html.includes("songs.js?v=20261212-12-lane-vertical-chart-v3"), "the browser loads the twelve-lane vertical chart renderer");
 assert.match(js, /releaseChartTiles\(\)/, "chart tile resources are released when the viewer closes");
 assert.match(js, /will-change:transform/, "chart pan and zoom use a compositor-promoted image layer");
 assert.match(js, /svg\.style\.transform = "translate3d\(/, "chart movement does not redraw the full chart into Canvas");
