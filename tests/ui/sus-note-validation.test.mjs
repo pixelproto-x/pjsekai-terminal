@@ -32,8 +32,8 @@ assert.equal(
   "down-direction metadata remains when it is attached to a slide point at the same time and lane",
 );
 assert.equal(
-  sanitizeOfficialSusNotes("#000320:11\n#00052:51"),
-  "#000320:11\n#00052:00",
+  sanitizeOfficialSusNotes("#000320:11\n#00053:51"),
+  "#000320:11\n#00053:00",
   "directional curve metadata on a different lane is removed",
 );
 assert.equal(
