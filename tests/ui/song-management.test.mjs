@@ -30,10 +30,10 @@ assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data sour
 assert.match(js, /loadSongSearchAliases/, "song search loads multilingual title aliases from the five regional catalogues");
 assert.match(js, /assetbundleName/, "cross-region song aliases are joined by the verified unique jacket asset key");
 assert.doesNotMatch(js, /music_titles\.json|sekai-i18n/, "community translation dictionaries are not used as song-title aliases");
-assert.match(js, /search-aliases-v5/, "official five-server game-title catalogues use a clean versioned cache");
+assert.match(js, /search-aliases-v6/, "official five-server game-title catalogues use a clean versioned cache");
 assert.match(js, /async function clearLegacySongSearchCaches\(\)/, "legacy song search caches can be deleted from IndexedDB");
 assert.match(js, /store\.getAllKeys\(\)/, "legacy cleanup discovers every stored title-index cache version");
-assert.match(js, /key\.startsWith\("search-aliases-"\).*key !== "search-aliases-v5"/, "every obsolete title-index cache is deleted while preserving the official cache");
+assert.match(js, /key\.startsWith\("search-aliases-"\).*key !== "search-aliases-v6"/, "every obsolete title-index cache is deleted while preserving the official cache");
 assert.match(js, /const legacySongCacheCleanupPromise = clearLegacySongSearchCaches\(\)/, "legacy caches are purged immediately when the song module starts");
 assert.match(js, /await legacySongCacheCleanupPromise/, "official title index waits for legacy cache cleanup to finish");
 assert.match(js, /hasAllRegions/, "the search index is not marked ready unless all five regional catalogues are present");
