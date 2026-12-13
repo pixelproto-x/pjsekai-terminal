@@ -187,7 +187,7 @@ async function fetchChartSus(region, musicId, difficulty, jpMusicId = null) {
       : "完整譜面來源暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
   }
   const susText = await response.text();
-  if (!susText || !/#BPM[0-9A-Z]{2}:/i.test(susText) || !/^#\d{3}[1359][0-9a-z]{1,2}:/im.test(susText)) {
+  if (!susText || !/#BPM[0-9A-Z]{2}:/i.test(susText) || !/^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(susText)) {
     throw new Error("譜面來源回傳的內容不是有效的完整 SUS 資料");
   }
   return susText;
