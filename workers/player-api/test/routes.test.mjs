@@ -57,20 +57,41 @@ test("parses chart proxy paths only for supported regions, IDs, and difficulties
   assert.equal(parseChartPath("/api/chart/tw/0110/unknown"), null);
 });
 
-test("chart proxy uses the live-verified TW asset bucket and supports the current rip path", async () => {
+test("TW chart requests use the official TC chart-data bucket first", async () => {
   const sus = "#TITLE Test\n#BPM01:120\n#00002:0000\n#00012:01";
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", { headers: { Origin: ALLOWED_ORIGIN } }), {
     FETCH: async (url, options) => {
-      assert.ok(String(url).endsWith("/sekai-tw-assets/music/music_score/0110_01_rip/master.txt"));
+      assert.ok(String(url).endsWith("/sekai-tc-assets/music/music_score/0110_01_rip/master.txt"));
       assert.equal(options.headers.referer, undefined);
       return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
     },
   });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("access-control-allow-origin"), ALLOWED_ORIGIN);
+  assert.equal(response.headers.get("x-chart-source-bucket"), "tc");
   assert.match(await response.text(), /#BPM01:120/);
 });
 
+test("TW chart requests fall back to the TW bucket when TC chart data is absent", async () => {
+  const sus = "#TITLE TW bucket fallback\\n#BPM01:128\\n#00002:0000\\n#00012:01";
+  const requested = [];
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async url => {
+      const value = String(url);
+      requested.push(value);
+      if (value.includes("sekai-tc-assets")) return new Response("not found", { status: 404 });
+      if (value.includes("sekai-tw-assets") && value.includes("_01_rip/master.txt")) {
+        return new Response(sus, { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-chart-source-bucket"), "tw");
+  assert.equal(requested.length, 6);
+});
 test("chart proxy accepts valid SUS note channels beyond the basic tap channel", async () => {
   const sus = "#TITLE Alternate note channel\n#BPM01:120\n#00002:0000\n#00042:01";
   const response = await worker.fetch(new Request("https://worker.test/api/chart/jp/0110/master", {
@@ -109,7 +130,9 @@ test("chart proxy falls back only to the explicitly mapped Japanese music ID", a
   }), {
     FETCH: async url => {
       requested.push(String(url));
-      if (String(url).includes("sekai-tc-assets")) return new Response("not found", { status: 404 });
+      if (String(url).includes("sekai-tc-assets") || String(url).includes("sekai-tw-assets")) {
+        return new Response("not found", { status: 404 });
+      }
       if (String(url).includes("sekai-jp-assets") && String(url).includes("/0110_01_rip/easy.txt")) {
         return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
       }
@@ -117,12 +140,14 @@ test("chart proxy falls back only to the explicitly mapped Japanese music ID", a
     },
   });
   assert.equal(response.status, 200);
-  assert.equal(requested.length, 9);
-  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
-  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
-  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-jp-assets/music/music_score/0110_01_rip/easy.txt")));
-  assert.ok(requested.every(url => !url.includes("sekai-tc-assets/")));
+  assert.equal(requested.length, 15);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tc-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tc-assets/") && url.includes("_01/easy.txt")));
+  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(9, 12).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
+  assert.ok(requested.slice(12, 15).every(url => url.includes("sekai-jp-assets/music/music_score/0110_01_rip/easy.txt")));
   assert.equal(response.headers.get("x-chart-source-region"), "jp");
+  assert.equal(response.headers.get("x-chart-source-bucket"), "jp");
   assert.match(await response.text(), /#BPM01:120/);
 });
 
@@ -137,10 +162,11 @@ test("regional-only songs never fall back to an unrelated Japanese ID", async ()
     },
   });
   assert.equal(response.status, 404);
-  assert.equal(requested.length, 6);
-  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
-  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
-  assert.ok(requested.every(url => !url.includes("sekai-tc-assets/")));
+  assert.equal(requested.length, 12);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tc-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tc-assets/") && url.includes("_01/easy.txt")));
+  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(9, 12).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
   assert.ok(requested.every(url => !url.includes("sekai-jp-assets/")));
 });
 test("chart proxy rejects arbitrary origins before fetching upstream", async () => {
