@@ -146,7 +146,7 @@ await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
     '#00318: 0062',
     '#00358: 0042',
     ''
-  ].join('\\n');
+  ].join('\n');
   await page.route("https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**", route =>
     route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
