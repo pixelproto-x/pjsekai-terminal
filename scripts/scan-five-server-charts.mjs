@@ -17,7 +17,7 @@ export function isValidSus(text) {
   return typeof text === "string" &&
     text.length >= 80 &&
     /^#BPM[0-9A-Z]{2}:/im.test(text) &&
-    /^#\\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(text);
+    /^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(text);
 }
 
 function uniqueJpBundleMap(songs) {
