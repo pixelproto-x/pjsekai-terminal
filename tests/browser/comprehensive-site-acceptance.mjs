@@ -126,6 +126,11 @@ async function selectStyledOption(page, selector, value) {
 
 await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
+  const chartRequests = [];
+  const pageErrors = [];
+  const requestFailures = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => requestFailures.push({ url: request.url(), error: request.failure()?.errorText || "" }));
   const sus = [
     '#TITLE "Tell Your World"',
     '#ARTIST "kz"',
@@ -147,8 +152,10 @@ await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
     '#00358: 0042',
     ''
   ].join('\n');
-  await page.route("https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**", route =>
-    route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
+  await page.route(/pjsekai-player-api\\.a0983439343\\.workers\\.dev\\/api\\/chart\\//, route => {
+    chartRequests.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus });
+  });
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
     const status = document.querySelector("#songDataStatus")?.textContent || "";
@@ -169,7 +176,21 @@ await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
     const image = content?.querySelector("img");
     return Boolean(modal && !modal.hidden && content && !content.hidden &&
       image && image.naturalWidth > 0 && image.dataset.chartRenderMode === "sus-to-svg-complete-chart");
-  }, null, { timeout: 45000 });
+  }, null, { timeout: 45000 }).catch(async error => {
+    const diagnostics = await page.evaluate(() => ({
+      modalHidden: document.querySelector(".song-chart-modal")?.hidden ?? null,
+      contentHidden: document.querySelector("#songChartContent")?.hidden ?? null,
+      loading: document.querySelector("#songChartLoading")?.textContent || "",
+      contentText: document.querySelector("#songChartContent")?.textContent?.slice(0, 240) || "",
+      images: [...(document.querySelector("#songChartContent")?.querySelectorAll("img") || [])].map(image => ({
+        src: image.src.slice(0, 120), width: image.naturalWidth, height: image.naturalHeight,
+        mode: image.dataset.chartRenderMode
+      }))
+    }));
+    throw new Error("Chart viewer did not mount the SUS SVG: " + JSON.stringify({
+      cause: error.message, diagnostics, chartRequests, pageErrors, requestFailures
+    }));
+  });
   const result = await page.evaluate(() => {
     const image = document.querySelector("#songChartContent img");
     return {
