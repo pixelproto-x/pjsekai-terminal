@@ -36,7 +36,7 @@ export function buildRegionalSongTitleIndex(catalogues) {
       if (!bundle) continue;
       let entry = index.get(bundle);
       if (!entry) {
-        entry = { aliases: new Set(), jpMusicId: null, jpTitle: "", twTranslation: "" };
+        entry = { aliases: new Set(), jpMusicIds: new Set(), jpMusicId: null, jpTitle: "", twTranslation: "" };
         index.set(bundle, entry);
       }
       const title = String(song.title || "").trim();
@@ -47,8 +47,12 @@ export function buildRegionalSongTitleIndex(catalogues) {
       for (const translation of translations) entry.aliases.add(translation);
       if (region === "tw" && !entry.twTranslation) entry.twTranslation = translations[0] || "";
       if (region === "jp" && !entry.jpTitle) entry.jpTitle = title;
-      if (region === "jp" && validId(song.id) && entry.jpMusicId == null) entry.jpMusicId = Number(song.id);
+      if (region === "jp" && validId(song.id)) entry.jpMusicIds.add(Number(song.id));
     }
+  }
+  for (const entry of index.values()) {
+    entry.jpMusicId = entry.jpMusicIds.size === 1 ? [...entry.jpMusicIds][0] : null;
+    delete entry.jpMusicIds;
   }
   return index;
 }
