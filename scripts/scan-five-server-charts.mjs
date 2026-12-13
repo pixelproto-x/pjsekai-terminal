@@ -12,6 +12,7 @@ export const DATA_REPOS = Object.freeze({
 export const REGIONS = Object.freeze(Object.keys(DATA_REPOS));
 export const DIFFICULTIES = Object.freeze(["easy", "normal", "hard", "expert", "master", "append"]);
 export const WORKER_BASE = "https://pjsekai-player-api.a0983439343.workers.dev";
+export const RESOLVER_VERSION = "tc-first-cache-v3";
 
 export function isValidSus(text) {
   return typeof text === "string" &&
@@ -176,6 +177,7 @@ function markdownReport(report) {
     "",
     "- 掃描時間：" + report.scannedAt,
     "- Worker：" + report.worker,
+    "- Resolver：" + report.resolverVersion,
     "- 檢查數：" + report.total,
     "- 通過：" + report.passed,
     "- 失敗：" + report.failed,
@@ -222,6 +224,7 @@ export async function runFullScan({ outputDir = "reports/chart-coverage", concur
   const report = {
     scannedAt: new Date().toISOString(),
     worker: WORKER_BASE,
+    resolverVersion: RESOLVER_VERSION,
     concurrency,
     total: results.length,
     passed: results.filter(item => item.ok).length,
@@ -236,6 +239,7 @@ export async function runFullScan({ outputDir = "reports/chart-coverage", concur
   await mkdir(directory, { recursive: true });
   await writeFile(resolve(directory, "coverage.json"), JSON.stringify(report, null, 2) + "\n");
   await writeFile(resolve(directory, "coverage.md"), markdownReport(report));
+  console.log("Resolver " + RESOLVER_VERSION);
   console.log(markdownReport(report));
   return report;
 }
