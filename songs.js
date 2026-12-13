@@ -105,10 +105,29 @@ async function deleteSongCache(region) {
   });
 }
 async function clearLegacySongSearchCaches() {
-  // Remove old indexes (including v3 community-translation aliases) from
-  // IndexedDB instead of merely leaving them unused beside the v4 index.
-  await Promise.all(["search-aliases-v1", "search-aliases-v2", "search-aliases-v3"].map(deleteSongCache));
+  // Remove every older title-index cache (including community translations)
+  // immediately, regardless of which page the user opens first.
+  const db = await openSongCache();
+  if (!db) return;
+  await new Promise((resolve) => {
+    try {
+      const transaction = db.transaction(SONG_CACHE_STORE, "readwrite");
+      const store = transaction.objectStore(SONG_CACHE_STORE);
+      const request = store.getAllKeys();
+      request.onsuccess = () => {
+        for (const key of request.result || []) {
+          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v4") {
+            store.delete(key);
+          }
+        }
+      };
+      transaction.oncomplete = resolve;
+      transaction.onerror = resolve;
+      transaction.onabort = resolve;
+    } catch { resolve(); }
+  });
 }
+const legacySongCacheCleanupPromise = clearLegacySongSearchCaches();
 const rawSavedSongView = readStorage(SONG_VIEW_KEY, {});
 const savedSongView = rawSavedSongView && typeof rawSavedSongView === "object" && !Array.isArray(rawSavedSongView) ? rawSavedSongView : {};
 function saveSongView() {
@@ -551,7 +570,7 @@ async function loadSongSearchAliases() {
   songSearchAliasPromise = (async () => {
     const regions = Object.keys(DATA_REPOS);
     // Purge every legacy title-index cache before reading the official-only index.
-    await clearLegacySongSearchCaches();
+    await legacySongCacheCleanupPromise;
     const cached = await readSongCache("search-aliases-v4");
     let catalogues = null;
     const hasAllRegions = items => Array.isArray(items) &&
