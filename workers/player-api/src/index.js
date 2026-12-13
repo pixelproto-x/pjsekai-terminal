@@ -488,7 +488,10 @@ async function handleCommunity(request, env, origin, url) {
 
 async function handleChartScore(request, env, origin, chart) {
   const cache = env.PROFILE_CACHE || globalThis.caches?.default;
-  const cacheKey = new Request(request.url, { method: "GET" });
+  // Version the key so pre-fix results from the old region/bucket fallback cannot mask this resolver.
+  const cacheUrl = new URL(request.url);
+  cacheUrl.searchParams.set("__chart_cache", "v2");
+  const cacheKey = new Request(cacheUrl, { method: "GET" });
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
