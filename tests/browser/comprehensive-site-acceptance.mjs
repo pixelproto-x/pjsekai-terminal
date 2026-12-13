@@ -17,6 +17,59 @@ async function record(name, fn) {
   }
 }
 
+await record("full-sus-to-svg-renderer", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
+  await page.goto(base + "/#home", { waitUntil: "domcontentloaded" });
+  const rendered = await page.evaluate(async () => {
+    const sus = [
+      '#TITLE "SUS renderer smoke test"',
+      '#ARTIST "Project SEKAI"',
+      '#REQUEST "ticks_per_beat 480"',
+      '#BPM01: 360',
+      '#00008: 01',
+      '#00002: 4',
+      '#00012: 0012',
+      '#00018: 0022',
+      '#00112: 0012',
+      '#00152: 0012',
+      '#00118: 0022',
+      '#00158: 0032',
+      '#00212: 0052',
+      '#00218: 0062',
+      '#00312: 0052',
+      '#00352: 0032',
+      '#00318: 0062',
+      '#00358: 0042',
+      ''
+    ].join('\\n');
+    const module = await import('https://esm.sh/sekai-sus2img@1.0.0');
+    if (typeof module.renderSusToSvg !== 'function') throw new Error('renderSusToSvg export is missing');
+    const result = await module.renderSusToSvg({
+      sus,
+      title: 'SUS renderer smoke test',
+      artist: 'Project SEKAI',
+      difficulty: 'EXPERT',
+      playlevel: '22',
+      pixel: 240,
+      skin: 'custom01',
+      isOfficial: true
+    }, { assetOrigin: 'https://viewer.unipjsk.com' });
+    return {
+      format: result?.format,
+      width: result?.width,
+      height: result?.height,
+      svgLength: result?.svgText?.length || 0,
+      hasSvgRoot: /<svg\\b/i.test(result?.svgText || '')
+    };
+  });
+  await page.close();
+  if (rendered.format !== "svg" || !rendered.hasSvgRoot || rendered.svgLength < 500 ||
+      !(rendered.width > 0) || !(rendered.height > 0)) {
+    throw new Error("SUS renderer returned invalid output: " + JSON.stringify(rendered));
+  }
+  return rendered;
+});
+
 async function selectStyledOption(page, selector, value) {
   const selectId = selector.replace(/^#/, "");
   const wrapper = page.locator('.styled-select[data-styled-select-for="' + selectId + '"]:visible').first();
