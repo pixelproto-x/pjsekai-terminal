@@ -434,8 +434,8 @@ function closeChartViewer() {
   chartCloseTimer = window.setTimeout(finish, 600);
 }
 
-// Moesekai renders the complete official chart SVG. This viewer only sanitizes
-// its SVG resources and displays the finished artwork as one image.
+// Fetch the selected server's official SUS chart and render it into one
+// complete SVG before sanitizing and mounting the finished chart image.
 async function mountChartSvg(svgText, target, requestId) {
   const allowedHosts = new Set([
     "raw.githubusercontent.com", "asset3.pjsekai.moe", "storage.sekai.best",
