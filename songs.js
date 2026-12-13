@@ -91,6 +91,24 @@ async function writeSongCache(region, songs, charts) {
     } catch { resolve(); }
   });
 }
+async function deleteSongCache(region) {
+  const db = await openSongCache();
+  if (!db) return;
+  await new Promise((resolve) => {
+    try {
+      const transaction = db.transaction(SONG_CACHE_STORE, "readwrite");
+      transaction.objectStore(SONG_CACHE_STORE).delete(region);
+      transaction.oncomplete = resolve;
+      transaction.onerror = resolve;
+      transaction.onabort = resolve;
+    } catch { resolve(); }
+  });
+}
+async function clearLegacySongSearchCaches() {
+  // Remove old indexes (including v3 community-translation aliases) from
+  // IndexedDB instead of merely leaving them unused beside the v4 index.
+  await Promise.all(["search-aliases-v1", "search-aliases-v2", "search-aliases-v3"].map(deleteSongCache));
+}
 const rawSavedSongView = readStorage(SONG_VIEW_KEY, {});
 const savedSongView = rawSavedSongView && typeof rawSavedSongView === "object" && !Array.isArray(rawSavedSongView) ? rawSavedSongView : {};
 function saveSongView() {
@@ -532,8 +550,8 @@ async function loadSongSearchAliases() {
   if (Date.now() < songSearchAliasRetryAfter) return false;
   songSearchAliasPromise = (async () => {
     const regions = Object.keys(DATA_REPOS);
-    // v4 contains only the five servers' own in-game master titles.
-    // A v3 cache may contain community translations, so it is intentionally ignored.
+    // Purge every legacy title-index cache before reading the official-only index.
+    await clearLegacySongSearchCaches();
     const cached = await readSongCache("search-aliases-v4");
     let catalogues = null;
     const hasAllRegions = items => Array.isArray(items) &&
