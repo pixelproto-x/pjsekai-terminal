@@ -1,4 +1,4 @@
-import { buildRegionalSongTitleIndex, gameTranslations, songNameCounterpart } from "./src/songs/regional-title-index.mjs?v=20261213-ingame-names-v1";
+import { buildRegionalSongTitleIndex, gameTranslations, songNameCounterpart, isRemovedSong } from "./src/songs/regional-title-index.mjs?v=20261213-removed-song-filter-v1";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
@@ -103,7 +103,7 @@ async function clearLegacySongSearchCaches() {
       const request = store.getAllKeys();
       request.onsuccess = () => {
         for (const key of request.result || []) {
-          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v6") {
+          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v7") {
             store.delete(key);
           }
         }
@@ -629,7 +629,7 @@ async function loadSongSearchAliases() {
     const regions = Object.keys(DATA_REPOS);
     // Purge every legacy title-index cache before reading the official-only index.
     await legacySongCacheCleanupPromise;
-    const cached = await readSongCache("search-aliases-v6");
+    const cached = await readSongCache("search-aliases-v7");
     let catalogues = null;
     const hasAllRegions = items => Array.isArray(items) &&
       new Set(items.map(item => item?.region)).size === regions.length &&
@@ -649,7 +649,7 @@ async function loadSongSearchAliases() {
         if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
         return { region, songs };
       }));
-      await writeSongCache("search-aliases-v6", catalogues, []);
+      await writeSongCache("search-aliases-v7", catalogues, []);
     }
     const regionalIndex = buildRegionalSongTitleIndex(catalogues);
     const aliases = new Map();
@@ -957,7 +957,7 @@ function setFilter(filter) {
   renderSongs();
 }
 function applySongCatalogue(songs, charts, { applyShared = true } = {}) {
-  state.songs = songs.filter(song => song && song.title && !song.isFullLength &&
+  state.songs = songs.filter(song => song && song.title && !song.isFullLength && !isRemovedSong(song) &&
     isValidSongId(song.id) && isValidPublishedAt(song.publishedAt));
   const availableSongIds = new Set(state.songs.map((song) => Number(song.id)));
   state.difficulties = charts.filter((chart) =>
