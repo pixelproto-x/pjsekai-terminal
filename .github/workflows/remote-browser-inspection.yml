@@ -1020,6 +1020,7 @@ jobs:
             };
           });
           const mobileNotesLoaded = mobileChartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
+          if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal-before-zoom.png' });
           interactions.push({
             label: 'mobile-chart-modal-renders-and-fits-screen',
             result: mobileChartVisible && mobileChart.imageReady && mobileChart.loadingHidden &&
@@ -1051,10 +1052,11 @@ jobs:
             fire('pointermove', 2, x2 + 70);
             await frames(12);
             const zoomed = readScale();
+            const zoomedTransform = image ? image.style.transform : '';
             fire('pointerup', 2, x2 + 70);
             fire('pointerup', 1, x1);
             await frames(4);
-            return { initial, zoomed, changed: zoomed > initial };
+            return { initial, zoomed, changed: zoomed > initial, zoomedTransform };
           });
           interactions.push({ label: 'mobile-chart-pinch-zoom', result: mobileChartVisible && mobileZoom.initial > 0 && mobileZoom.zoomed > mobileZoom.initial ? 'passed' : 'failed', mobileZoom });
           if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal.png' });
