@@ -96,9 +96,9 @@ test("chart proxy tries the non-rip directory when the rip directory is absent",
     },
   });
   assert.equal(response.status, 200);
-  assert.equal(requested.length, 2);
-  assert.ok(requested[0].includes("/0110_01_rip/master.txt"));
-  assert.ok(requested[1].includes("/0110_01/master.txt"));
+  assert.equal(requested.length, 6);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("/0110_01_rip/master.txt")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("/0110_01/master.txt")));
 });
 
 test("chart proxy falls back only to the explicitly mapped Japanese music ID", async () => {
@@ -117,10 +117,11 @@ test("chart proxy falls back only to the explicitly mapped Japanese music ID", a
     },
   });
   assert.equal(response.status, 200);
-  assert.equal(requested.length, 13);
-  assert.ok(requested.slice(0, 6).every(url => url.includes("sekai-tw-assets/")));
-  assert.ok(requested.slice(6, 12).every(url => url.includes("sekai-tc-assets/")));
-  assert.ok(requested[12].includes("sekai-jp-assets/music/music_score/0110_01_rip/easy.txt"));
+  assert.equal(requested.length, 9);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
+  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-jp-assets/music/music_score/0110_01_rip/easy.txt")));
+  assert.ok(requested.every(url => !url.includes("sekai-tc-assets/")));
   assert.equal(response.headers.get("x-chart-source-region"), "jp");
   assert.match(await response.text(), /#BPM01:120/);
 });
@@ -136,9 +137,10 @@ test("regional-only songs never fall back to an unrelated Japanese ID", async ()
     },
   });
   assert.equal(response.status, 404);
-  assert.equal(requested.length, 12);
-  assert.ok(requested.slice(0, 6).every(url => url.includes("sekai-tw-assets/")));
-  assert.ok(requested.slice(6, 12).every(url => url.includes("sekai-tc-assets/")));
+  assert.equal(requested.length, 6);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
+  assert.ok(requested.every(url => !url.includes("sekai-tc-assets/")));
   assert.ok(requested.every(url => !url.includes("sekai-jp-assets/")));
 });
 test("chart proxy rejects arbitrary origins before fetching upstream", async () => {
