@@ -71,6 +71,25 @@ test("chart proxy uses the TC asset bucket for TW and supports the current rip p
   assert.match(await response.text(), /#BPM01:120/);
 });
 
+test("chart proxy tries the non-rip directory when the rip directory is absent", async () => {
+  const sus = "#TITLE Non-rip fallback\n#BPM01:128\n#00002:0000\n#00012:01";
+  const requested = [];
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/jp/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async url => {
+      requested.push(String(url));
+      if (String(url).includes("_01_rip/")) return new Response("not found", { status: 404 });
+      if (String(url).includes("_01/master.txt")) return new Response(sus, { status: 200 });
+      return new Response("not found", { status: 404 });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requested.length, 2);
+  assert.ok(requested[0].includes("/0110_01_rip/master.txt"));
+  assert.ok(requested[1].includes("/0110_01/master.txt"));
+});
+
 test("chart proxy falls back only to the explicitly mapped Japanese music ID", async () => {
   const sus = "#TITLE Test\n#BPM01:120\n#00002:0000\n#00012:01";
   const requested = [];
@@ -118,7 +137,7 @@ test("chart proxy rejects arbitrary origins before fetching upstream", async () 
 
 
 test("chart proxy tries the backup mirror before falling back to JP", async () => {
-  const sus = "#TITLE Regional Mirror Test\\n#BPM 128\\n#00002:0000";
+  const sus = "#TITLE Regional Mirror Test\n#BPM01:128\n#00002:0000\n#00012:01";
   const requested = [];
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
     headers: { Origin: ALLOWED_ORIGIN },
