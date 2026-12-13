@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "scripts/scan-five-server-charts.mjs"
+      - "scripts/scan-five-server-charts.test.mjs"
       - ".github/workflows/chart-coverage-scan.yml"
   workflow_dispatch:
 
@@ -31,6 +32,14 @@ jobs:
           CHART_SCAN_CONCURRENCY: "8"
           CHART_SCAN_OUTPUT: "reports/chart-coverage"
         run: node scripts/scan-five-server-charts.mjs
+      - name: Publish coverage report in workflow summary
+        if: always()
+        run: |
+          if [ -f reports/chart-coverage/coverage.md ]; then
+            cat reports/chart-coverage/coverage.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Coverage report was not generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload full coverage report
         if: always()
         uses: actions/upload-artifact@v4
