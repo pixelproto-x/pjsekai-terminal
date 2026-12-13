@@ -1,5 +1,4 @@
 import { buildRegionalSongTitleIndex, gameTranslations, songNameCounterpart, isRemovedSong } from "./src/songs/regional-title-index.mjs?v=20261213-removed-song-filter-v1";
-import { sanitizeOfficialSusNotes } from "./src/songs/sus-note-validation.mjs?v=20261213-invalid-sus-note-filter-v1";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
@@ -206,7 +205,7 @@ async function renderSusChartSvg(susText, song, chart, difficulty) {
   }
   const renderer = await susRendererPromise;
   const result = await renderer.renderSusToSvg({
-    sus: sanitizeOfficialSusNotes(susText),
+    sus: susText,
     title: String(song.title || ""),
     artist: String(song.composer || ""),
     difficulty: difficulty.toUpperCase(),
