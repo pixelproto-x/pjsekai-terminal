@@ -96,6 +96,15 @@ try {
   const cdp = await context.newCDPSession(page);
   const start = { p1: { x: box.x + 90, y: box.y + 240 }, p2: { x: box.x + 290, y: box.y + 240 } };
   const midpoint = { x: (start.p1.x + start.p2.x) / 2, y: (start.p1.y + start.p2.y) / 2 };
+  await page.evaluate(() => {
+    window.__chartPointerEvents = [];
+    const wrap = document.querySelector("#songChartContentWrap");
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+      wrap.addEventListener(type, event => window.__chartPointerEvents.push({
+        type, id: event.pointerId, pointerType: event.pointerType, x: event.clientX, y: event.clientY
+      }), true);
+    }
+  });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [
     { id: 1, x: start.p1.x, y: start.p1.y, radiusX: 2, radiusY: 2, force: 1 },
     { id: 2, x: start.p2.x, y: start.p2.y, radiusX: 2, radiusY: 2, force: 1 }
@@ -124,7 +133,16 @@ try {
       return Math.abs(m.a - expected.scale) < 0.002 &&
         Math.abs(m.e - expected.x) < 0.2 &&
         Math.abs(m.f - expected.y) < 0.2;
-    }, { scale: expectedScale, x: expectedX, y: expectedY }, { timeout: 5000 });
+    }, { scale: expectedScale, x: expectedX, y: expectedY }, { timeout: 5000 }).catch(async error => {
+      const actual = await page.evaluate(() => {
+        const node = document.querySelector("#songChartContent .song-chart-image");
+        const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
+        return { scale: m.a, x: m.e, y: m.f, events: window.__chartPointerEvents || [] };
+      });
+      throw new Error("Pinch transform mismatch: " + JSON.stringify({
+        label, expected: { scale: expectedScale, x: expectedX, y: expectedY }, actual, cause: error.message
+      }));
+    });
     const current = await page.evaluate(() => {
       const node = document.querySelector("#songChartContent .song-chart-image");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
