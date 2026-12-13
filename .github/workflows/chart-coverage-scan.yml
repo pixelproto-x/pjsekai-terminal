@@ -13,12 +13,12 @@ permissions:
 
 concurrency:
   group: five-server-chart-coverage
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,7 +26,7 @@ jobs:
           node-version: 22
       - name: Scan every published song difficulty in all five regions
         env:
-          CHART_SCAN_CONCURRENCY: "3"
+          CHART_SCAN_CONCURRENCY: "8"
           CHART_SCAN_OUTPUT: "reports/chart-coverage"
         run: node scripts/scan-five-server-charts.mjs
       - name: Upload full coverage report
