@@ -36,7 +36,7 @@ export function uniqueJpBundleMap(songs) {
 export function isValidPublishedAt(value, now = Date.now()) {
   if (value === null || value === undefined || value === "" || typeof value === "boolean") return false;
   if (typeof value !== "number" && typeof value !== "string") return false;
-  if (typeof value === "string" && !/^\\d+(?:\\.\\d+)?$/.test(value.trim())) return false;
+  if (typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value.trim())) return false;
   const timestamp = Number(value);
   return Number.isFinite(timestamp) && timestamp > 0 && timestamp <= now;
 }
