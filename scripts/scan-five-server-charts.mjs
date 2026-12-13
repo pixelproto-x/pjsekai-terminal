@@ -15,7 +15,8 @@ export const WORKER_BASE = "https://pjsekai-player-api.a0983439343.workers.dev";
 
 export function isValidSus(text) {
   return typeof text === "string" &&
-    text.length >= 80 &&
+    text.length > 0 &&
+    text.length <= 8_000_000 &&
     /^#BPM[0-9A-Z]{2}:/im.test(text) &&
     /^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(text);
 }
@@ -107,6 +108,14 @@ async function checkTarget(target) {
         signal: AbortSignal.timeout(45_000),
       });
       const body = response.ok ? await response.text() : "";
+      let errorDetail = "";
+      if (!response.ok) {
+        try {
+          const payload = await response.json();
+          errorDetail = String(payload?.error || "");
+          if (Array.isArray(payload?.attempts)) errorDetail += ": " + payload.attempts.join(" | ");
+        } catch { /* Keep the HTTP status when the error body is not JSON. */ }
+      }
       const valid = response.ok && isValidSus(body);
       if (valid || (response.status < 500 && response.status !== 429)) {
         return {
@@ -116,7 +125,7 @@ async function checkTarget(target) {
           bytes: body.length,
           sourceRegion: response.headers.get("x-chart-source-region") || "",
           sourceHost: response.headers.get("x-chart-source-host") || "",
-          error: response.ok && !valid ? "INVALID_SUS_PAYLOAD" : "",
+          error: response.ok && !valid ? "INVALID_SUS_PAYLOAD" : errorDetail,
         };
       }
       lastError = "HTTP " + response.status;
