@@ -512,7 +512,7 @@ async function handleChartScore(request, env, origin, chart) {
   const primaryMusicId = String(Number(chart.musicId)).padStart(4, "0");
   const url = new URL(request.url);
   const rawJpMusicId = url.searchParams.get("jpMusicId") || "";
-  const jpMusicId = chart.region !== "jp" && /^\\d{1,6}$/.test(rawJpMusicId) && Number(rawJpMusicId) > 0
+  const jpMusicId = chart.region !== "jp" && /^\d{1,6}$/.test(rawJpMusicId) && Number(rawJpMusicId) > 0
     ? String(Number(rawJpMusicId)).padStart(4, "0")
     : null;
   const fetchImpl = env.FETCH || fetch;
@@ -554,7 +554,7 @@ async function handleChartScore(request, env, origin, chart) {
         const body = await upstream.text();
         if (!body || body.length > 8_000_000 ||
             !/^#BPM[0-9A-Z]{2}:/im.test(body) ||
-            !/^#\\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(body)) {
+            !/^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(body)) {
           failures.push(candidate.host + ": invalid SUS payload");
           throw new Error("Invalid SUS payload");
         }
