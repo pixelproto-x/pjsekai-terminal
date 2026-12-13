@@ -526,8 +526,14 @@ async function handleChartScore(request, env, origin, chart) {
     "https://storage.pjsk.moe",
     "https://storage.exmeaning.com",
   ];
-  const assetRegion = chart.region === "tw" ? "tc" : chart.region;
-  const sources = [{ region: chart.region, assetRegion, musicId: primaryMusicId }];
+  // TW's public master-data code is "tc". Some asset mirrors have also
+  // exposed a "tw" bucket, so probe both namespaces before using a mapped JP ID.
+  const assetRegions = chart.region === "tw" ? ["tc", "tw"] : [chart.region];
+  const sources = assetRegions.map(assetRegion => ({
+    region: chart.region,
+    assetRegion,
+    musicId: primaryMusicId,
+  }));
   if (jpMusicId) sources.push({ region: "jp", assetRegion: "jp", musicId: jpMusicId });
 
   // Both directory layouts are in active community use: _rip is used by
