@@ -1,4 +1,4 @@
-import { buildRegionalSongTitleIndex } from "./src/songs/regional-title-index.mjs?v=20261213-official-regional-titles-v4";
+import { buildRegionalSongTitleIndex } from "./src/songs/regional-title-index.mjs?v=20261213-delete-legacy-alias-cache-v5";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
