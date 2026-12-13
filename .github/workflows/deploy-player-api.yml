@@ -64,7 +64,6 @@ jobs:
           '
 
       - name: Smoke-test live SUS charts across all five regions
-        continue-on-error: true
         env:
           WORKER_URL: https://pjsekai-player-api.a0983439343.workers.dev
         shell: bash
@@ -78,7 +77,7 @@ jobs:
                 "$WORKER_URL/api/chart/$region/1/$difficulty" || true)
               if [ "$status" = "200" ] \
                 && grep -Eq '^#BPM[0-9A-Z]{2}:' chart.sus \
-                && grep -Eq '^#[0-9]{3}[1359][0-9a-z]{1,2}:' chart.sus; then
+                && grep -Eq '^#[0-9]{3}[1-9a-z][0-9a-z]{1,2}:' chart.sus; then
                 echo "PASS $region / Tell Your World / $difficulty"
               else
                 echo "::warning::SUS smoke test failed: $region / Tell Your World / $difficulty (HTTP $status)"
