@@ -17,8 +17,8 @@ assert.equal(
   "unsupported directional types are not passed to the renderer as flick notes",
 );
 assert.equal(
-  sanitizeOfficialSusNotes("#00090:010211"),
-  "#00090:000011",
+  sanitizeOfficialSusNotes("#000900:010211"),
+  "#000900:000011",
   "decorative slide channels only retain valid slide encodings",
 );
 assert.equal(
@@ -32,8 +32,8 @@ assert.equal(
   "BPM, bar-length, comments, and line endings are left unchanged",
 );
 assert.equal(
-  sanitizeOfficialSusNotes("#00011:0102030405060708"),
-  "#00011:0102030405060708",
+  sanitizeOfficialSusNotes("#00011:1121314151617181"),
+  "#00011:1121314151617181",
   "all defined tap note types are retained",
 );
 
