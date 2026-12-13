@@ -250,3 +250,20 @@ test("mixed mirror 404 and timeout is not misreported as a missing chart", async
   assert.equal(payload.error, "CHART_SOURCE_UNAVAILABLE");
   assert.ok(payload.attempts.some(item => item.includes("timeout")));
 });
+
+
+test("chart cache key is versioned after the TC-first resolver change", async () => {
+  const keys = [];
+  const sus = "#TITLE Cache version\\n#BPM01:120\\n#00002:0000\\n#00012:01";
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    PROFILE_CACHE: {
+      match: async request => { keys.push(new URL(request.url).searchParams.get("__chart_cache")); return null; },
+      put: async () => {},
+    },
+    FETCH: async () => new Response(sus, { status: 200 }),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(keys, ["v3"]);
+});
