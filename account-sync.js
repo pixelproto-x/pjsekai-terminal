@@ -123,7 +123,10 @@ async function api(method, body) {
   });
   const payload = await response.json().catch(() => ({}));
   if (response.status === 401) {
-    clearGoogleSession("Google 登入憑證需要更新，正在嘗試自動恢復登入…");
+    // The Google script only loads on sign-in, so recovery may be impossible after a reload.
+    clearGoogleSession(window.google?.accounts?.id
+      ? "Google 登入憑證需要更新，正在嘗試自動恢復登入…"
+      : "Google 登入已逾期，請重新登入");
     window.setTimeout(() => {
       if (!idToken && window.google?.accounts?.id) promptForGoogleAccount();
     }, 250);
@@ -151,7 +154,8 @@ async function syncNow() {
     } while (syncQueued && idToken);
     showStatus("已即時同步至 Google 帳號");
   } catch (error) {
-    showStatus("同步失敗：" + error.message);
+    // For an expired token api() has already signed out and explained what happens next.
+    if (error.message !== "GOOGLE_AUTH_EXPIRED") showStatus("同步失敗：" + error.message);
   } finally {
     syncRunning = false;
   }
@@ -353,8 +357,8 @@ async function restoreSession() {
     await finishAccountConnection(await api("GET"));
     showStatus("Google 帳號已連結，雲端設定與資料已同步");
     if (!cloudPollTimer) cloudPollTimer = window.setInterval(pullCloudChanges, 15000);
-  } catch {
-    clearGoogleSession();
+  } catch (error) {
+    if (error.message !== "GOOGLE_AUTH_EXPIRED") clearGoogleSession();
   }
 }
 
