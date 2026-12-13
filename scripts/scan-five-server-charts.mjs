@@ -107,12 +107,14 @@ async function checkTarget(target) {
   );
   if (target.jpMusicId) url.searchParams.set("jpMusicId", String(target.jpMusicId));
   let lastError = "";
+  let lastStatus = 0;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const response = await fetch(url, {
         headers: { Origin: "https://pixelproto-x.github.io", Accept: "text/plain,*/*;q=0.8" },
         signal: AbortSignal.timeout(45_000),
       });
+      lastStatus = response.status;
       const body = response.ok ? await response.text() : "";
       let errorDetail = "";
       if (!response.ok) {
@@ -134,13 +136,24 @@ async function checkTarget(target) {
           error: response.ok && !valid ? "INVALID_SUS_PAYLOAD" : errorDetail,
         };
       }
-      lastError = "HTTP " + response.status;
+      lastError = "HTTP " + response.status + (errorDetail ? ": " + errorDetail : "");
     } catch (error) {
       lastError = error?.name === "TimeoutError" ? "TIMEOUT" : String(error?.message || error);
     }
     await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)));
   }
-  return { ...target, status: 0, ok: false, bytes: 0, sourceRegion: "", sourceHost: "", error: lastError };
+  return { ...target, status: lastStatus, ok: false, bytes: 0, sourceRegion: "", sourceHost: "", error: lastError };
+}
+
+export function classifyFailure(item) {
+  const detail = String(item?.error || "");
+  if (item?.error === "INVALID_SUS_PAYLOAD" || /invalid SUS payload/i.test(detail)) return "無效 SUS";
+  if (item?.status === 404) return "來源沒有譜面（404）";
+  if (item?.status === 403 || /HTTP 403/.test(detail)) return "來源拒絕存取（403）";
+  if (item?.status === 429 || /HTTP 429/.test(detail)) return "來源限流（429）";
+  if (item?.status === 0 || /timeout|network error/i.test(detail)) return "逾時／網路錯誤";
+  if (item?.status >= 500) return "Worker／上游錯誤（5xx）";
+  return "其他錯誤";
 }
 
 function markdownReport(report) {
@@ -150,12 +163,7 @@ function markdownReport(report) {
   for (const item of report.results) {
     if (item.ok && item.sourceHost) hosts.set(item.sourceHost, (hosts.get(item.sourceHost) || 0) + 1);
     if (item.ok) continue;
-    const category = item.error === "INVALID_SUS_PAYLOAD" ? "無效 SUS"
-      : item.status === 404 ? "來源沒有譜面（404）"
-        : item.status === 403 ? "來源拒絕存取（403）"
-          : item.status === 429 ? "來源限流（429）"
-            : item.status === 0 ? "逾時／網路錯誤"
-              : item.status >= 500 ? "Worker／上游錯誤（5xx）" : "其他錯誤";
+    const category = classifyFailure(item);
     categories.set(category, (categories.get(category) || 0) + 1);
   }
   const lines = [
