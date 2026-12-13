@@ -26,7 +26,7 @@ export function uniqueJpBundleMap(songs) {
   for (const song of songs) {
     const bundle = String(song?.assetbundleName || "").trim();
     const id = Number(song?.id);
-    if (!bundle || !Number.isSafeInteger(id) || id < 1) continue;
+    if (!bundle || song?.isFullLength || !Number.isSafeInteger(id) || id < 1) continue;
     const ids = grouped.get(bundle) || new Set();
     ids.add(id);
     grouped.set(bundle, ids);
