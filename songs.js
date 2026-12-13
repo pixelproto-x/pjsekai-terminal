@@ -91,19 +91,6 @@ async function writeSongCache(region, songs, charts) {
     } catch { resolve(); }
   });
 }
-async function deleteSongCache(region) {
-  const db = await openSongCache();
-  if (!db) return;
-  await new Promise((resolve) => {
-    try {
-      const transaction = db.transaction(SONG_CACHE_STORE, "readwrite");
-      transaction.objectStore(SONG_CACHE_STORE).delete(region);
-      transaction.oncomplete = resolve;
-      transaction.onerror = resolve;
-      transaction.onabort = resolve;
-    } catch { resolve(); }
-  });
-}
 async function clearLegacySongSearchCaches() {
   // Remove every older title-index cache (including community translations)
   // immediately, regardless of which page the user opens first.
