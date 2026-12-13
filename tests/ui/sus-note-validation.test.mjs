@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { sanitizeOfficialSusNotes } from "../../src/songs/sus-note-validation.mjs";
 
 assert.equal(
+  sanitizeOfficialSusNotes("  #00011: 01  "),
+  "#00011:00",
+  "leading and trailing SUS whitespace is normalized before cell offsets are checked",
+);
+assert.equal(
   sanitizeOfficialSusNotes("#00011:010011"),
   "#00011:000011",
   "unknown tap type zero is converted to an empty SUS cell while valid taps remain",
