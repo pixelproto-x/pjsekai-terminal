@@ -213,7 +213,7 @@ async function renderSusChartSvg(susText, song, chart, difficulty) {
     pixel: 240,
     skin: "custom01",
     isOfficial: true,
-  }, { assetOrigin: "https://viewer.unipjsk.com" });
+  }, { assetOrigin: "https://raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public" });
   if (!result?.svgText || !/<svg\b/i.test(result.svgText)) throw new Error("SUS 譜面繪製器沒有產生有效 SVG");
   if (typeof result.url === "string" && result.url.startsWith("blob:")) URL.revokeObjectURL(result.url);
   return result.svgText;
