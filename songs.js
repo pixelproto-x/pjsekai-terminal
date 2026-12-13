@@ -103,7 +103,7 @@ async function clearLegacySongSearchCaches() {
       const request = store.getAllKeys();
       request.onsuccess = () => {
         for (const key of request.result || []) {
-          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v5") {
+          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v6") {
             store.delete(key);
           }
         }
@@ -629,7 +629,7 @@ async function loadSongSearchAliases() {
     const regions = Object.keys(DATA_REPOS);
     // Purge every legacy title-index cache before reading the official-only index.
     await legacySongCacheCleanupPromise;
-    const cached = await readSongCache("search-aliases-v5");
+    const cached = await readSongCache("search-aliases-v6");
     let catalogues = null;
     const hasAllRegions = items => Array.isArray(items) &&
       new Set(items.map(item => item?.region)).size === regions.length &&
@@ -649,7 +649,7 @@ async function loadSongSearchAliases() {
         if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
         return { region, songs };
       }));
-      await writeSongCache("search-aliases-v5", catalogues, []);
+      await writeSongCache("search-aliases-v6", catalogues, []);
     }
     const regionalIndex = buildRegionalSongTitleIndex(catalogues);
     const aliases = new Map();
