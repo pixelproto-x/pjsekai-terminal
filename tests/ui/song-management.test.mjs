@@ -30,10 +30,10 @@ assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data sour
 assert.match(js, /loadSongSearchAliases/, "song search loads multilingual title aliases from the five regional catalogues");
 assert.match(js, /assetbundleName/, "cross-region song aliases are joined by the verified unique jacket asset key");
 assert.doesNotMatch(js, /music_titles\.json|sekai-i18n/, "community translation dictionaries are not used as song-title aliases");
-assert.match(js, /search-aliases-v6/, "official five-server game-title catalogues use a clean versioned cache");
+assert.match(js, /search-aliases-v7/, "official five-server game-title catalogues use a clean versioned cache after excluding removed songs");
 assert.match(js, /async function clearLegacySongSearchCaches\(\)/, "legacy song search caches can be deleted from IndexedDB");
 assert.match(js, /store\.getAllKeys\(\)/, "legacy cleanup discovers every stored title-index cache version");
-assert.match(js, /key\.startsWith\("search-aliases-"\).*key !== "search-aliases-v6"/, "every obsolete title-index cache is deleted while preserving the official cache");
+assert.match(js, /key\.startsWith\("search-aliases-"\).*key !== "search-aliases-v7"/, "every obsolete title-index cache is deleted while preserving the official cache");
 assert.match(js, /const legacySongCacheCleanupPromise = clearLegacySongSearchCaches\(\)/, "legacy caches are purged immediately when the song module starts");
 assert.match(js, /await legacySongCacheCleanupPromise/, "official title index waits for legacy cache cleanup to finish");
 assert.match(js, /hasAllRegions/, "the search index is not marked ready unless all five regional catalogues are present");
@@ -43,6 +43,7 @@ assert.match(js, /\.\.\.gameTranslations\(song\)/, "the selected server's in-gam
 assert.match(js, /songNameCounterpart\(song, region/, "song cards show the official counterpart name");
 assert.match(js, /class="notranslate" translate="no"/, "the interface translator cannot rewrite official song names");
 assert.match(css, /\.song-card-counterpart/, "the counterpart name has its own card styling");
+assert.match(js, /!isRemovedSong\(song\)/, "removed official songs are excluded from the selectable catalogue");
 const regionalTitleIndex = await readFile(new URL("../../src/songs/regional-title-index.mjs", import.meta.url), "utf8");
 assert.match(regionalTitleIndex, /entry\.aliases\.add\(title\)/, "each regional game's own master title is added to search aliases");
 assert.match(regionalTitleIndex, /entry\.aliases\.add\(pronunciation\)/, "each regional game's own pronunciation is searchable");
