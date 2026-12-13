@@ -687,14 +687,14 @@ jobs:
           await songRegionPicker.locator('.server-picker-option[data-value="jp"]').click();
           const chartAssetResponses = [];
           songsPage.on('response', response => {
-            if (response.url().includes('raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/')) {
+            if (response.url().includes('raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public/')) {
               chartAssetResponses.push({ url: response.url(), status: response.status() });
             }
           });
           const chartWorkerResponses = [];
           await songsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**', async route => {
             const requestUrl = route.request().url();
-            if (requestUrl.endsWith('/api/chart/tw/0696/easy')) {
+            if (new URL(requestUrl).pathname === '/api/chart/tw/0696/easy') {
               chartWorkerResponses.push({ url: requestUrl, status: 404, simulatedMissingSUS: true });
               return route.fulfill({
                 status: 404,
@@ -759,10 +759,10 @@ jobs:
             };
           });
           interactions.push({
-            label: 'live-Moesekai-SVG-chart-and-visible-image',
+            label: 'live-SUS-to-SVG-chart-and-visible-image',
             result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
               renderedChart.imageReady && renderedChart.loadingHidden &&
-              renderedChart.renderMode === 'moesekai-complete-svg' &&
+              renderedChart.renderMode === 'sus-to-svg-complete-chart' && chartAssetResponses.some(item => item.status === 200) &&
               renderedChart.imageUrl.startsWith('blob:') ? 'passed' : 'failed',
             renderedChart,
             chartWorkerResponses,
@@ -818,10 +818,10 @@ jobs:
             };
           });
           interactions.push({
-            label: 'missing-PNG-falls-back-to-Moesekai-SVG-in-modal',
+            label: 'missing-SUS-or-sprite-falls-back-to-Moesekai-SVG-in-modal',
             result: fallbackChartVisible && fallbackChart.imageReady && fallbackChart.loadingHidden &&
               fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount === 1 &&
-              fallbackChart.renderMode === 'moesekai-complete-svg' &&
+              fallbackChart.renderMode === 'moesekai-svg-fallback' &&
               chartSvgWorkerResponses.some(item => item.status === 200 && item.sourceHost === 'pjsk.moe') ? 'passed' : 'failed',
             fallbackChart,
             chartWorkerResponses,
@@ -963,7 +963,7 @@ jobs:
           interactions.push({ label: 'mobile-song-panels', result: mobilePlaylistTabVisible && mobilePlaylistFormVisible && mobileSongListVisible ? 'passed' : 'failed', mobilePlaylistTabVisible, mobilePlaylistFormVisible, mobileSongListVisible });
           const mobileChartAssetResponses = [];
           mobileSongsPage.on('response', response => {
-            if (response.url().includes('raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/')) {
+            if (response.url().includes('raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public/')) {
               mobileChartAssetResponses.push({ url: response.url(), status: response.status() });
             }
           });
@@ -1025,7 +1025,7 @@ jobs:
             result: mobileChartVisible && mobileChart.imageReady && mobileChart.loadingHidden &&
               mobileChart.dialogWidth <= mobileChart.viewportWidth && mobileChart.dialogHeight <= mobileChart.viewportHeight &&
               mobileChart.svgWidth > 0 && mobileChart.svgHeight > 0 &&
-              mobileChart.renderMode === 'moesekai-complete-svg' && mobileNotesLoaded ? 'passed' : 'failed',
+              mobileChart.renderMode === 'sus-to-svg-complete-chart' && mobileNotesLoaded ? 'passed' : 'failed',
             mobileChart,
             mobileChartAssetResponses
           });
