@@ -41,7 +41,7 @@ test("Japanese bundle mapping is used only when the ID is unambiguous", () => {
   assert.equal(map.has("invalid"), false);
 });
 
-test("scan targets exactly match visible published non-full-length songs", () => {
+test("scan targets exactly match visible published non-full-length, non-removed songs", () => {
   const now = 2000;
   const songs = [
     { id: 1, title: "Visible", assetbundleName: "shared", publishedAt: 1000 },
@@ -49,6 +49,8 @@ test("scan targets exactly match visible published non-full-length songs", () =>
     { id: 3, title: "Full length", assetbundleName: "full", publishedAt: 1000, isFullLength: true },
     { id: 4, title: "No timestamp", assetbundleName: "no-date" },
     { id: 5, title: "", assetbundleName: "no-title", publishedAt: 1000 },
+    { id: 6, title: "Removed song 241", assetbundleName: "jacket_s_241", publishedAt: 1000 },
+    { id: 7, title: "Removed song 290", assetbundleName: "jacket_s_290", publishedAt: 1000 },
   ];
   const difficulties = [
     { musicId: 1, musicDifficulty: "easy" },
@@ -57,6 +59,8 @@ test("scan targets exactly match visible published non-full-length songs", () =>
     { musicId: 3, musicDifficulty: "master" },
     { musicId: 4, musicDifficulty: "expert" },
     { musicId: 5, musicDifficulty: "hard" },
+    { musicId: 6, musicDifficulty: "master" },
+    { musicId: 7, musicDifficulty: "expert" },
     { musicId: 999, musicDifficulty: "easy" },
     { musicId: 1, musicDifficulty: "custom" },
   ];
