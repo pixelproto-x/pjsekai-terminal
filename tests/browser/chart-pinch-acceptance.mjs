@@ -39,7 +39,7 @@ try {
     '#00318: 0062',
     '#00358: 0042',
     ''
-  ].join('\\n');
+  ].join('\n');
   await page.route("**/api/chart/**", route =>
     route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
