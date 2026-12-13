@@ -155,7 +155,7 @@ test("chart proxy tries the backup mirror before falling back to JP", async () =
   assert.equal(response.headers.get("x-chart-source-host"), "storage.pjsk.moe");
   assert.ok(requested[2].includes("/0110_01_rip/master.txt"));
   assert.equal(requested.length, 3);
-  assert.match(await response.text(), /#BPM 128/);
+  assert.match(await response.text(), /#BPM01:128/);
 });
 
 
