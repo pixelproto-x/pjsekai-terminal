@@ -528,7 +528,7 @@ async function handleChartScore(request, env, origin, chart) {
   ];
   // TW's public master-data code is "tc". Some asset mirrors have also
   // exposed a "tw" bucket, so probe both namespaces before using a mapped JP ID.
-  const assetRegions = chart.region === "tw" ? ["tc", "tw"] : [chart.region];
+  const assetRegions = chart.region === "tw" ? ["tw", "tc"] : [chart.region];
   const sources = assetRegions.map(assetRegion => ({
     region: chart.region,
     assetRegion,
