@@ -512,7 +512,7 @@ async function handleChartScore(request, env, origin, chart) {
   const primaryMusicId = String(Number(chart.musicId)).padStart(4, "0");
   const url = new URL(request.url);
   const rawJpMusicId = url.searchParams.get("jpMusicId") || "";
-  const jpMusicId = chart.region !== "jp" && /^\d{1,6}$/.test(rawJpMusicId) && Number(rawJpMusicId) > 0
+  const jpMusicId = chart.region !== "jp" && /^\\d{1,6}$/.test(rawJpMusicId) && Number(rawJpMusicId) > 0
     ? String(Number(rawJpMusicId)).padStart(4, "0")
     : null;
   const fetchImpl = env.FETCH || fetch;
@@ -520,69 +520,81 @@ async function handleChartScore(request, env, origin, chart) {
     accept: "text/plain,*/*;q=0.8",
     "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
   };
-
   const assetHosts = [
     "https://storage.sekai.best",
     "https://storage.pjsk.moe",
     "https://storage.exmeaning.com",
   ];
-  // TW's public master-data code is "tc". Some asset mirrors have also
-  // exposed a "tw" bucket, so probe both namespaces before using a mapped JP ID.
-  const assetRegions = chart.region === "tw" ? ["tw", "tc"] : [chart.region];
-  const sources = assetRegions.map(assetRegion => ({
-    region: chart.region,
-    assetRegion,
-    musicId: primaryMusicId,
-  }));
+
+  // The TC master-data code is "tc", but its asset region is TW.
+  // Asset paths must use the asset region, not the master-data repository suffix.
+  const sources = [
+    { region: chart.region, assetRegion: chart.region, musicId: primaryMusicId },
+  ];
   if (jpMusicId) sources.push({ region: "jp", assetRegion: "jp", musicId: jpMusicId });
 
-  // Both directory layouts are in active community use: _rip is used by
-  // Sekai-World's downloader, while the non-_rip layout remains documented
-  // by current chart tooling. Try both instead of hard-coding one generation.
-  const directorySuffixes = ["_01_rip", "_01"];
-  const attempts = sources.flatMap(source => assetHosts.flatMap(host =>
-    directorySuffixes.map(suffix => ({
-      region: source.region,
-      host,
-      url: `${host}/sekai-${source.assetRegion}-assets/music/music_score/${source.musicId}${suffix}/${chart.difficulty}.txt`,
-    }))
-  ));
-
-  let susText = "";
-  let sourceRegion = "";
-  let sourceHost = "";
   const failures = [];
-  for (const candidate of attempts) {
-    let upstream;
+  let selected = null;
+  async function fetchMirrorGroup(candidates) {
+    const controllers = candidates.map(() => new AbortController());
+    const promises = candidates.map(async (candidate, index) => {
+      const controller = controllers[index];
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      try {
+        const upstream = await fetchImpl(candidate.url, {
+          method: "GET",
+          headers: requestHeaders,
+          signal: controller.signal,
+          cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
+        });
+        if (!upstream.ok) {
+          failures.push(candidate.host + ": HTTP " + upstream.status);
+          throw new Error("HTTP " + upstream.status);
+        }
+        const body = await upstream.text();
+        if (!body || body.length > 8_000_000 ||
+            !/^#BPM[0-9A-Z]{2}:/im.test(body) ||
+            !/^#\\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(body)) {
+          failures.push(candidate.host + ": invalid SUS payload");
+          throw new Error("Invalid SUS payload");
+        }
+        return { candidate, body };
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          const detail = error?.name === "AbortError" ? "timeout" : (error?.message || "network error");
+          if (!failures.some(item => item.startsWith(candidate.host + ": " + detail))) {
+            failures.push(candidate.host + ": " + detail);
+          }
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    });
     try {
-      upstream = await fetchImpl(candidate.url, {
-        method: "GET",
-        headers: requestHeaders,
-        cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
-      });
-    } catch (error) {
-      failures.push(candidate.host + ": " + (error?.message || "network error"));
-      continue;
+      const winner = await Promise.any(promises);
+      controllers.forEach(controller => controller.abort());
+      return winner;
+    } catch {
+      return null;
     }
-    if (!upstream.ok) {
-      failures.push(candidate.host + ": HTTP " + upstream.status);
-      continue;
-    }
-    const body = await upstream.text();
-    if (!body || body.length > 8_000_000 ||
-        !/^#BPM[0-9A-Z]{2}:/im.test(body) ||
-        !/^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(body)) {
-      failures.push(candidate.host + ": invalid SUS payload");
-      continue;
-    }
-    susText = body;
-    sourceRegion = candidate.region;
-    sourceHost = candidate.host;
-    break;
   }
 
-  if (!susText) {
-    const allMissing = failures.length > 0 && failures.every(item => item.includes("HTTP 404"));
+  for (const source of sources) {
+    for (const suffix of ["_01_rip", "_01"]) {
+      const candidates = assetHosts.map(host => ({
+        region: source.region,
+        host,
+        url: `${host}/sekai-${source.assetRegion}-assets/music/music_score/${source.musicId}${suffix}/${chart.difficulty}.txt`,
+      }));
+      selected = await fetchMirrorGroup(candidates);
+      if (selected) break;
+    }
+    if (selected) break;
+  }
+
+  if (!selected) {
+    const allMissing = failures.length > 0 && failures.every(item => item.endsWith("HTTP 404"));
     return json({
       error: allMissing ? "CHART_NOT_FOUND" : "CHART_SOURCE_UNAVAILABLE",
       region: chart.region,
@@ -592,6 +604,9 @@ async function handleChartScore(request, env, origin, chart) {
     }, allMissing ? 404 : 502, origin);
   }
 
+  const susText = selected.body;
+  const sourceRegion = selected.candidate.region;
+  const sourceHost = selected.candidate.host;
   const response = new Response(susText, {
     status: 200,
     headers: {
