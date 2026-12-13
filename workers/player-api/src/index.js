@@ -588,8 +588,8 @@ async function handleChartScore(request, env, origin, chart) {
     }
   }
 
-  for (const source of sources) {
-    for (const suffix of ["_01_rip", "_01"]) {
+  for (const suffix of ["_01_rip", "_01"]) {
+    for (const source of sources) {
       const candidates = assetHosts.map(host => ({
         region: source.region,
         assetRegion: source.assetRegion,
