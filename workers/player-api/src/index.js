@@ -538,11 +538,13 @@ async function handleChartScore(request, env, origin, chart) {
 
   const failures = [];
   let selected = null;
+  const fetchTimeoutMs = Math.max(1, Math.min(8000, Number(env.CHART_FETCH_TIMEOUT_MS) || 8000));
   async function fetchMirrorGroup(candidates) {
     const controllers = candidates.map(() => new AbortController());
     const promises = candidates.map(async (candidate, index) => {
       const controller = controllers[index];
-      const timeout = setTimeout(() => controller.abort(), 8000);
+      let timedOut = false;
+      const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, fetchTimeoutMs);
       try {
         const upstream = await fetchImpl(candidate.url, {
           method: "GET",
@@ -563,8 +565,8 @@ async function handleChartScore(request, env, origin, chart) {
         }
         return { candidate, body };
       } catch (error) {
-        if (!controller.signal.aborted) {
-          const detail = error?.name === "AbortError" ? "timeout" : (error?.message || "network error");
+        if (timedOut || !controller.signal.aborted) {
+          const detail = timedOut || error?.name === "AbortError" ? "timeout" : (error?.message || "network error");
           if (!failures.some(item => item.startsWith(candidate.host + ": " + detail))) {
             failures.push(candidate.host + ": " + detail);
           }
