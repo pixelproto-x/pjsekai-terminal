@@ -201,3 +201,28 @@ test("chart SVG fallback proxies Moesekai and rewrites note sprites to reachable
   assert.ok(body.includes('preserveAspectRatio="none"'));
   assert.ok(body.includes('width="0"') && body.includes('height="0"'));
 });
+
+
+test("mixed mirror 404 and timeout is not misreported as a missing chart", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/jp/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    CHART_FETCH_TIMEOUT_MS: 5,
+    FETCH: async (url, options) => {
+      if (String(url).includes("storage.sekai.best")) {
+        return new Response("not found", { status: 404 });
+      }
+      return new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => {
+          const error = new Error("upstream timed out");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    },
+  });
+  assert.equal(response.status, 502);
+  const payload = await response.json();
+  assert.equal(payload.error, "CHART_SOURCE_UNAVAILABLE");
+  assert.ok(payload.attempts.some(item => item.includes("timeout")));
+});
