@@ -50,14 +50,15 @@ assert.doesNotMatch(regionalTitleIndex, /Community localized dictionaries|music_
 assert.doesNotMatch(regionalTitleIndex, /localizedTitlesByRegion|titlesByRegion/, "unused per-region title payloads are not retained in memory");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
-assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
-assert.match(js, /fetchChartSvg\(chartMusicId, difficulty\)/, "song difficulty clicks request the Japanese-ID chart endpoint");
-assert.match(js, /chartMusicId = state\.jpMusicIdByBundle\.get/, "regional song IDs are resolved to the Japanese chart ID before external lookup");
+assert.ok(js.includes("CHART_SCORE_API") && js.includes("api/chart/"), "complete regional SUS data is requested through the existing Worker proxy");
+assert.match(js, /fetchChartSus\(region, regionalMusicId, difficulty, jpMusicId\)/, "song difficulty clicks request the selected server's own song ID");
+assert.match(js, /renderSusToSvg/, "regional SUS data is rendered into a complete SVG in the browser");
+assert.match(js, /jpMusicId = state\.jpMusicIdByBundle\.get/, "a verified Japanese counterpart is passed only as a fallback ID");
 assert.doesNotMatch(js, /chart-renderer\.js|pjsekai_scores_rs|renderProjectSekaiChart|fetchChartScore\(/, "the old local renderer and SUS-to-WASM path are removed");
 assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOverlap|renderChartSegment/, "the custom SVG segment rearrangement is removed");
-assert.match(js, /dataset\.chartRenderMode = "moesekai-complete-svg"/, "the upstream SVG is mounted as one complete image");
+assert.match(js, /dataset\.chartRenderMode = "sus-to-svg-complete-chart"/, "the rendered SUS chart is mounted as one complete image");
 assert.match(js, /await image\.decode\(\)/, "the viewer waits for the complete upstream chart image to decode");
-assert.match(js, /Moesekai chart-svg/, "the external renderer is identified in diagnostics");
+assert.match(js, /renderer: "SUS to SVG"/, "the SUS renderer is identified in diagnostics");
 assert.match(js, /svg\.style\.transform = "translate3d\("/, "chart transforms are applied directly without an intermediate display state");
 assert.match(js, /Math\.exp\(-delta \* 0\.0015\)/, "mouse wheel zoom scales smoothly according to wheel delta");
 assert.doesNotMatch(js.slice(js.indexOf("function updateChartViewport()"), js.indexOf("function fitChartToViewport()")), /requestAnimationFrame|0\.42|0\.82|1\.22/, "chart zoom does not interpolate through delayed animation frames");
@@ -124,7 +125,7 @@ assert.match(js, /state\.randomId = null;[\s\S]*?const songs = visibleSongs\(\)/
 assert.match(js, /syncSongFilterButtons\(\);[\s\S]*?saveSongView\(\);[\s\S]*?renderSongs\(\);/, "random selection synchronizes button state before rendering");
 
 assert.ok(js.includes("raw.githubusercontent.com"), "the upstream note sprite host is allowed for inlining");
-assert.ok(js.includes("Moesekai chart-svg"), "the chart display uses the upstream rendered output rather than locally drawing notes");
+assert.ok(js.includes("renderSusToSvg") && js.includes("fetchChartSus"), "the chart display renders the fetched full SUS data");
 assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "the complete chart image retains its intrinsic dimensions");
 assert.ok(js.includes("(!difficulty || chart.musicDifficulty === difficulty)"), "song cards apply the selected difficulty even without a level range");
 assert.ok(js.includes('savedSongView.filter === "playlist" && state.playlistFilterIds'), "playlist filter is restored consistently after refresh");
@@ -158,7 +159,7 @@ assert.match(lyricsAvailabilitySource, /if \(!hasReadableLyrics\(doc, id\)\)/, "
 assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
 
 assert.match(js, /createTimeoutSignal\(15000\)/, "song catalogue requests have a finite timeout with a browser fallback");
-assert.match(js, /createTimeoutSignal\(25000\)/, "external complete-chart requests have a finite timeout with a browser fallback");
+assert.match(js, /createTimeoutSignal\(25000\)/, "SUS and legacy SVG requests have finite timeouts");
 assert.match(js, /const mvSignal = createTimeoutSignal\(15000\)/, "MV source requests have a finite timeout with a browser fallback");
 
 const translatorSource = lyricsJs;
