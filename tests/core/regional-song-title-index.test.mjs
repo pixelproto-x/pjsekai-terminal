@@ -4,10 +4,10 @@ import { buildRegionalSongTitleIndex } from "../../src/songs/regional-title-inde
 
 const catalogues = [
   { region: "jp", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" }] },
-  { region: "tw", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" }] },
-  { region: "en", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ROKI", pronunciation: "roki" }] },
-  { region: "kr", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
-  { region: "cn", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
+  { region: "tw", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本櫻" }] },
+  { region: "en", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ROKI", pronunciation: "roki" }, { id: 110, assetbundleName: "jacket_s_110", title: "Senbonzakura" }] },
+  { region: "kr", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "천본앵" }] },
+  { region: "cn", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本樱" }] },
 ];
 
 test("collects each server's master title and pronunciation as searchable aliases", () => {
@@ -21,20 +21,13 @@ test("collects each server's master title and pronunciation as searchable aliase
   assert.ok(entry.aliases.has("ロキ"));
 });
 
-test("resolves localized dictionary titles through JP IDs and shared bundle identity", () => {
-  const index = buildRegionalSongTitleIndex(catalogues, [
-    { region: "tw", titles: { "110": "千本櫻", "2": "ROKI" } },
-    { region: "en", titles: { "110": "Thousands of Cherry Trees" } },
-    { region: "kr", titles: { "110": "천본앵" } },
-    { region: "cn", titles: { "110": "千本樱" } },
-  ]);
+test("uses each server's own in-game master title for cross-server search", () => {
+  const index = buildRegionalSongTitleIndex(catalogues);
   const song = index.get("jacket_s_110");
-  assert.ok(song.aliases.has("千本櫻"));
-  assert.ok(song.aliases.has("Thousands of Cherry Trees"));
-  assert.ok(song.aliases.has("천본앵"));
-  assert.ok(song.aliases.has("千本樱"));
+  for (const title of ["千本桜", "千本櫻", "Senbonzakura", "천본앵", "千本樱"]) {
+    assert.ok(song.aliases.has(title), "missing official regional master title: " + title);
+  }
   assert.equal(song.jpMusicId, 110);
-  assert.ok(index.get("jacket_s_002").aliases.has("ROKI"));
 });
 
 test("matches shared songs by asset bundle identity rather than regional numeric IDs", () => {
@@ -51,10 +44,6 @@ test("ignores malformed catalogues, dictionaries and songs without a shared iden
   const index = buildRegionalSongTitleIndex([
     null,
     { region: "tw", songs: [{ id: 1, title: "missing bundle" }, null] },
-  ], [
-    null,
-    { region: "tw", titles: ["not", "an", "object"] },
-    { region: "tw", titles: { "1": "unmapped title" } },
   ]);
   assert.equal(index.size, 0);
 });
@@ -73,8 +62,6 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
       { id: 112, assetbundleName: "jacket_s_112", title: "first valid title" },
       { id: 113, assetbundleName: "jacket_s_112", title: "" },
     ] },
-  ], [
-    { region: "tw", titles: { "0": "must not map", "1": "must not map", "": "must not map", "110": "千本櫻" } },
   ]);
   assert.equal(index.get("jacket_s_000").jpMusicId, null);
   assert.equal(index.get("jacket_s_001").jpMusicId, null);
@@ -82,7 +69,7 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
   assert.equal(index.get("jacket_s_003").jpMusicId, null);
   assert.equal(index.get("jacket_s_004").jpMusicId, null);
   assert.ok(!index.get("jacket_s_004").aliases.has("must not map"));
-  assert.ok(!index.get("jacket_s_000").aliases.has("must not map"), "zero dictionary IDs cannot be mapped through invalid source IDs");
+  assert.ok(!index.get("jacket_s_000").aliases.has("must not map"));
   assert.equal(index.has("jacket_s_111"), false);
   assert.ok(index.get("jacket_s_112").aliases.has("first valid title"));
   assert.ok(index.get("jacket_s_110").aliases.has("千本櫻"));
