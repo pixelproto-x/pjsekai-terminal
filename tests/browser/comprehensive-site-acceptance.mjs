@@ -124,6 +124,65 @@ async function selectStyledOption(page, selector, value) {
   });
 }
 
+await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
+  const sus = [
+    '#TITLE "Tell Your World"',
+    '#ARTIST "kz"',
+    '#REQUEST "ticks_per_beat 480"',
+    '#BPM01: 360',
+    '#00008: 01',
+    '#00002: 4',
+    '#00012: 0012',
+    '#00018: 0022',
+    '#00112: 0012',
+    '#00152: 0012',
+    '#00118: 0022',
+    '#00158: 0032',
+    '#00212: 0052',
+    '#00218: 0062',
+    '#00312: 0052',
+    '#00352: 0032',
+    '#00318: 0062',
+    '#00358: 0042',
+    ''
+  ].join('\\n');
+  await page.route("https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**", route =>
+    route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
+  await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#songDataStatus")?.textContent || "";
+    return status.includes("顯示") || status.includes("載入失敗");
+  }, null, { timeout: 30000 });
+  await page.locator("#songRegion").selectOption("jp");
+  await page.locator("#songSearch").fill("Tell Your World");
+  const chartButton = page.locator('#songList [data-song-id]').filter({ hasText: "Tell Your World" })
+    .locator('[data-action="chart"][data-chart-difficulty="easy"]').first();
+  await chartButton.waitFor({ state: "visible", timeout: 30000 });
+  await chartButton.click();
+  await page.waitForFunction(() => {
+    const modal = document.querySelector(".song-chart-modal");
+    const content = document.querySelector("#songChartContent");
+    const image = content?.querySelector("img");
+    return Boolean(modal && !modal.hidden && content && !content.hidden &&
+      image && image.naturalWidth > 0 && image.dataset.chartRenderMode === "sus-to-svg-complete-chart");
+  }, null, { timeout: 45000 });
+  const result = await page.evaluate(() => {
+    const image = document.querySelector("#songChartContent img");
+    return {
+      renderMode: image?.dataset.chartRenderMode,
+      width: image?.naturalWidth || 0,
+      height: image?.naturalHeight || 0,
+      source: image?.src?.slice(0, 48) || ""
+    };
+  });
+  await page.close();
+  if (!result.width || !result.height || result.renderMode !== "sus-to-svg-complete-chart") {
+    throw new Error("Song chart viewer did not mount the rendered SUS SVG: " + JSON.stringify(result));
+  }
+  return result;
+});
+
 await record("five-region-live-game-database", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
   const pageErrors = [];
