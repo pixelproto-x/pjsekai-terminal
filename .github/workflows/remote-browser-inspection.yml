@@ -601,7 +601,7 @@ jobs:
             { id: 1, title: 'CI Song Alpha', composer: 'CI Composer', publishedAt: Date.now() - 10000, secForMusicScoreMaker: 120 },
             { id: 2, title: 'CI Song Beta', composer: 'CI Composer', publishedAt: Date.now() - 9000, secForMusicScoreMaker: 150 },
             { id: 3, title: 'CI Song Gamma', composer: 'CI Composer', publishedAt: Date.now() - 8000, secForMusicScoreMaker: 180 },
-            { id: 696, title: 'CI Missing SUS Song', composer: 'CI Composer', publishedAt: Date.now() - 7000, secForMusicScoreMaker: 90 }
+            { id: 696, title: 'CI Missing SUS Song', composer: 'CI Composer', assetbundleName: 'jacket_s_000696', publishedAt: Date.now() - 7000, secForMusicScoreMaker: 90 }
           ]) }));
           await songsPage.route('https://sekai-world.github.io/**/musicDifficulties.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
             { musicId: 1, musicDifficulty: 'expert', playLevel: 30 },
@@ -788,7 +788,7 @@ jobs:
           });
           interactions.push({ label: 'desktop-chart-wheel-zoom', result: desktopZoom.initial > 0 && desktopZoom.zoomed > desktopZoom.initial && desktopZoom.restoredClose ? 'passed' : 'failed', desktopZoom });
           if (!renderedChart.modalHidden) await songsPage.locator('.song-chart-exit').click();
-          await songsPage.route('https://storage.sekai.best/sekai-music-charts/**', route => route.abort());
+          await songsPage.route('https://raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/**', route => route.abort());
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPickerForFallback.locator('.server-picker-trigger').click();
           await songRegionPickerForFallback.locator('.server-picker-option[data-value="tw"]').click();
