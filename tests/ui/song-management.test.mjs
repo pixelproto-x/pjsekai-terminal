@@ -56,7 +56,8 @@ assert.match(js, /renderSusToSvg/, "regional SUS data is rendered into a complet
 assert.match(js, /jpMusicId = state\.jpMusicIdByBundle\.get/, "a verified Japanese counterpart is passed only as a fallback ID");
 assert.doesNotMatch(js, /chart-renderer\.js|pjsekai_scores_rs|renderProjectSekaiChart|fetchChartScore\(/, "the old local renderer and SUS-to-WASM path are removed");
 assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOverlap|renderChartSegment/, "the custom SVG segment rearrangement is removed");
-assert.match(js, /dataset\.chartRenderMode = "sus-to-svg-complete-chart"/, "the rendered SUS chart is mounted as one complete image");
+assert.match(js, /image\.dataset\.chartRenderMode = renderMode/, "the chart renderer records whether SUS or the SVG fallback was mounted");
+assert.match(js, /mountChartSvg\(fallbackSvg, content, requestId, "moesekai-svg-fallback"\)/, "missing SUS charts or sprites fall back to the verified SVG source");
 assert.match(js, /await image\.decode\(\)/, "the viewer waits for the complete upstream chart image to decode");
 assert.match(js, /renderer: "SUS to SVG"/, "the SUS renderer is identified in diagnostics");
 assert.match(js, /svg\.style\.transform = "translate3d\("/, "chart transforms are applied directly without an intermediate display state");
