@@ -71,7 +71,7 @@ jobs:
         run: |
           failures=0
           for region in jp tw en kr cn; do
-            for difficulty in easy master append; do
+            for difficulty in easy normal hard expert master append; do
               status=$(curl --silent --show-error --max-time 40 \
                 -o chart.sus -w "%{http_code}" \
                 -H "Origin: https://pixelproto-x.github.io" \
@@ -88,5 +88,5 @@ jobs:
               fi
             done
           done
-          echo "Live SUS chart checks failed: $failures / 15"
+          echo "Live SUS chart checks failed: $failures / 30"
           if [ "$failures" -gt 0 ]; then exit 1; fi
