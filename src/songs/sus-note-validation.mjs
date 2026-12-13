@@ -92,7 +92,8 @@ export function sanitizeOfficialSusNotes(susText) {
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const match = lines[lineIndex].match(/^(#\d{3})([1359])([0-9a-z]{1,2}):(.*)$/i);
     if (!match) continue;
-    const [, prefix, channel, suffix, data] = match;
+    const [, prefix, channel, suffix, rawData] = match;
+    const data = rawData.trim();
     const expectedSuffixLength = channel === "1" || channel === "5" ? 1 : 2;
     if (suffix.length !== expectedSuffixLength) continue;
     const lane = Number.parseInt(suffix[0], 36);
