@@ -27,6 +27,7 @@ test("published song timestamps match the website's visibility rules", () => {
 test("Japanese bundle mapping is used only when the ID is unambiguous", () => {
   const map = uniqueJpBundleMap([
     { id: 10, assetbundleName: "unique" },
+    { id: 11, assetbundleName: "unique", isFullLength: true },
     { id: 20, assetbundleName: "duplicate" },
     { id: 21, assetbundleName: "duplicate" },
     { id: 30, assetbundleName: "same-id" },
