@@ -73,7 +73,7 @@ test("TW chart requests use the official TC chart-data bucket first", async () =
 });
 
 test("TW chart requests fall back to the TW bucket when TC chart data is absent", async () => {
-  const sus = "#TITLE TW bucket fallback\\n#BPM01:128\\n#00002:0000\\n#00012:01";
+  const sus = "#TITLE TW bucket fallback\n#BPM01:128\n#00002:0000\n#00012:01";
   const requested = [];
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
     headers: { Origin: ALLOWED_ORIGIN },
