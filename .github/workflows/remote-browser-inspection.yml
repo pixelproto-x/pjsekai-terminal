@@ -694,7 +694,7 @@ jobs:
           const chartWorkerResponses = [];
           await songsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**', async route => {
             const requestUrl = route.request().url();
-            if (new URL(requestUrl).pathname === '/api/chart/tw/0696/easy') {
+            if (new URL(requestUrl).pathname === '/api/chart/tw/696/easy') {
               chartWorkerResponses.push({ url: requestUrl, status: 404, simulatedMissingSUS: true });
               return route.fulfill({
                 status: 404,
@@ -831,7 +831,7 @@ jobs:
           if (fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-svg-fallback-modal.png', fullPage: false });
           if (!fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-fallback-failure.png' });
           await songsPage.locator('.song-chart-exit').click();
-          await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.includes('chart') || item.label.includes('moe')) }, null, 2));
+          await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.toLowerCase().includes('chart') || item.label.toLowerCase().includes('moe') || item.label.toLowerCase().includes('fallback')) }, null, 2));
 
           const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
           const songCount = await songsPage.locator('#songList .song-card').count();
