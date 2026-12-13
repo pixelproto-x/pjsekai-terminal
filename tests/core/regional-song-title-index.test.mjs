@@ -80,5 +80,5 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
   assert.equal(index.get("jacket_s_000").aliases.size, 1);
   assert.equal(index.has("jacket_s_111"), false);
   assert.ok(index.get("jacket_s_112").aliases.has("first valid title"));
-  assert.ok(index.get("jacket_s_110").aliases.has("千本櫻"));
+  assert.ok(index.get("jacket_s_110").aliases.has("千本桜"));
 });
