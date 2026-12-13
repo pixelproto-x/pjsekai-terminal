@@ -436,7 +436,7 @@ function closeChartViewer() {
 
 // Fetch the selected server's official SUS chart and render it into one
 // complete SVG before sanitizing and mounting the finished chart image.
-async function mountChartSvg(svgText, target, requestId) {
+async function mountChartSvg(svgText, target, requestId, renderMode = "sus-to-svg-complete-chart") {
   const allowedHosts = new Set([
     "raw.githubusercontent.com", "asset3.pjsekai.moe", "storage.sekai.best",
     "storage.pjsk.moe", "storage.exmeaning.com", "charts-new.unipjsk.com",
@@ -506,7 +506,7 @@ async function mountChartSvg(svgText, target, requestId) {
   image.decoding = "async";
   image.dataset.chartWidth = String(width);
   image.dataset.chartHeight = String(height);
-  image.dataset.chartRenderMode = "sus-to-svg-complete-chart";
+  image.dataset.chartRenderMode = renderMode;
   image.src = svgUrl;
   try {
     await image.decode();
@@ -561,22 +561,25 @@ async function openChartViewer(song, chart) {
       jpMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName).trim()) || null;
     }
 
-    let svgText;
+    let mounted = false;
     try {
       const susText = await fetchChartSus(region, regionalMusicId, difficulty, jpMusicId);
       if (requestId !== chartRenderRequest) return;
       loading.textContent = "正在解析並繪製完整譜面…";
-      svgText = await renderSusChartSvg(susText, song, chart, difficulty);
+      const svgText = await renderSusChartSvg(susText, song, chart, difficulty);
+      if (requestId !== chartRenderRequest) return;
+      loading.textContent = "正在載入完整譜面圖像…";
+      mounted = await mountChartSvg(svgText, content, requestId, "sus-to-svg-complete-chart");
+      if (!mounted || requestId !== chartRenderRequest) return;
     } catch (susError) {
       if (requestId !== chartRenderRequest) return;
       if (!jpMusicId) throw susError;
-      loading.textContent = "本服 SUS 譜面暫時無法繪製，正在嘗試日服 SVG 備援…";
-      svgText = await fetchChartSvg(jpMusicId, difficulty);
+      loading.textContent = "本服 SUS 譜面或音符素材無法使用，正在嘗試日服 SVG 備援…";
+      const fallbackSvg = await fetchChartSvg(jpMusicId, difficulty);
+      if (requestId !== chartRenderRequest) return;
+      mounted = await mountChartSvg(fallbackSvg, content, requestId, "moesekai-svg-fallback");
+      if (!mounted || requestId !== chartRenderRequest) return;
     }
-    if (requestId !== chartRenderRequest) return;
-    loading.textContent = "正在載入完整譜面圖像…";
-    const mounted = await mountChartSvg(svgText, content, requestId);
-    if (!mounted || requestId !== chartRenderRequest) return;
     content.hidden = false;
     loading.hidden = true;
     requestAnimationFrame(fitChartToViewport);
