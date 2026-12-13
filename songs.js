@@ -1,4 +1,4 @@
-import { buildRegionalSongTitleIndex } from "./src/songs/regional-title-index.mjs?v=20261213-infos-localized-titles-v1";
+import { buildRegionalSongTitleIndex, gameTranslations, songNameCounterpart } from "./src/songs/regional-title-index.mjs?v=20261213-ingame-names-v1";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
@@ -15,7 +15,7 @@ const STORAGE = {
   playlists: "pjskSongPlaylists",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), localizedTitlesByBundle: new Map(), jpMusicIdByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), regionalNamesByBundle: new Map(), jpMusicIdByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
@@ -103,7 +103,7 @@ async function clearLegacySongSearchCaches() {
       const request = store.getAllKeys();
       request.onsuccess = () => {
         for (const key of request.result || []) {
-          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v6") {
+          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v5") {
             store.delete(key);
           }
         }
@@ -558,7 +558,7 @@ async function loadSongSearchAliases() {
     const regions = Object.keys(DATA_REPOS);
     // Purge every legacy title-index cache before reading the official-only index.
     await legacySongCacheCleanupPromise;
-    const cached = await readSongCache("search-aliases-v6");
+    const cached = await readSongCache("search-aliases-v5");
     let catalogues = null;
     const hasAllRegions = items => Array.isArray(items) &&
       new Set(items.map(item => item?.region)).size === regions.length &&
@@ -578,11 +578,10 @@ async function loadSongSearchAliases() {
         if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
         return { region, songs };
       }));
-      await writeSongCache("search-aliases-v6", catalogues, []);
+      await writeSongCache("search-aliases-v5", catalogues, []);
     }
     const regionalIndex = buildRegionalSongTitleIndex(catalogues);
     const aliases = new Map();
-    const localizedTitles = new Map();
     const jpMusicIdByBundle = new Map();
     for (const [bundle, entry] of regionalIndex) {
       const values = new Set();
@@ -591,11 +590,10 @@ async function loadSongSearchAliases() {
         if (normalized) values.add(normalized);
       }
       aliases.set(bundle, values);
-      localizedTitles.set(bundle, entry.titlesByRegion || {});
       if (entry.jpMusicId != null) jpMusicIdByBundle.set(bundle, entry.jpMusicId);
     }
-    state.localizedTitlesByBundle = localizedTitles;
     state.jpMusicIdByBundle = jpMusicIdByBundle;
+    state.regionalNamesByBundle = regionalIndex;
     state.searchAliasesByBundle = aliases;
     state.searchAliasesReady = true;
     return true;
@@ -605,11 +603,6 @@ async function loadSongSearchAliases() {
     return false;
   }).finally(() => { songSearchAliasPromise = null; });
   return songSearchAliasPromise;
-}
-function getLocalizedSongTitle(song) {
- const bundle=String(song?.assetbundleName||"").trim(), titles=state.localizedTitlesByBundle.get(bundle)||{}, region=$("#songRegion").value;
- const localized=region==="jp"?(titles.tw||titles.jp):titles[region], value=String(localized||"").trim();
- return value&&normalizeSongSearchText(value)!==normalizeSongSearchText(song.title)?value:"";
 }
 function visibleSongs() {
   const query = normalizeSongSearchText($("#songSearch").value.trim());
@@ -624,7 +617,8 @@ function visibleSongs() {
       (!levelRange || (Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel))
     );
     const titleAliases = state.searchAliasesByBundle.get(String(song.assetbundleName || "").trim());
-    const searchableFields = [song.title, song.pronunciation, song.lyricist, song.composer, song.arranger].map(normalizeSongSearchText);
+    // The selected server's translation stays searchable even if the five-server index fails to load.
+    const searchableFields = [song.title, song.pronunciation, song.lyricist, song.composer, song.arranger, ...gameTranslations(song)].map(normalizeSongSearchText);
     const matchesQuery = !query || searchableFields.some(value => value.includes(query)) || [...(titleAliases || [])].some(value => value.includes(query));
     if (matchingCharts.length) matchingLevels.set(Number(song.id), Math.max(...matchingCharts.map(chart => Number(chart.playLevel) || 0)));
     const matchesDifficulty = !difficulty || charts.some((chart) => chart.musicDifficulty === difficulty);
@@ -818,6 +812,7 @@ function renderSongMv(song) {
 function renderSongs() {
   const songs = visibleSongs();
   const visibleBatch = songs.slice(0, renderedSongLimit);
+  const region = $("#songRegion").value;
   $("#songList").innerHTML = visibleBatch.map((song) => {
     const allCharts = getCharts(song.id);
     const levelRange = $("#songLevel").value;
@@ -835,8 +830,13 @@ function renderSongs() {
     const primaryMv = songVideos.find((video) => video.type === "official_2dmv" && formatMvDuration(video.duration)) || songVideos.find((video) => formatMvDuration(video.duration));
     const duration = formatMvDuration(primaryMv?.duration);
     const meta = (song.composer || song.lyricist || "作曲者未提供") + (duration ? "　MV " + duration : "");
+    const counterpart = songNameCounterpart(song, region, state.regionalNamesByBundle.get(String(song.assetbundleName || "").trim()));
+    // translate="no" keeps the interface translator from rewriting official game names.
+    const counterpartMarkup = counterpart
+      ? '<div class="song-card-meta song-card-counterpart"><span class="song-card-counterpart-label">' + escapeHTML(counterpart.label) + '</span><span class="notranslate" translate="no" lang="' + escapeHTML(counterpart.lang) + '">' + escapeHTML(counterpart.text) + '</span></div>'
+      : "";
     return '<article class="song-card" data-song-id="' + song.id + '">' +
-      '<div class="song-card-head"><div><h3>' + escapeHTML(song.title) + '</h3>' + (getLocalizedSongTitle(song) ? '<div class="song-localized-title">' + escapeHTML(getLocalizedSongTitle(song)) + '</div>' : '') + '<div class="song-card-meta">' + escapeHTML(meta) + '</div></div>' +
+      '<div class="song-card-head"><div><h3 class="notranslate" translate="no">' + escapeHTML(song.title) + '</h3>' + counterpartMarkup + '<div class="song-card-meta">' + escapeHTML(meta) + '</div></div>' +
       '<button class="song-favorite" type="button" data-action="favorite" aria-pressed="' + state.favorites.has(song.id) + '">' + (state.favorites.has(song.id) ? "已收藏" : "收藏") + '</button></div>' + renderSongMv(song) +
       '<div class="song-difficulties">' + chartMarkup + '</div>' +
       '<div class="song-playlist-controls"><select class="song-playlist-target" data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' + '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button></div></article>';
