@@ -31,6 +31,9 @@ assert.match(js, /loadSongSearchAliases/, "song search loads multilingual title 
 assert.match(js, /assetbundleName/, "cross-region song aliases are joined by the verified unique jacket asset key");
 assert.doesNotMatch(js, /music_titles\.json|sekai-i18n/, "community translation dictionaries are not used as song-title aliases");
 assert.match(js, /search-aliases-v4/, "official five-server game-title catalogues use a clean versioned cache");
+assert.match(js, /async function deleteSongCache\(region\)/, "legacy song search caches can be deleted from IndexedDB");
+assert.match(js, /clearLegacySongSearchCaches\(\)/, "legacy song search caches are actively purged before the official index loads");
+assert.match(js, /\["search-aliases-v1", "search-aliases-v2", "search-aliases-v3"\]\.map\(deleteSongCache\)/, "all prior song-title index cache versions are deleted");
 assert.match(js, /hasAllRegions/, "the search index is not marked ready unless all five regional catalogues are present");
 assert.match(js, /normalizeSongSearchText/, "song search normalizes Unicode and common Traditional/Japanese character variants");
 assert.match(js, /titleAliases/, "search matches translated titles while displaying the selected server's song record");
