@@ -41,7 +41,7 @@ await record("full-sus-to-svg-renderer", async () => {
       '#00318: 0062',
       '#00358: 0042',
       ''
-    ].join('\\n');
+    ].join('\n');
     const module = await import('https://esm.sh/sekai-sus2img@1.0.0');
     if (typeof module.renderSusToSvg !== 'function') throw new Error('renderSusToSvg export is missing');
     const result = await module.renderSusToSvg({
