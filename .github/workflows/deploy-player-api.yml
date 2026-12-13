@@ -82,6 +82,8 @@ jobs:
                 echo "PASS $region / Tell Your World / $difficulty"
               else
                 echo "::warning::SUS smoke test failed: $region / Tell Your World / $difficulty (HTTP $status)"
+                head -c 2000 chart.sus || true
+                echo
                 failures=$((failures + 1))
               fi
             done
