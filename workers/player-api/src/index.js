@@ -571,7 +571,7 @@ async function handleChartScore(request, env, origin, chart) {
     const body = await upstream.text();
     if (!body || body.length > 8_000_000 ||
         !/^#BPM[0-9A-Z]{2}:/im.test(body) ||
-        !/^#\d{3}[1359][0-9a-z]{1,2}:/im.test(body)) {
+        !/^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(body)) {
       failures.push(candidate.host + ": invalid SUS payload");
       continue;
     }
