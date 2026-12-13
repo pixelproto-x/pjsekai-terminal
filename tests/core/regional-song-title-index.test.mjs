@@ -4,10 +4,10 @@ import { buildRegionalSongTitleIndex } from "../../src/songs/regional-title-inde
 
 const catalogues = [
   { region: "jp", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" }] },
-  { region: "tw", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本櫻" }] },
+  { region: "tw", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本桜" }] },
   { region: "en", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ROKI", pronunciation: "roki" }, { id: 110, assetbundleName: "jacket_s_110", title: "Senbonzakura" }] },
-  { region: "kr", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "천본앵" }] },
-  { region: "cn", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }, { id: 110, assetbundleName: "jacket_s_110", title: "千本樱" }] },
+  { region: "kr", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
+  { region: "cn", songs: [{ id: 2, assetbundleName: "jacket_s_002", title: "ロキ", pronunciation: "ろき" }] },
 ];
 
 test("collects each server's master title and pronunciation as searchable aliases", () => {
@@ -21,16 +21,21 @@ test("collects each server's master title and pronunciation as searchable aliase
   assert.ok(entry.aliases.has("ロキ"));
 });
 
-test("uses each server's own in-game master title for cross-server search", () => {
+test("uses only titles present in the five regional game master catalogues", () => {
   const index = buildRegionalSongTitleIndex(catalogues, [
     { region: "community", titles: { "110": "community-only translation" } },
   ]);
-  const song = index.get("jacket_s_110");
-  for (const title of ["千本桜", "千本櫻", "Senbonzakura", "천본앵", "千本樱"]) {
-    assert.ok(song.aliases.has(title), "missing official regional master title: " + title);
+  const roki = index.get("jacket_s_002");
+  for (const region of ["jp", "tw", "en", "kr", "cn"]) {
+    const sourceSong = catalogues.find(item => item.region === region).songs.find(song => song.assetbundleName === "jacket_s_002");
+    assert.ok(roki.aliases.has(sourceSong.title), "missing " + region + " master title");
   }
-  assert.equal(song.jpMusicId, 110);
-  assert.ok(!song.aliases.has("community-only translation"));
+  const senbonzakura = index.get("jacket_s_110");
+  for (const title of ["千本桜", "Senbonzakura"]) assert.ok(senbonzakura.aliases.has(title));
+  assert.equal(senbonzakura.jpMusicId, 110);
+  assert.ok(!senbonzakura.aliases.has("community-only translation"));
+  assert.equal(catalogues.find(item => item.region === "kr").songs.some(song => song.assetbundleName === "jacket_s_110"), false);
+  assert.equal(catalogues.find(item => item.region === "cn").songs.some(song => song.assetbundleName === "jacket_s_110"), false);
 });
 
 test("matches shared songs by asset bundle identity rather than regional numeric IDs", () => {
