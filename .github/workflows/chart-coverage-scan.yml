@@ -29,7 +29,7 @@ jobs:
         run: node --test scripts/scan-five-server-charts.test.mjs
       - name: Scan every published song difficulty in all five regions
         env:
-          CHART_SCAN_CONCURRENCY: "8"
+          CHART_SCAN_CONCURRENCY: "12"
           CHART_SCAN_OUTPUT: "reports/chart-coverage"
         run: node scripts/scan-five-server-charts.mjs
       - name: Publish coverage report in workflow summary
