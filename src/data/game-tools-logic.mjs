@@ -51,3 +51,21 @@ export function calculateCardRarityBonus(card, masterRank = 0, eventRarityBonusR
   );
   return row ? Number(row.bonusRate) || 0 : null;
 }
+
+// Max-level base power of one card: the three parameters at their highest level plus
+// the special-training bonuses. Master rank, card episodes and area items are excluded.
+// jp and en list one row per level; tw, kr and cn list one array per parameter.
+export function calculateCardBasePower(card) {
+  const parameters = card?.cardParameters;
+  const values = ["param1", "param2", "param3"].map((type) => {
+    if (!Array.isArray(parameters)) return parameters?.[type]?.at?.(-1);
+    const rows = parameters.filter((row) => row.cardParameterType === type);
+    rows.sort((a, b) => Number(a.cardLevel) - Number(b.cardLevel));
+    return rows.at(-1)?.power;
+  });
+  if (!values.every(Number.isFinite)) return null;
+  return [1, 2, 3].reduce(
+    (total, index) => total + (Number(card["specialTrainingPower" + index + "BonusFixed"]) || 0),
+    values[0] + values[1] + values[2]
+  );
+}
