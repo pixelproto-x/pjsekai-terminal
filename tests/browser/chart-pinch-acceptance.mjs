@@ -19,15 +19,29 @@ try {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test", publishedAt: Date.now() - 1000 }]) }));
   await page.route("**/musicDifficulties.json", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
-  await page.route("**/api/chart-svg/**", async route => {
-    const match = route.request().url().match(/\/api\/chart-svg\/(\d+)\/(easy|normal|hard|expert|master|append)$/);
-    if (!match) return route.fulfill({ status: 400, body: "Invalid chart test URL" });
-    const upstream = await route.fetch({
-      url: "https://pjsk.moe/chart-svg/" + match[1] + "/" + match[2] + ".svg",
-      headers: { referer: "https://pjsk.moe/", accept: "image/svg+xml,*/*;q=0.8" }
-    });
-    await route.fulfill({ response: upstream });
-  });
+  const sus = [
+    '#TITLE "Pinch Acceptance"',
+    '#ARTIST "test"',
+    '#REQUEST "ticks_per_beat 480"',
+    '#BPM01: 360',
+    '#00008: 01',
+    '#00002: 4',
+    '#00012: 0012',
+    '#00018: 0022',
+    '#00112: 0012',
+    '#00152: 0012',
+    '#00118: 0022',
+    '#00158: 0032',
+    '#00212: 0052',
+    '#00218: 0062',
+    '#00312: 0052',
+    '#00352: 0032',
+    '#00318: 0062',
+    '#00358: 0042',
+    ''
+  ].join('\\n');
+  await page.route("**/api/chart/**", route =>
+    route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -55,8 +69,8 @@ try {
       return node ? { mode: node.dataset.chartRenderMode, width: node.dataset.chartWidth, height: node.dataset.chartHeight, images: 1, naturalWidth: node.naturalWidth, naturalHeight: node.naturalHeight } : null;
     })()
   }));
-  console.log("MOESEKAI SVG RENDER DIAGNOSTIC", JSON.stringify(renderDiagnostic));
-  if (!renderDiagnostic.visible || !renderDiagnostic.loading.hidden || !renderDiagnostic.stack?.images || renderDiagnostic.stack.naturalWidth < 1000) throw new Error("Moesekai full SVG did not finish mounting: " + JSON.stringify(renderDiagnostic));
+  console.log("SUS SVG RENDER DIAGNOSTIC", JSON.stringify(renderDiagnostic));
+  if (!renderDiagnostic.visible || !renderDiagnostic.loading.hidden || !renderDiagnostic.stack?.images || renderDiagnostic.stack.naturalWidth < 300) throw new Error("Moesekai full SVG did not finish mounting: " + JSON.stringify(renderDiagnostic));
   const chartLayout = await page.evaluate(() => {
     const image = document.querySelector("#songChartContent .song-chart-image");
     return image ? {
@@ -69,9 +83,9 @@ try {
       src: image.src
     } : null;
   });
-  assert.equal(chartLayout.mode, "moesekai-complete-svg", "the chart is the original complete Moesekai SVG output");
-  assert.ok(chartLayout.width > 1000 && chartLayout.height > 500, "the full chart keeps its original high-resolution dimensions");
-  assert.ok(chartLayout.complete && chartLayout.naturalWidth > 1000 && chartLayout.naturalHeight > 500, "the complete SVG image is decoded before display");
+  assert.equal(chartLayout.mode, "sus-to-svg-complete-chart", "the chart is rendered from complete SUS data");
+  assert.ok(chartLayout.width > 300 && chartLayout.height > 500, "the complete chart keeps a usable full-height SVG canvas");
+  assert.ok(chartLayout.complete && chartLayout.naturalWidth > 300 && chartLayout.naturalHeight > 500, "the complete SVG image is decoded before display");
   assert.ok(chartLayout.src.startsWith("blob:"), "the complete sanitized SVG is mounted as one browser image");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   const wrap = page.locator("#songChartContentWrap");
