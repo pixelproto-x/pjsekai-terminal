@@ -193,6 +193,7 @@ await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
       cause: error.message, diagnostics, chartRequests, pageErrors, requestFailures
     }));
   });
+  if (chartRequests.length === 0) throw new Error("Song viewer did not request the regional SUS endpoint");
   const result = await page.evaluate(() => {
     const image = document.querySelector("#songChartContent img");
     return {
