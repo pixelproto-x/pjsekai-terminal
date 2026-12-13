@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test coverage scanner rules
+        run: node --test scripts/scan-five-server-charts.test.mjs
       - name: Scan every published song difficulty in all five regions
         env:
           CHART_SCAN_CONCURRENCY: "8"
