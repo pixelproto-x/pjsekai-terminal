@@ -71,6 +71,17 @@ test("chart proxy uses the live-verified TW asset bucket and supports the curren
   assert.match(await response.text(), /#BPM01:120/);
 });
 
+test("chart proxy accepts valid SUS note channels beyond the basic tap channel", async () => {
+  const sus = "#TITLE Alternate note channel\n#BPM01:120\n#00002:0000\n#00042:01";
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/jp/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async () => new Response(sus, { status: 200 }),
+  });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /#00042:01/);
+});
+
 test("chart proxy tries the non-rip directory when the rip directory is absent", async () => {
   const sus = "#TITLE Non-rip fallback\n#BPM01:128\n#00002:0000\n#00012:01";
   const requested = [];
