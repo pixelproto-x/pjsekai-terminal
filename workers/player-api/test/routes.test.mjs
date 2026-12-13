@@ -140,12 +140,10 @@ test("chart proxy falls back only to the explicitly mapped Japanese music ID", a
     },
   });
   assert.equal(response.status, 200);
-  assert.equal(requested.length, 15);
+  assert.equal(requested.length, 9);
   assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tc-assets/") && url.includes("_01_rip/")));
-  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tc-assets/") && url.includes("_01/easy.txt")));
-  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
-  assert.ok(requested.slice(9, 12).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
-  assert.ok(requested.slice(12, 15).every(url => url.includes("sekai-jp-assets/music/music_score/0110_01_rip/easy.txt")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-jp-assets/music/music_score/0110_01_rip/easy.txt")));
   assert.equal(response.headers.get("x-chart-source-region"), "jp");
   assert.equal(response.headers.get("x-chart-source-bucket"), "jp");
   assert.match(await response.text(), /#BPM01:120/);
@@ -164,8 +162,8 @@ test("regional-only songs never fall back to an unrelated Japanese ID", async ()
   assert.equal(response.status, 404);
   assert.equal(requested.length, 12);
   assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tc-assets/") && url.includes("_01_rip/")));
-  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tc-assets/") && url.includes("_01/easy.txt")));
-  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-tc-assets/") && url.includes("_01/easy.txt")));
   assert.ok(requested.slice(9, 12).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
   assert.ok(requested.every(url => !url.includes("sekai-jp-assets/")));
 });
