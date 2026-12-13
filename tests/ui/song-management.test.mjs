@@ -30,10 +30,10 @@ assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data sour
 assert.match(js, /loadSongSearchAliases/, "song search loads multilingual title aliases from the five regional catalogues");
 assert.match(js, /assetbundleName/, "cross-region song aliases are joined by the verified unique jacket asset key");
 assert.doesNotMatch(js, /music_titles\.json|sekai-i18n/, "community translation dictionaries are not used as song-title aliases");
-assert.match(js, /search-aliases-v5/, "official five-server game-title catalogues use a clean versioned cache");
+assert.match(js, /search-aliases-v6/, "official five-server game-title catalogues use a clean versioned cache");
 assert.match(js, /async function clearLegacySongSearchCaches\(\)/, "legacy song search caches can be deleted from IndexedDB");
 assert.match(js, /store\.getAllKeys\(\)/, "legacy cleanup discovers every stored title-index cache version");
-assert.match(js, /key\.startsWith\("search-aliases-"\).*key !== "search-aliases-v5"/, "every obsolete title-index cache is deleted while preserving the official cache");
+assert.match(js, /key\.startsWith\("search-aliases-"\).*key !== "search-aliases-v6"/, "every obsolete title-index cache is deleted while preserving the official cache");
 assert.match(js, /const legacySongCacheCleanupPromise = clearLegacySongSearchCaches\(\)/, "legacy caches are purged immediately when the song module starts");
 assert.match(js, /await legacySongCacheCleanupPromise/, "official title index waits for legacy cache cleanup to finish");
 assert.match(js, /hasAllRegions/, "the search index is not marked ready unless all five regional catalogues are present");
@@ -43,7 +43,9 @@ const regionalTitleIndex = await readFile(new URL("../../src/songs/regional-titl
 assert.match(regionalTitleIndex, /entry\.aliases\.add\(title\)/, "each regional game's own master title is added to search aliases");
 assert.match(regionalTitleIndex, /entry\.aliases\.add\(pronunciation\)/, "each regional game's own pronunciation is searchable");
 assert.doesNotMatch(regionalTitleIndex, /Community localized dictionaries|music_titles\.json/, "the search index has no community translation dictionary path");
-assert.doesNotMatch(regionalTitleIndex, /localizedTitlesByRegion|titlesByRegion/, "unused per-region title payloads are not retained in memory");
+assert.match(regionalTitleIndex, /infos/, "official localized titles are read from each region’s infos field");
+assert.match(regionalTitleIndex, /titlesByRegion/, "localized display titles are retained by region");
+assert.match(js, /song-localized-title/, "the selected server’s official localized title is shown on each song card when different");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
 assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
