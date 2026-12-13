@@ -90,7 +90,7 @@ export function sanitizeOfficialSusNotes(susText) {
   const slidePositions = new Set();
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-    const match = lines[lineIndex].match(/^(#\d{3})([1359])([0-9a-z]{1,2}):(.*)$/i);
+    const match = lines[lineIndex].trim().match(/^(#\d{3})([1359])([0-9a-z]{1,2}):(.*)$/i);
     if (!match) continue;
     const [, prefix, channel, suffix, rawData] = match;
     const data = rawData.trim();
