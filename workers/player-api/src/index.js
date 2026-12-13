@@ -509,28 +509,38 @@ async function handleChartScore(request, env, origin, chart) {
     } catch { /* Continue to upstream if cache is unavailable. */ }
   }
 
-  const musicId = String(chart.musicId).padStart(4, "0");
+  const primaryMusicId = String(Number(chart.musicId)).padStart(4, "0");
+  const url = new URL(request.url);
+  const rawJpMusicId = url.searchParams.get("jpMusicId") || "";
+  const jpMusicId = chart.region !== "jp" && /^\d{1,6}$/.test(rawJpMusicId) && Number(rawJpMusicId) > 0
+    ? String(Number(rawJpMusicId)).padStart(4, "0")
+    : null;
   const fetchImpl = env.FETCH || fetch;
   const requestHeaders = {
     accept: "text/plain,*/*;q=0.8",
-    referer: "https://sekai.best/",
     "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
   };
 
-  // Try both public asset mirrors for the selected region before falling back to JP.
-  // The mirrors are independent: a missing object on one host does not mean the
-  // chart is absent from the regional catalogue.
   const assetHosts = [
     "https://storage.sekai.best",
     "https://storage.pjsk.moe",
     "https://storage.exmeaning.com",
   ];
-  const regions = chart.region === "jp" ? ["jp"] : [chart.region, "jp"];
-  const attempts = regions.flatMap((region) => assetHosts.map((host) => ({
-    region,
-    host,
-    url: `${host}/sekai-${region}-assets/music/music_score/${musicId}_01/${chart.difficulty}.txt`,
-  })));
+  const assetRegion = chart.region === "tw" ? "tc" : chart.region;
+  const sources = [{ region: chart.region, assetRegion, musicId: primaryMusicId }];
+  if (jpMusicId) sources.push({ region: "jp", assetRegion: "jp", musicId: jpMusicId });
+
+  // Both directory layouts are in active community use: _rip is used by
+  // Sekai-World's downloader, while the non-_rip layout remains documented
+  // by current chart tooling. Try both instead of hard-coding one generation.
+  const directorySuffixes = ["_01_rip", "_01"];
+  const attempts = sources.flatMap(source => assetHosts.flatMap(host =>
+    directorySuffixes.map(suffix => ({
+      region: source.region,
+      host,
+      url: `${host}/sekai-${source.assetRegion}-assets/music/music_score/${source.musicId}${suffix}/${chart.difficulty}.txt`,
+    }))
+  ));
 
   let susText = "";
   let sourceRegion = "";
@@ -554,7 +564,8 @@ async function handleChartScore(request, env, origin, chart) {
     }
     const body = await upstream.text();
     if (!body || body.length > 8_000_000 ||
-        (!body.includes("#BPM") && !body.includes("#00002"))) {
+        !/^#BPM[0-9A-Z]{2}:/im.test(body) ||
+        !/^#\d{3}[1359][0-9a-z]{1,2}:/im.test(body)) {
       failures.push(candidate.host + ": invalid SUS payload");
       continue;
     }
@@ -565,11 +576,11 @@ async function handleChartScore(request, env, origin, chart) {
   }
 
   if (!susText) {
-    const allMissing = failures.length > 0 && failures.every((item) => item.includes("HTTP 404"));
+    const allMissing = failures.length > 0 && failures.every(item => item.includes("HTTP 404"));
     return json({
       error: allMissing ? "CHART_NOT_FOUND" : "CHART_SOURCE_UNAVAILABLE",
       region: chart.region,
-      musicId,
+      musicId: primaryMusicId,
       difficulty: chart.difficulty,
       attempts: failures,
     }, allMissing ? 404 : 502, origin);
@@ -593,7 +604,6 @@ async function handleChartScore(request, env, origin, chart) {
   }
   return response;
 }
-
 
 async function handleChartSvg(request, env, origin, chart) {
   const cache = env.PROFILE_CACHE || globalThis.caches?.default;
