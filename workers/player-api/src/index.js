@@ -500,12 +500,13 @@ async function handleChartScore(request, env, origin, chart) {
         headers: {
           "content-type": "text/plain; charset=utf-8",
           "access-control-allow-origin": origin,
-          "access-control-expose-headers": "x-chart-source-region, x-chart-source-host",
+          "access-control-expose-headers": "x-chart-source-region, x-chart-source-bucket, x-chart-source-host",
           "vary": "Origin",
           "cache-control": "public, max-age=86400, s-maxage=86400",
           "x-content-type-options": "nosniff",
           "x-chart-cache": "HIT",
           "x-chart-source-region": hit.headers.get("x-chart-source-region") || chart.region,
+          "x-chart-source-bucket": hit.headers.get("x-chart-source-bucket") || "",
           "x-chart-source-host": hit.headers.get("x-chart-source-host") || "",
         },
       });
@@ -529,11 +530,14 @@ async function handleChartScore(request, env, origin, chart) {
     "https://storage.exmeaning.com",
   ];
 
-  // The TC master-data code is "tc", but its asset region is TW.
-  // Asset paths must use the asset region, not the master-data repository suffix.
-  const sources = [
-    { region: chart.region, assetRegion: chart.region, musicId: primaryMusicId },
-  ];
+  // TW master data is published as "tc". Chart files use the chart-data
+  // server bucket ("tc"), while "tw" remains a secondary mirror/asset bucket.
+  const primaryAssetRegions = chart.region === "tw" ? ["tc", "tw"] : [chart.region];
+  const sources = primaryAssetRegions.map(assetRegion => ({
+    region: chart.region,
+    assetRegion,
+    musicId: primaryMusicId,
+  }));
   if (jpMusicId) sources.push({ region: "jp", assetRegion: "jp", musicId: jpMusicId });
 
   const failures = [];
@@ -553,7 +557,7 @@ async function handleChartScore(request, env, origin, chart) {
           cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
         });
         if (!upstream.ok) {
-          failures.push(candidate.host + ": HTTP " + upstream.status);
+          failures.push(candidate.assetRegion + "@" + candidate.host + ": HTTP " + upstream.status);
           throw new Error("HTTP " + upstream.status);
         }
         const body = await upstream.text();
@@ -567,9 +571,8 @@ async function handleChartScore(request, env, origin, chart) {
       } catch (error) {
         if (timedOut || !controller.signal.aborted) {
           const detail = timedOut || error?.name === "AbortError" ? "timeout" : (error?.message || "network error");
-          if (!failures.some(item => item.startsWith(candidate.host + ": " + detail))) {
-            failures.push(candidate.host + ": " + detail);
-          }
+          const failurePrefix = candidate.assetRegion + "@" + candidate.host + ": " + detail;
+          if (!failures.some(item => item.startsWith(failurePrefix))) failures.push(failurePrefix);
         }
         throw error;
       } finally {
@@ -589,6 +592,7 @@ async function handleChartScore(request, env, origin, chart) {
     for (const suffix of ["_01_rip", "_01"]) {
       const candidates = assetHosts.map(host => ({
         region: source.region,
+        assetRegion: source.assetRegion,
         host,
         url: `${host}/sekai-${source.assetRegion}-assets/music/music_score/${source.musicId}${suffix}/${chart.difficulty}.txt`,
       }));
@@ -622,6 +626,7 @@ async function handleChartScore(request, env, origin, chart) {
       "cache-control": "public, max-age=86400, s-maxage=86400",
       "x-content-type-options": "nosniff",
       "x-chart-source-region": sourceRegion,
+      "x-chart-source-bucket": selected.candidate.assetRegion,
       "x-chart-source-host": new URL(sourceHost).hostname,
     },
   });
