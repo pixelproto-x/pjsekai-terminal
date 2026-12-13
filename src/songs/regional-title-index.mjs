@@ -7,6 +7,10 @@ export function gameTranslations(song) {
     .map(info => String(info?.title || "").trim())
     .filter(Boolean);
 }
+export const REMOVED_SONG_BUNDLES = new Set(["jacket_s_241", "jacket_s_290"]);
+export function isRemovedSong(song) {
+  return REMOVED_SONG_BUNDLES.has(String(song?.assetbundleName || "").trim());
+}
 const comparableName = value => String(value || "").normalize("NFKC").replace(/\s+/g, "").toLowerCase();
 const TRANSLATION_STYLES = {
   tw: { label: "中譯", lang: "zh-Hant" },
@@ -31,7 +35,7 @@ export function buildRegionalSongTitleIndex(catalogues) {
     const region = String(catalogue?.region || "").trim();
     if (!region || !Array.isArray(catalogue?.songs)) continue;
     for (const song of catalogue.songs) {
-      if (!song || song.isFullLength) continue;
+      if (!song || song.isFullLength || isRemovedSong(song)) continue;
       const bundle = String(song.assetbundleName || "").trim();
       if (!bundle) continue;
       let entry = index.get(bundle);
