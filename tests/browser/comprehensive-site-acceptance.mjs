@@ -53,7 +53,7 @@ await record("full-sus-to-svg-renderer", async () => {
       pixel: 240,
       skin: 'custom01',
       isOfficial: true
-    }, { assetOrigin: 'https://viewer.unipjsk.com' });
+    }, { assetOrigin: 'https://raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public' });
     return {
       format: result?.format,
       width: result?.width,
