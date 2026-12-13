@@ -132,6 +132,7 @@ async function checkTarget(target) {
           ok: valid,
           bytes: body.length,
           sourceRegion: response.headers.get("x-chart-source-region") || "",
+          sourceBucket: response.headers.get("x-chart-source-bucket") || "",
           sourceHost: response.headers.get("x-chart-source-host") || "",
           error: response.ok && !valid ? "INVALID_SUS_PAYLOAD" : errorDetail,
         };
@@ -143,7 +144,7 @@ async function checkTarget(target) {
     }
     await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)));
   }
-  return { ...target, status: lastStatus, ok: false, bytes: 0, sourceRegion: "", sourceHost: "", error: lastError };
+  return { ...target, status: lastStatus, ok: false, bytes: 0, sourceRegion: "", sourceBucket: "", sourceHost: "", error: lastError };
 }
 
 export function classifyFailure(item) {
@@ -162,7 +163,10 @@ function markdownReport(report) {
   const categories = new Map();
   const hosts = new Map();
   for (const item of report.results) {
-    if (item.ok && item.sourceHost) hosts.set(item.sourceHost, (hosts.get(item.sourceHost) || 0) + 1);
+    if (item.ok && item.sourceHost) {
+      const key = (item.sourceBucket || "unknown") + " / " + item.sourceHost;
+      hosts.set(key, (hosts.get(key) || 0) + 1);
+    }
     if (item.ok) continue;
     const category = classifyFailure(item);
     categories.set(category, (categories.get(category) || 0) + 1);
@@ -186,8 +190,11 @@ function markdownReport(report) {
   }
   lines.push("", "## 錯誤分類", "", "| 類型 | 數量 |", "|---|---:|");
   for (const [category, count] of categories) lines.push("| " + category + " | " + count + " |");
-  lines.push("", "## 成功來源鏡像", "", "| 主機 | 成功數 |", "|---|---:|");
-  for (const [host, count] of hosts) lines.push("| " + host + " | " + count + " |");
+  lines.push("", "## 成功來源 Bucket／主機", "", "| Bucket | 主機 | 成功數 |", "|---|---|---:|");
+  for (const [source, count] of hosts) {
+    const [bucket, host] = source.split(" / ");
+    lines.push("| " + bucket + " | " + host + " | " + count + " |");
+  }
   lines.push("", "## 失敗清單", "", "| 伺服器 | 歌曲 ID | 歌名 | 難度 | HTTP | 錯誤 |", "|---|---:|---|---|---:|---|");
   for (const item of failures) {
     const detail = String(item.error || "CHART_NOT_FOUND").replaceAll("|", "\\|").slice(0, 600);
