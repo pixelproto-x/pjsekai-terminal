@@ -22,12 +22,15 @@ test("collects each server's master title and pronunciation as searchable aliase
 });
 
 test("uses each server's own in-game master title for cross-server search", () => {
-  const index = buildRegionalSongTitleIndex(catalogues);
+  const index = buildRegionalSongTitleIndex(catalogues, [
+    { region: "community", titles: { "110": "community-only translation" } },
+  ]);
   const song = index.get("jacket_s_110");
   for (const title of ["千本桜", "千本櫻", "Senbonzakura", "천본앵", "千本樱"]) {
     assert.ok(song.aliases.has(title), "missing official regional master title: " + title);
   }
   assert.equal(song.jpMusicId, 110);
+  assert.ok(!song.aliases.has("community-only translation"));
 });
 
 test("matches shared songs by asset bundle identity rather than regional numeric IDs", () => {
@@ -40,7 +43,7 @@ test("matches shared songs by asset bundle identity rather than regional numeric
   assert.ok(index.get("jacket_s_002").aliases.has("ROKI"));
 });
 
-test("ignores malformed catalogues, dictionaries and songs without a shared identity", () => {
+test("ignores malformed catalogues and songs without a shared identity", () => {
   const index = buildRegionalSongTitleIndex([
     null,
     { region: "tw", songs: [{ id: 1, title: "missing bundle" }, null] },
@@ -68,8 +71,8 @@ test("rejects null, empty, false and zero IDs and ignores full-length duplicate 
   assert.equal(index.get("jacket_s_002").jpMusicId, null);
   assert.equal(index.get("jacket_s_003").jpMusicId, null);
   assert.equal(index.get("jacket_s_004").jpMusicId, null);
-  assert.ok(!index.get("jacket_s_004").aliases.has("must not map"));
-  assert.ok(!index.get("jacket_s_000").aliases.has("must not map"));
+  assert.equal(index.get("jacket_s_004").aliases.size, 1);
+  assert.equal(index.get("jacket_s_000").aliases.size, 1);
   assert.equal(index.has("jacket_s_111"), false);
   assert.ok(index.get("jacket_s_112").aliases.has("first valid title"));
   assert.ok(index.get("jacket_s_110").aliases.has("千本櫻"));
