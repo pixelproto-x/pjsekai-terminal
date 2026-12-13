@@ -62,6 +62,8 @@ assert.match(js, /await image\.decode\(\)/, "the viewer waits for the complete u
 assert.match(js, /renderer: "SUS to SVG"/, "the SUS renderer is identified in diagnostics");
 assert.match(js, /svg\.style\.transform = "translate3d\("/, "chart transforms are applied directly without an intermediate display state");
 assert.match(js, /Math\.exp\(-delta \* 0\.0015\)/, "mouse wheel zoom scales smoothly according to wheel delta");
+assert.match(js, /Math\.max\(0, Math\.min\(chartViewportState\.svgHeight/, "pinch anchors are clamped to the actual chart bounds");
+assert.match(js, /Math\.max\(12, \(wrap\.clientHeight - height \* fitScale\) \/ 2\)/, "short wide charts are centered in the viewer instead of stuck at the top");
 assert.doesNotMatch(js.slice(js.indexOf("function updateChartViewport()"), js.indexOf("function fitChartToViewport()")), /requestAnimationFrame|0\.42|0\.82|1\.22/, "chart zoom does not interpolate through delayed animation frames");
 
 assert.match(css, /song-chart-content-wrap/, "the full chart has its own scrollable in-page viewer");
