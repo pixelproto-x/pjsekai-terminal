@@ -58,8 +58,8 @@ assert.equal(
 );
 assert.equal(
   sanitizeOfficialSusNotes("#00011:1121314151617181"),
-  "#00011:1121314151617181",
-  "all defined tap note types remain intact except the game-specific marker conversions",
+  "#00011:1121710051617181",
+  "tap type 3 is converted to a skip marker and type 4 is removed outside the skill lane",
 );
 
 console.log("Official SUS note validation tests passed.");
