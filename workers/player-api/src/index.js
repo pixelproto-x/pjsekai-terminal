@@ -490,7 +490,7 @@ async function handleChartScore(request, env, origin, chart) {
   const cache = env.PROFILE_CACHE || globalThis.caches?.default;
   // Version the key so pre-fix results from the old region/bucket fallback cannot mask this resolver.
   const cacheUrl = new URL(request.url);
-  cacheUrl.searchParams.set("__chart_cache", "v2");
+  cacheUrl.searchParams.set("__chart_cache", "v3");
   const cacheKey = new Request(cacheUrl, { method: "GET" });
   if (cache) {
     try {
