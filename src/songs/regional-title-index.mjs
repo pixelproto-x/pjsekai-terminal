@@ -1,11 +1,11 @@
 /**
  * Builds a minimal cross-server search index keyed by shared assetbundleName.
  * Only searchable aliases and the JP music ID are retained; display titles are
- * already supplied by the selected server's own music catalogue.
+ * already supplied by the selected server's own music catalogue. Every alias
+ * comes directly from one of the five regional game master databases.
  */
-export function buildRegionalSongTitleIndex(catalogues, titleDictionaries = []) {
+export function buildRegionalSongTitleIndex(catalogues) {
   const index = new Map();
-  const jpBundleById = new Map();
   const validId = value => value !== null && value !== undefined && value !== "" &&
     (typeof value === "number" || /^\d+$/.test(String(value).trim())) &&
     Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -27,24 +27,10 @@ export function buildRegionalSongTitleIndex(catalogues, titleDictionaries = []) 
       if (title) entry.aliases.add(title);
       if (pronunciation) entry.aliases.add(pronunciation);
       if (region === "jp" && validId(song.id)) {
-        const id = String(Number(song.id));
-        if (!jpBundleById.has(id)) jpBundleById.set(id, bundle);
         if (entry.jpMusicId == null) entry.jpMusicId = Number(song.id);
       }
     }
   }
 
-  // Community localized dictionaries are keyed by JP music ID.
-  for (const dictionary of titleDictionaries || []) {
-    const titles = dictionary?.titles;
-    if (!titles || typeof titles !== "object" || Array.isArray(titles)) continue;
-    for (const [musicId, rawTitle] of Object.entries(titles)) {
-      if (!validId(musicId)) continue;
-      const bundle = jpBundleById.get(String(Number(musicId)));
-      const title = String(rawTitle || "").trim();
-      const entry = bundle ? index.get(bundle) : null;
-      if (entry && title) entry.aliases.add(title);
-    }
-  }
   return index;
 }
