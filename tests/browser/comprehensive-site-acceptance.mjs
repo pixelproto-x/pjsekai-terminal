@@ -59,7 +59,7 @@ await record("full-sus-to-svg-renderer", async () => {
       width: result?.width,
       height: result?.height,
       svgLength: result?.svgText?.length || 0,
-      hasSvgRoot: /<svg\\b/i.test(result?.svgText || '')
+      hasSvgRoot: /<svg\b/i.test(result?.svgText || '')
     };
   });
   await page.close();
