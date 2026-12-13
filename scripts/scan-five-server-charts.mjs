@@ -138,6 +138,7 @@ async function checkTarget(target) {
       }
       lastError = "HTTP " + response.status + (errorDetail ? ": " + errorDetail : "");
     } catch (error) {
+      lastStatus = 0;
       lastError = error?.name === "TimeoutError" ? "TIMEOUT" : String(error?.message || error);
     }
     await new Promise(resolve => setTimeout(resolve, 750 * (attempt + 1)));
