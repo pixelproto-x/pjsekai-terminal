@@ -49,29 +49,7 @@ export function createCloudflarePlayerProvider({
   return Object.freeze({
     id: "cloudflare-player-api",
     regions: REGIONS,
-    capabilities: Object.freeze({ profile: true, team: true, cards: true, characters: true, eventRanking: true }),
-    async getEventRanking(input, region = "tw", options = {}) {
-      const uid = normalizePlayerUid(input);
-      if (!REGIONS.includes(region)) {
-        const error = new RangeError("Unsupported Project SEKAI region.");
-        error.code = "REGION_UNSUPPORTED";
-        throw error;
-      }
-      if (region === "cn") return { status: "UNSUPPORTED_REGION", row: null, event: null };
-      const url = CLOUDFLARE_PLAYER_API + "/api/" + region + "/user/" + encodeURIComponent(uid) + "/event-ranking";
-      const params = new URLSearchParams();
-      if (Number.isInteger(Number(options.start)) && Number(options.start) >= 101) {
-        params.set("start", String(Number(options.start)));
-      }
-      if (Number.isInteger(Number(options.pages)) && Number(options.pages) > 0) {
-        params.set("pages", String(Math.min(20, Number(options.pages))));
-      }
-      if (options.eventId != null && String(options.eventId).trim()) {
-        params.set("eventId", String(options.eventId));
-      }
-      const query = params.toString();
-      return fetchJson(query ? url + "?" + query : url, { fetchImpl, signal: options.signal, timeoutMs });
-    },
+    capabilities: Object.freeze({ profile: true, team: true, cards: true, characters: true }),
     async getProfileAuto(input, options = {}) {
       const uid = normalizePlayerUid(input);
       const cacheKey = "auto:profile:" + uid;

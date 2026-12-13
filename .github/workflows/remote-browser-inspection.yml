@@ -21,8 +21,6 @@ on:
       - chart-renderer.js
       - vendor/pjsekai-scores-rs/**
       - songs-mobile.js
-      - records.js
-      - records.css
       - community.js
       - community.css
       - player-lookup.js

@@ -176,7 +176,7 @@ const PAGE_MODULES = {
     "./songs-mobile.js?v=20261210-lazy-songs-mobile-v1",
     "./song-lyrics.js?v=20261212-lyrics-timeout-fallback-v1"
   ],
-  "game-tools": ["./game-tools.js?v=20261211-lazy-game-tools-init-v2"],
+  "game-tools": ["./game-tools.js?v=20261213-review-fixes-v1"],
   community: ["./community.js?v=20261210-lazy-community-v1"],
   dojo: ["./dojo.js?v=20261210-lazy-dojo-v1"]
 };
@@ -589,7 +589,7 @@ function syncServerSelect(select) {
   });
 }
 
-document.querySelectorAll("#homePlayerRegion,#playerRegion,#songRegion").forEach(initServerSelect);
+document.querySelectorAll("#playerRegion,#songRegion").forEach(initServerSelect);
 document.addEventListener("click", (event) => {
   if (!event.target.closest(".server-picker")) {
     document.querySelectorAll(".server-picker.is-open").forEach(closeServerPicker);

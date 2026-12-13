@@ -13,7 +13,6 @@ const workspace = await read("../../player-workspace.js");
 const songs = await read("../../songs.js");
 const songsMobile = await read("../../songs-mobile.js");
 const gameTools = await read("../../game-tools.js");
-const records = await read("../../records.js");
 const dojo = await read("../../dojo.js");
 const language = await read("../../language.js");
 const worker = await read("../../workers/player-api/wrangler.toml");
@@ -27,7 +26,7 @@ test("all seven current pages and navigation entries are present", () => {
   for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "account-sync.js", "language.js"]) {
     assert.ok(html.includes(script), script + " is loaded globally");
   }
-  for (const source of ["./game-tools.js?v=20261211-lazy-game-tools-init-v2", "./dojo.js?v=20261210-lazy-dojo-v1"]) {
+  for (const source of ["./game-tools.js?v=20261213-review-fixes-v1", "./dojo.js?v=20261210-lazy-dojo-v1"]) {
     assert.ok(app.includes(source), source + " is loaded only on its page");
   }
   assert.match(app, /function go\(route/);
@@ -41,7 +40,7 @@ test("all seven current pages and navigation entries are present", () => {
 test("Google cloud account requests have a finite timeout", () => {
   assert.ok(accountSync.includes("signal: AbortSignal.timeout(15000)"),
     "a stalled account API cannot leave login or cloud sync pending forever");
-  assert.ok(html.includes("account-sync.js?v=20261211-account-sync-timeout-v1"),
+  assert.ok(html.includes("account-sync.js?v=20261213-review-fixes-v1"),
     "the browser loads the account-sync timeout fix instead of a cached version");
 });
 
@@ -162,4 +161,9 @@ test("HTML and project audit documents do not contain escaped newline artifacts"
   assert.doesNotMatch(html, /\\n/, "HTML uses real line breaks between elements");
   assert.doesNotMatch(roadmap, /\\n/, "roadmap uses real Markdown line breaks");
   assert.doesNotMatch(dataAudit, /\\n/, "data audit uses real Markdown line breaks");
+});
+
+test("honor search lists individual honors and takes the type from their group", () => {
+  assert.match(gameTools, /s\.honors=\(c\.datasets\.honors\|\|\[\]\)/);
+  assert.match(gameTools, /honorGroups\.get\(Number\(h\.groupId\)\)\?\.honorType/);
 });
