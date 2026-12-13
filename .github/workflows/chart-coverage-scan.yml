@@ -1,0 +1,39 @@
+name: Scan five-server SUS chart coverage
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "scripts/scan-five-server-charts.mjs"
+      - ".github/workflows/chart-coverage-scan.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: five-server-chart-coverage
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scan every published song difficulty in all five regions
+        env:
+          CHART_SCAN_CONCURRENCY: "3"
+          CHART_SCAN_OUTPUT: "reports/chart-coverage"
+        run: node scripts/scan-five-server-charts.mjs
+      - name: Upload full coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: five-server-chart-coverage
+          path: reports/chart-coverage/
+          if-no-files-found: warn
+          retention-days: 30
