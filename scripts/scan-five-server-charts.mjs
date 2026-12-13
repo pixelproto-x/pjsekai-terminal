@@ -21,7 +21,7 @@ export function isValidSus(text) {
     /^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(text);
 }
 
-function uniqueJpBundleMap(songs) {
+export function uniqueJpBundleMap(songs) {
   const grouped = new Map();
   for (const song of songs) {
     const bundle = String(song?.assetbundleName || "").trim();
@@ -33,12 +33,20 @@ function uniqueJpBundleMap(songs) {
   }
   return new Map([...grouped].filter(([, ids]) => ids.size === 1).map(([bundle, ids]) => [bundle, [...ids][0]]));
 }
+export function isValidPublishedAt(value, now = Date.now()) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") return false;
+  if (typeof value !== "number" && typeof value !== "string") return false;
+  if (typeof value === "string" && !/^\\d+(?:\\.\\d+)?$/.test(value.trim())) return false;
+  const timestamp = Number(value);
+  return Number.isFinite(timestamp) && timestamp > 0 && timestamp <= now;
+}
 
 export function buildScanTargets(region, songs, difficulties, jpIds = new Map(), now = Date.now()) {
   const songById = new Map();
   for (const song of songs) {
     const id = Number(song?.id);
-    if (Number.isSafeInteger(id) && id > 0) songById.set(id, song);
+    if (Number.isSafeInteger(id) && id > 0 && song?.title && !song.isFullLength &&
+        isValidPublishedAt(song.publishedAt, now)) songById.set(id, song);
   }
   const targets = new Map();
   for (const entry of difficulties) {
@@ -46,8 +54,6 @@ export function buildScanTargets(region, songs, difficulties, jpIds = new Map(),
     const difficulty = String(entry?.musicDifficulty || "").toLowerCase();
     if (!songById.has(musicId) || !DIFFICULTIES.includes(difficulty)) continue;
     const song = songById.get(musicId);
-    const publishedAt = Number(song.publishedAt);
-    if (Number.isFinite(publishedAt) && publishedAt > now) continue;
     const key = musicId + "/" + difficulty;
     if (targets.has(key)) continue;
     const bundle = String(song.assetbundleName || "").trim();
@@ -138,6 +144,20 @@ async function checkTarget(target) {
 }
 
 function markdownReport(report) {
+  const failures = report.results.filter(item => !item.ok);
+  const categories = new Map();
+  const hosts = new Map();
+  for (const item of report.results) {
+    if (item.ok && item.sourceHost) hosts.set(item.sourceHost, (hosts.get(item.sourceHost) || 0) + 1);
+    if (item.ok) continue;
+    const category = item.error === "INVALID_SUS_PAYLOAD" ? "無效 SUS"
+      : item.status === 404 ? "來源沒有譜面（404）"
+        : item.status === 403 ? "來源拒絕存取（403）"
+          : item.status === 429 ? "來源限流（429）"
+            : item.status === 0 ? "逾時／網路錯誤"
+              : item.status >= 500 ? "Worker／上游錯誤（5xx）" : "其他錯誤";
+    categories.set(category, (categories.get(category) || 0) + 1);
+  }
   const lines = [
     "# 五服完整譜面覆蓋掃描",
     "",
@@ -155,9 +175,14 @@ function markdownReport(report) {
     const passed = rows.filter(item => item.ok).length;
     lines.push("| " + region.toUpperCase() + " | " + passed + " | " + rows.length + " | " + (rows.length - passed) + " |");
   }
+  lines.push("", "## 錯誤分類", "", "| 類型 | 數量 |", "|---|---:|");
+  for (const [category, count] of categories) lines.push("| " + category + " | " + count + " |");
+  lines.push("", "## 成功來源鏡像", "", "| 主機 | 成功數 |", "|---|---:|");
+  for (const [host, count] of hosts) lines.push("| " + host + " | " + count + " |");
   lines.push("", "## 失敗清單", "", "| 伺服器 | 歌曲 ID | 歌名 | 難度 | HTTP | 錯誤 |", "|---|---:|---|---|---:|---|");
-  for (const item of report.results.filter(item => !item.ok)) {
-    lines.push("| " + item.region.toUpperCase() + " | " + item.musicId + " | " + item.title.replaceAll("|", "\\|") + " | " + item.difficulty.toUpperCase() + " | " + item.status + " | " + (item.error || "CHART_NOT_FOUND") + " |");
+  for (const item of failures) {
+    const detail = String(item.error || "CHART_NOT_FOUND").replaceAll("|", "\\|").slice(0, 600);
+    lines.push("| " + item.region.toUpperCase() + " | " + item.musicId + " | " + item.title.replaceAll("|", "\\|") + " | " + item.difficulty.toUpperCase() + " | " + item.status + " | " + detail + " |");
   }
   return lines.join("\n") + "\n";
 }
