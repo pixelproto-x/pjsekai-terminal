@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildScanTargets,
+  classifyFailure,
   isValidPublishedAt,
   isValidSus,
   uniqueJpBundleMap,
@@ -67,4 +68,12 @@ test("scan targets exactly match visible published non-full-length songs", () =>
     title: "Visible",
     jpMusicId: 77,
   }]);
+});
+
+test("failure classification preserves upstream HTTP causes", () => {
+  assert.equal(classifyFailure({ status: 404, error: "CHART_NOT_FOUND" }), "來源沒有譜面（404）");
+  assert.equal(classifyFailure({ status: 502, error: "CHART_SOURCE_UNAVAILABLE: storage.sekai.best: HTTP 403" }), "來源拒絕存取（403）");
+  assert.equal(classifyFailure({ status: 502, error: "CHART_SOURCE_UNAVAILABLE: storage.pjsk.moe: timeout" }), "逾時／網路錯誤");
+  assert.equal(classifyFailure({ status: 502, error: "CHART_SOURCE_UNAVAILABLE: invalid SUS payload" }), "無效 SUS");
+  assert.equal(classifyFailure({ status: 502, error: "upstream unavailable" }), "Worker／上游錯誤（5xx）");
 });
