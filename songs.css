@@ -592,3 +592,6 @@ body.song-chart-open{overflow:hidden}
 .song-chart-exit:focus-visible{outline:3px solid #7b9cff;outline-offset:3px}
 .song-chart-exit:active{transform:scale(.94)}
 @media(max-width:700px){.song-chart-content-wrap{background-size:18px 18px}.song-chart-exit{width:40px;height:40px;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}}
+
+/* Official localized song title shown beneath the master title. */
+.page[data-page="songs"] .song-localized-title{margin-top:3px;color:var(--muted-text,rgba(255,255,255,.72));font-size:12px;font-weight:650;line-height:1.45;letter-spacing:.02em}
