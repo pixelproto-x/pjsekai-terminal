@@ -7,14 +7,39 @@ assert.equal(
   "unknown tap type zero is converted to an empty SUS cell while valid taps remain",
 );
 assert.equal(
+  sanitizeOfficialSusNotes("#00012:31"),
+  "#00012:71",
+  "tap code 3 is normalized to a non-rendering slide-skip marker, not a visible flick/tap",
+);
+assert.equal(
+  sanitizeOfficialSusNotes("#00012:41"),
+  "#00012:00",
+  "skill code 4 on a playable lane is not drawn as a normal tap",
+);
+assert.equal(
+  sanitizeOfficialSusNotes("#00001:41"),
+  "#00001:41",
+  "skill code 4 on dedicated lane 0 remains available to become a skill event",
+);
+assert.equal(
+  sanitizeOfficialSusNotes("#00052:21"),
+  "#00052:00",
+  "unpaired down-direction metadata is not rendered as a fake flick",
+);
+assert.equal(
+  sanitizeOfficialSusNotes("#000320:11\n#00052:21"),
+  "#000320:11\n#00052:21",
+  "down-direction metadata remains when it is attached to a slide point at the same time and lane",
+);
+assert.equal(
+  sanitizeOfficialSusNotes("#000320:11\n#00052:51"),
+  "#000320:11\n#00052:00",
+  "directional curve metadata on a different lane is removed",
+);
+assert.equal(
   sanitizeOfficialSusNotes("#000310:010211"),
   "#000310:000011",
   "invalid slide types and zero-width slides are removed without shifting valid notes",
-);
-assert.equal(
-  sanitizeOfficialSusNotes("#00050:710611"),
-  "#00050:000011",
-  "unsupported directional types are not passed to the renderer as flick notes",
 );
 assert.equal(
   sanitizeOfficialSusNotes("#000900:010211"),
@@ -34,7 +59,7 @@ assert.equal(
 assert.equal(
   sanitizeOfficialSusNotes("#00011:1121314151617181"),
   "#00011:1121314151617181",
-  "all defined tap note types are retained",
+  "all defined tap note types remain intact except the game-specific marker conversions",
 );
 
 console.log("Official SUS note validation tests passed.");
