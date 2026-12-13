@@ -165,10 +165,59 @@ function createTimeoutSignal(ms) {
 }
 
 const CHART_SVG_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/";
+const CHART_SCORE_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/";
+const SUS_RENDERER_MODULE = "https://esm.sh/sekai-sus2img@1.0.0";
+let susRendererPromise = null;
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 let chartSvgObjectUrl = null;
 const chartSpriteDataUrlCache = new Map();
+
+async function fetchChartSus(region, musicId, difficulty, jpMusicId = null) {
+  const url = new URL(CHART_SCORE_API + region + "/" + String(Number(musicId)) + "/" + difficulty);
+  if (Number.isSafeInteger(Number(jpMusicId)) && Number(jpMusicId) > 0) {
+    url.searchParams.set("jpMusicId", String(Number(jpMusicId)));
+  }
+  const response = await fetch(url, { cache: "force-cache", signal: createTimeoutSignal(25000) });
+  if (!response.ok) {
+    let detail = "";
+    try { detail = (await response.json()).error || ""; } catch {}
+    throw new Error(response.status === 404
+      ? "這個伺服器目前沒有這首歌的完整譜面資料"
+      : "完整譜面來源暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
+  }
+  const susText = await response.text();
+  if (!susText || !/#BPM[0-9A-Z]{2}:/i.test(susText) || !/^#\d{3}[1359][0-9a-z]{1,2}:/im.test(susText)) {
+    throw new Error("譜面來源回傳的內容不是有效的完整 SUS 資料");
+  }
+  return susText;
+}
+
+async function renderSusChartSvg(susText, song, chart, difficulty) {
+  if (!susRendererPromise) {
+    susRendererPromise = import(SUS_RENDERER_MODULE).then(module => {
+      if (typeof module.renderSusToSvg !== "function") throw new Error("SUS 譜面繪製模組缺少 renderSusToSvg");
+      return module;
+    }).catch(error => {
+      susRendererPromise = null;
+      throw error;
+    });
+  }
+  const renderer = await susRendererPromise;
+  const result = await renderer.renderSusToSvg({
+    sus: susText,
+    title: String(song.title || ""),
+    artist: String(song.composer || ""),
+    difficulty: difficulty.toUpperCase(),
+    playlevel: String(chart.playLevel ?? ""),
+    pixel: 240,
+    skin: "custom01",
+    isOfficial: true,
+  }, { assetOrigin: "https://viewer.unipjsk.com" });
+  if (!result?.svgText || !/<svg\b/i.test(result.svgText)) throw new Error("SUS 譜面繪製器沒有產生有效 SVG");
+  if (typeof result.url === "string" && result.url.startsWith("blob:")) URL.revokeObjectURL(result.url);
+  return result.svgText;
+}
 
 async function fetchChartSvg(musicId, difficulty) {
   const url = CHART_SVG_API + String(Number(musicId)) + "/" + difficulty;
@@ -178,7 +227,7 @@ async function fetchChartSvg(musicId, difficulty) {
     try { detail = (await response.json()).error || ""; } catch {}
     throw new Error(response.status === 404
       ? "這首歌目前沒有可用的完整譜面"
-      : "外部譜面服務暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
+      : "外部譜面備援暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
   }
   const svgText = await response.text();
   if (!svgText || !/<svg\b/i.test(svgText)) throw new Error("外部譜面服務回傳了無效的 SVG");
@@ -457,7 +506,7 @@ async function mountChartSvg(svgText, target, requestId) {
   image.decoding = "async";
   image.dataset.chartWidth = String(width);
   image.dataset.chartHeight = String(height);
-  image.dataset.chartRenderMode = "moesekai-complete-svg";
+  image.dataset.chartRenderMode = "sus-to-svg-complete-chart";
   image.src = svgUrl;
   try {
     await image.decode();
@@ -473,7 +522,7 @@ async function mountChartSvg(svgText, target, requestId) {
   chartSvgObjectUrl = svgUrl;
   image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none;";
   target.replaceChildren(image);
-  console.info("[PJSK chart]", { renderer: "Moesekai chart-svg", width, height, embeddedSprites: assets.length });
+  console.info("[PJSK chart]", { renderer: "SUS to SVG", width, height, embeddedSprites: assets.length });
   return true;
 }
 async function openChartViewer(song, chart) {
@@ -501,14 +550,29 @@ async function openChartViewer(song, chart) {
     }, { once: true });
   }
   try {
-    let chartMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName || "").trim());
-    if (!chartMusicId && $("#songRegion").value !== "jp" && song.assetbundleName) {
-      await loadSongSearchAliases();
-      chartMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName).trim());
+    const region = $("#songRegion").value;
+    const regionalMusicId = Number(song.id);
+    if (!Number.isSafeInteger(regionalMusicId) || regionalMusicId <= 0) {
+      throw new Error("這首歌缺少有效的本服歌曲 ID");
     }
-    if (!chartMusicId && ($("#songRegion").value === "jp" || !song.assetbundleName)) chartMusicId = song.id;
-    if (!Number.isSafeInteger(Number(chartMusicId)) || Number(chartMusicId) <= 0) throw new Error("找不到這首歌對應的日服歌曲 ID，已停止錯誤譜面查詢");
-    const svgText = await fetchChartSvg(chartMusicId, difficulty);
+    let jpMusicId = region === "jp" ? regionalMusicId : null;
+    if (region !== "jp" && song.assetbundleName) {
+      if (!state.searchAliasesReady) await loadSongSearchAliases();
+      jpMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName).trim()) || null;
+    }
+
+    let svgText;
+    try {
+      const susText = await fetchChartSus(region, regionalMusicId, difficulty, jpMusicId);
+      if (requestId !== chartRenderRequest) return;
+      loading.textContent = "正在解析並繪製完整譜面…";
+      svgText = await renderSusChartSvg(susText, song, chart, difficulty);
+    } catch (susError) {
+      if (requestId !== chartRenderRequest) return;
+      if (!jpMusicId) throw susError;
+      loading.textContent = "本服 SUS 譜面暫時無法繪製，正在嘗試日服 SVG 備援…";
+      svgText = await fetchChartSvg(jpMusicId, difficulty);
+    }
     if (requestId !== chartRenderRequest) return;
     loading.textContent = "正在載入完整譜面圖像…";
     const mounted = await mountChartSvg(svgText, content, requestId);
@@ -519,7 +583,7 @@ async function openChartViewer(song, chart) {
   } catch (error) {
     if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
-    loading.textContent = error?.message || "外部完整譜面載入失敗，請稍後再試。";
+    loading.textContent = error?.message || "完整譜面載入失敗，請稍後再試。";
   }
 }
 
