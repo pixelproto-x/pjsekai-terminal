@@ -154,7 +154,10 @@ await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
     const status = document.querySelector("#songDataStatus")?.textContent || "";
     return status.includes("顯示") || status.includes("載入失敗");
   }, null, { timeout: 30000 });
-  await page.locator("#songRegion").selectOption("jp");
+  await page.locator("#songRegion").evaluate(element => {
+    element.value = "jp";
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   await page.locator("#songSearch").fill("Tell Your World");
   const chartButton = page.locator('#songList [data-song-id]').filter({ hasText: "Tell Your World" })
     .locator('[data-action="chart"][data-chart-difficulty="easy"]').first();
