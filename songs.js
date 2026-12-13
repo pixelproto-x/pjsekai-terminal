@@ -270,7 +270,7 @@ function fitChartToViewport() {
   chartViewportState.maxScale = 6;
   chartViewportState.scale = fitScale;
   chartViewportState.x = (wrap.clientWidth - width * fitScale) / 2;
-  chartViewportState.y = 12;
+  chartViewportState.y = Math.max(12, (wrap.clientHeight - height * fitScale) / 2);
   content.style.width = "100%";
   content.style.height = "100%";
   content.style.position = "relative";
@@ -287,9 +287,10 @@ function zoomChartAt(nextScale, clientX, clientY) {
   const py = clientY == null ? wrap.clientHeight / 2 : clientY - rect.top;
   const oldScale = chartViewportState.scale;
   const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale, nextScale));
-  const ratio = scale / oldScale;
-  chartViewportState.x = px - (px - chartViewportState.x) * ratio;
-  chartViewportState.y = py - (py - chartViewportState.y) * ratio;
+  const anchorX = Math.max(0, Math.min(chartViewportState.svgWidth, (px - chartViewportState.x) / oldScale));
+  const anchorY = Math.max(0, Math.min(chartViewportState.svgHeight, (py - chartViewportState.y) / oldScale));
+  chartViewportState.x = px - anchorX * scale;
+  chartViewportState.y = py - anchorY * scale;
   chartViewportState.scale = scale;
   updateChartViewport();
 }
@@ -319,8 +320,8 @@ function setupChartViewport() {
       chartViewportState.pinchScale = chartViewportState.scale;
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
       chartViewportState.pinchAnchor = {
-        x: (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale,
-        y: (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale
+        x: Math.max(0, Math.min(chartViewportState.svgWidth, (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale)),
+        y: Math.max(0, Math.min(chartViewportState.svgHeight, (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale))
       };
     }
   });
@@ -359,7 +360,10 @@ function setupChartViewport() {
       chartViewportState.pinchScale = chartViewportState.scale;
       const rect = wrap.getBoundingClientRect();
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
-      chartViewportState.pinchAnchor = { x: (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale, y: (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale };
+      chartViewportState.pinchAnchor = {
+        x: Math.max(0, Math.min(chartViewportState.svgWidth, (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale)),
+        y: Math.max(0, Math.min(chartViewportState.svgHeight, (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale))
+      };
       chartViewportState.dragging = false;
     } else {
       chartViewportState.pinchDistance = 0; chartViewportState.pinchAnchor = null;
