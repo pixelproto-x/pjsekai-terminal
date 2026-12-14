@@ -1,0 +1,406 @@
+/*
+ * Unit identity layer: official unit colours, member-colour stripes and one original scene per SEKAI.
+ * Loads last, after unit-theme-system.css and unit-theme-enterprise.css.
+ * Artwork in assets/themes/ is drawn for this site; no official logos or character art is used.
+ */
+/* Tokens derived from the unit colour, shared by all six themes. */
+body[data-sekai-theme]{
+ --unit-brand-bg:var(--unit-card-bg);
+ --unit-brand-ink:var(--unit-ink);
+ --unit-brand-sub:var(--unit-muted);
+ --unit-brand-shadow:none;
+ --unit-mark-shadow:none;
+ --unit-accent-wash:color-mix(in srgb,var(--unit-color) 16%,transparent);
+ --unit-accent-line:color-mix(in srgb,var(--unit-color) 42%,transparent);
+ --unit-card-border:1px solid color-mix(in srgb,var(--unit-color) 44%,transparent);
+ --unit-card-shadow:0 10px 26px color-mix(in srgb,var(--unit-color) 13%,transparent);
+ --unit-card-hover-shadow:0 14px 32px color-mix(in srgb,var(--unit-color) 22%,transparent);
+ --unit-subcard-shadow:0 3px 0 color-mix(in srgb,var(--unit-color) 24%,transparent);
+ --unit-card-outline:none;
+ --unit-hero-border:3px solid color-mix(in srgb,var(--unit-color) 80%,#fff);
+ --unit-hero-shadow:0 16px 40px color-mix(in srgb,var(--unit-color) 26%,transparent);
+ --unit-hero-outline:none;
+ --unit-line:color-mix(in srgb,var(--unit-color) 42%,transparent);
+ --unit-shell-border:1px solid color-mix(in srgb,var(--unit-color) 46%,transparent);
+ --unit-topbar-border:1px solid color-mix(in srgb,var(--unit-color) 48%,transparent);
+ --unit-brand-border:1px solid color-mix(in srgb,var(--unit-color) 34%,transparent);
+ --unit-heading-border:1px solid color-mix(in srgb,var(--unit-color) 30%,transparent);
+ --unit-heading-rule:var(--unit-members);
+ --unit-control-border:1px solid color-mix(in srgb,var(--unit-color) 36%,transparent);
+ --unit-input-border:1px solid color-mix(in srgb,var(--unit-color) 60%,transparent);
+ --unit-action-border:1px solid color-mix(in srgb,var(--unit-color) 70%,#000 10%);
+ --unit-action-shadow:0 7px 18px color-mix(in srgb,var(--unit-color) 30%,transparent);
+ --unit-nav-border:1px solid color-mix(in srgb,var(--unit-color) 45%,transparent);
+ --unit-indicator-bg:color-mix(in srgb,var(--unit-color) 24%,transparent);
+ --unit-indicator-border:1px solid color-mix(in srgb,var(--unit-color) 55%,transparent);
+ --unit-indicator-shadow:0 0 16px color-mix(in srgb,var(--unit-color) 22%,transparent);
+ --unit-theme-choice-border:1px solid color-mix(in srgb,var(--unit-color) 45%,transparent);
+ --unit-atmosphere:radial-gradient(ellipse at 8% 12%,color-mix(in srgb,var(--unit-color) 38%,transparent),transparent 34%),radial-gradient(ellipse at 94% 70%,color-mix(in srgb,var(--unit-color) 30%,transparent),transparent 40%);
+ --unit-motif:var(--unit-tile);
+ --unit-shell-pattern:var(--unit-tile);
+ --unit-shell-pattern-size:var(--unit-motif-size);
+ --unit-scene:linear-gradient(145deg,var(--unit-page-bg),color-mix(in srgb,var(--unit-color) 30%,var(--unit-page-bg)));
+}
+body[data-sekai-theme="virtual-singer"]{
+ --unit-color:#33ccbb;
+ --unit-accent:#0a756b;
+ --unit-accent-2:#33ccbb;
+ --unit-accent-text:#076257;
+ --unit-ink:#0f3a3d;
+ --unit-muted:#3a5d60;
+ --unit-page-bg:#d9f5f1;
+ --unit-name:"VIRTUAL SINGER";
+ --unit-tile:url("assets/themes/virtual-singer-tile.svg");
+ --unit-motif-size:72px 72px;
+ --unit-art-corner:url("assets/themes/virtual-singer-corner.svg");
+ --unit-art-floor:url("assets/themes/virtual-singer-floor.svg");
+ --unit-members:linear-gradient(90deg,#33ccbb 0 16.667%,#ffcc11 16.667% 33.333%,#ffee11 33.333% 50.000%,#ffbbcc 50.000% 66.667%,#dd4444 66.667% 83.333%,#3366cc 83.333% 100.000%);
+ --unit-members-down:linear-gradient(180deg,#33ccbb 0 16.667%,#ffcc11 16.667% 33.333%,#ffee11 33.333% 50.000%,#ffbbcc 50.000% 66.667%,#dd4444 66.667% 83.333%,#3366cc 83.333% 100.000%);
+ --unit-hero-1:rgba(5,58,62,.97);
+ --unit-hero-2:rgba(8,112,110,.84);
+ --unit-hero-3:rgba(8,112,110,.34);
+ --unit-hero-4:rgba(5,58,62,.5);
+ --unit-hero-base:#0b7a75;
+ --unit-band:linear-gradient(105deg,#06454a,#0b7a75);
+ --unit-title-tint:#b9fff5;
+ --unit-mark-bg:#33ccbb;
+ --unit-action-bg:#33ccbb;
+ --unit-action-ink:#04302b;
+ --unit-panel:color-mix(in srgb,#eefcfa calc(var(--sub-glass-opacity) * 100% + 52%),transparent);
+ --unit-panel-strong:color-mix(in srgb,#eefcfa calc(var(--glass-opacity) * 100% + 55%),transparent);
+ --unit-shell:color-mix(in srgb,#eefcfa calc(var(--shell-opacity) * 100%),transparent);
+ --unit-shell-bg:color-mix(in srgb,#eefcfa 76%,transparent);
+ --unit-topbar-bg:color-mix(in srgb,#eefcfa 94%,transparent);
+ --unit-card-bg:color-mix(in srgb,#eefcfa 40%,rgba(255,255,255,.9));
+ --unit-control-bg:color-mix(in srgb,#33ccbb 9%,#fff);
+ --unit-input-bg:#fff;
+ --unit-nav-bg:color-mix(in srgb,#eefcfa 96%,transparent);
+ --unit-theme-choice-bg:#eefcfa;
+}
+body[data-sekai-theme="leo-need"]{
+ --unit-color:#4455dd;
+ --unit-accent:#3544bd;
+ --unit-accent-2:#4455dd;
+ --unit-accent-text:#2c39a6;
+ --unit-ink:#1b2157;
+ --unit-muted:#484f7a;
+ --unit-page-bg:#dfe3fb;
+ --unit-name:"Leo/need";
+ --unit-tile:url("assets/themes/leo-need-tile.svg");
+ --unit-motif-size:96px 96px;
+ --unit-art-corner:url("assets/themes/leo-need-corner.svg");
+ --unit-art-floor:url("assets/themes/leo-need-floor.svg");
+ --unit-members:linear-gradient(90deg,#33aaee 0 25.000%,#ffdd44 25.000% 50.000%,#ee6666 50.000% 75.000%,#bbdd22 75.000% 100.000%);
+ --unit-members-down:linear-gradient(180deg,#33aaee 0 25.000%,#ffdd44 25.000% 50.000%,#ee6666 50.000% 75.000%,#bbdd22 75.000% 100.000%);
+ --unit-hero-1:rgba(18,24,82,.97);
+ --unit-hero-2:rgba(46,60,170,.84);
+ --unit-hero-3:rgba(46,60,170,.34);
+ --unit-hero-4:rgba(18,24,82,.5);
+ --unit-hero-base:#3342b4;
+ --unit-band:linear-gradient(105deg,#151c5c,#3342b4);
+ --unit-title-tint:#c8d0ff;
+ --unit-mark-bg:#4455dd;
+ --unit-action-bg:#4455dd;
+ --unit-action-ink:#ffffff;
+ --unit-panel:color-mix(in srgb,#f1f3ff calc(var(--sub-glass-opacity) * 100% + 52%),transparent);
+ --unit-panel-strong:color-mix(in srgb,#f1f3ff calc(var(--glass-opacity) * 100% + 55%),transparent);
+ --unit-shell:color-mix(in srgb,#f1f3ff calc(var(--shell-opacity) * 100%),transparent);
+ --unit-shell-bg:color-mix(in srgb,#f1f3ff 76%,transparent);
+ --unit-topbar-bg:color-mix(in srgb,#f1f3ff 94%,transparent);
+ --unit-card-bg:color-mix(in srgb,#f1f3ff 40%,rgba(255,255,255,.9));
+ --unit-control-bg:color-mix(in srgb,#4455dd 9%,#fff);
+ --unit-input-bg:#fff;
+ --unit-nav-bg:color-mix(in srgb,#f1f3ff 96%,transparent);
+ --unit-theme-choice-bg:#f1f3ff;
+}
+body[data-sekai-theme="more-more-jump"]{
+ --unit-color:#88dd44;
+ --unit-accent:#37720f;
+ --unit-accent-2:#88dd44;
+ --unit-accent-text:#2c5f0a;
+ --unit-ink:#1e3b0f;
+ --unit-muted:#48603c;
+ --unit-page-bg:#e3f8d1;
+ --unit-name:"MORE MORE JUMP!";
+ --unit-tile:url("assets/themes/more-more-jump-tile.svg");
+ --unit-motif-size:88px 88px;
+ --unit-art-corner:url("assets/themes/more-more-jump-corner.svg");
+ --unit-art-floor:url("assets/themes/more-more-jump-floor.svg");
+ --unit-members:linear-gradient(90deg,#ffccaa 0 25.000%,#99ccff 25.000% 50.000%,#ffaacc 50.000% 75.000%,#99eedd 75.000% 100.000%);
+ --unit-members-down:linear-gradient(180deg,#ffccaa 0 25.000%,#99ccff 25.000% 50.000%,#ffaacc 50.000% 75.000%,#99eedd 75.000% 100.000%);
+ --unit-hero-1:rgba(24,66,10,.97);
+ --unit-hero-2:rgba(52,122,22,.84);
+ --unit-hero-3:rgba(52,122,22,.34);
+ --unit-hero-4:rgba(24,66,10,.5);
+ --unit-hero-base:#3b7d18;
+ --unit-band:linear-gradient(105deg,#1f5210,#3b7d18);
+ --unit-title-tint:#d9ffbd;
+ --unit-mark-bg:#88dd44;
+ --unit-action-bg:#88dd44;
+ --unit-action-ink:#143300;
+ --unit-panel:color-mix(in srgb,#f5fdef calc(var(--sub-glass-opacity) * 100% + 52%),transparent);
+ --unit-panel-strong:color-mix(in srgb,#f5fdef calc(var(--glass-opacity) * 100% + 55%),transparent);
+ --unit-shell:color-mix(in srgb,#f5fdef calc(var(--shell-opacity) * 100%),transparent);
+ --unit-shell-bg:color-mix(in srgb,#f5fdef 76%,transparent);
+ --unit-topbar-bg:color-mix(in srgb,#f5fdef 94%,transparent);
+ --unit-card-bg:color-mix(in srgb,#f5fdef 40%,rgba(255,255,255,.9));
+ --unit-control-bg:color-mix(in srgb,#88dd44 9%,#fff);
+ --unit-input-bg:#fff;
+ --unit-nav-bg:color-mix(in srgb,#f5fdef 96%,transparent);
+ --unit-theme-choice-bg:#f5fdef;
+}
+body[data-sekai-theme="vivid-bad-squad"]{
+ --unit-color:#ee1166;
+ --unit-accent:#ff6a9f;
+ --unit-accent-2:#ee1166;
+ --unit-accent-text:#ff93b8;
+ --unit-ink:#fbf3f6;
+ --unit-muted:#d3c2cb;
+ --unit-page-bg:#140d13;
+ --unit-name:"Vivid BAD SQUAD";
+ --unit-tile:url("assets/themes/vivid-bad-squad-tile.svg");
+ --unit-motif-size:80px 40px;
+ --unit-art-corner:url("assets/themes/vivid-bad-squad-corner.svg");
+ --unit-art-floor:url("assets/themes/vivid-bad-squad-floor.svg");
+ --unit-members:linear-gradient(90deg,#ff6699 0 25.000%,#00bbdd 25.000% 50.000%,#ff7722 50.000% 75.000%,#0077dd 75.000% 100.000%);
+ --unit-members-down:linear-gradient(180deg,#ff6699 0 25.000%,#00bbdd 25.000% 50.000%,#ff7722 50.000% 75.000%,#0077dd 75.000% 100.000%);
+ --unit-hero-1:rgba(17,9,15,.97);
+ --unit-hero-2:rgba(74,7,40,.84);
+ --unit-hero-3:rgba(74,7,40,.34);
+ --unit-hero-4:rgba(17,9,15,.5);
+ --unit-hero-base:#640a37;
+ --unit-band:linear-gradient(105deg,#170c13,#640a37);
+ --unit-title-tint:#ffc2d7;
+ --unit-mark-bg:#ee1166;
+ --unit-action-bg:#d60f5b;
+ --unit-action-ink:#ffffff;
+ --unit-panel:rgba(40,24,35,var(--sub-glass-opacity));
+ --unit-panel-strong:rgba(40,24,35,min(1,calc(var(--glass-opacity) + .55)));
+ --unit-shell:rgba(28,17,25,var(--shell-opacity));
+ --unit-shell-bg:rgba(28,17,25,.82);
+ --unit-topbar-bg:rgba(40,24,35,.96);
+ --unit-card-bg:rgba(40,24,35,.96);
+ --unit-control-bg:rgba(28,17,25,.96);
+ --unit-input-bg:#1f141d;
+ --unit-nav-bg:rgba(28,17,25,.97);
+ --unit-theme-choice-bg:rgba(40,24,35,.96);
+}
+body[data-sekai-theme="wonderlands-showtime"]{
+ --unit-color:#ff9900;
+ --unit-accent:#99520a;
+ --unit-accent-2:#ff9900;
+ --unit-accent-text:#854600;
+ --unit-ink:#43270a;
+ --unit-muted:#6b5030;
+ --unit-page-bg:#ffecc4;
+ --unit-name:"Wonderlands×\200B Showtime";
+ --unit-tile:url("assets/themes/wonderlands-showtime-tile.svg");
+ --unit-motif-size:56px 56px;
+ --unit-art-corner:url("assets/themes/wonderlands-showtime-corner.svg");
+ --unit-art-floor:url("assets/themes/wonderlands-showtime-floor.svg");
+ --unit-members:linear-gradient(90deg,#ffbb00 0 25.000%,#ff66bb 25.000% 50.000%,#33dd99 50.000% 75.000%,#bb88ee 75.000% 100.000%);
+ --unit-members-down:linear-gradient(180deg,#ffbb00 0 25.000%,#ff66bb 25.000% 50.000%,#33dd99 50.000% 75.000%,#bb88ee 75.000% 100.000%);
+ --unit-hero-1:rgba(96,42,0,.97);
+ --unit-hero-2:rgba(166,80,0,.84);
+ --unit-hero-3:rgba(166,80,0,.34);
+ --unit-hero-4:rgba(96,42,0,.5);
+ --unit-hero-base:#a85400;
+ --unit-band:linear-gradient(105deg,#6d3100,#a85400);
+ --unit-title-tint:#ffe2a8;
+ --unit-mark-bg:#ff9900;
+ --unit-action-bg:#ff9900;
+ --unit-action-ink:#2b1700;
+ --unit-panel:color-mix(in srgb,#fff8ea calc(var(--sub-glass-opacity) * 100% + 52%),transparent);
+ --unit-panel-strong:color-mix(in srgb,#fff8ea calc(var(--glass-opacity) * 100% + 55%),transparent);
+ --unit-shell:color-mix(in srgb,#fff8ea calc(var(--shell-opacity) * 100%),transparent);
+ --unit-shell-bg:color-mix(in srgb,#fff8ea 76%,transparent);
+ --unit-topbar-bg:color-mix(in srgb,#fff8ea 94%,transparent);
+ --unit-card-bg:color-mix(in srgb,#fff8ea 40%,rgba(255,255,255,.9));
+ --unit-control-bg:color-mix(in srgb,#ff9900 9%,#fff);
+ --unit-input-bg:#fff;
+ --unit-nav-bg:color-mix(in srgb,#fff8ea 96%,transparent);
+ --unit-theme-choice-bg:#fff8ea;
+}
+body[data-sekai-theme="nightcord"]{
+ --unit-color:#884499;
+ --unit-accent:#d5a6e4;
+ --unit-accent-2:#884499;
+ --unit-accent-text:#e3c2ee;
+ --unit-ink:#f2ecf6;
+ --unit-muted:#cabfd3;
+ --unit-page-bg:#110d18;
+ --unit-name:"25時、ナイトコードで。";
+ --unit-tile:url("assets/themes/nightcord-tile.svg");
+ --unit-motif-size:60px 90px;
+ --unit-art-corner:url("assets/themes/nightcord-corner.svg");
+ --unit-art-floor:url("assets/themes/nightcord-floor.svg");
+ --unit-members:linear-gradient(90deg,#bb6688 0 25.000%,#8888cc 25.000% 50.000%,#ccaa88 50.000% 75.000%,#ddaacc 75.000% 100.000%);
+ --unit-members-down:linear-gradient(180deg,#bb6688 0 25.000%,#8888cc 25.000% 50.000%,#ccaa88 50.000% 75.000%,#ddaacc 75.000% 100.000%);
+ --unit-hero-1:rgba(16,11,24,.97);
+ --unit-hero-2:rgba(54,27,68,.84);
+ --unit-hero-3:rgba(54,27,68,.34);
+ --unit-hero-4:rgba(16,11,24,.5);
+ --unit-hero-base:#48245a;
+ --unit-band:linear-gradient(105deg,#140e1e,#48245a);
+ --unit-title-tint:#e9cdf3;
+ --unit-mark-bg:#884499;
+ --unit-action-bg:#884499;
+ --unit-action-ink:#ffffff;
+ --unit-panel:rgba(33,25,44,var(--sub-glass-opacity));
+ --unit-panel-strong:rgba(33,25,44,min(1,calc(var(--glass-opacity) + .55)));
+ --unit-shell:rgba(24,18,34,var(--shell-opacity));
+ --unit-shell-bg:rgba(24,18,34,.82);
+ --unit-topbar-bg:rgba(33,25,44,.96);
+ --unit-card-bg:rgba(33,25,44,.96);
+ --unit-control-bg:rgba(24,18,34,.96);
+ --unit-input-bg:#1c1526;
+ --unit-nav-bg:rgba(24,18,34,.97);
+ --unit-theme-choice-bg:rgba(33,25,44,.96);
+}
+
+/* The *-border tokens are full shorthands, so border-color needs a plain colour (it was falling back to the text colour). */
+body[data-sekai-theme] :is(.hub-lookup-control,.player-form,.songs-toolbar,.songs-region-row,.songs-filter-row,.song-record,.song-difficulties,.song-playlist-form,.player-workspace-tools,.saved-player-top,.saved-player-edit,.saved-player-actions){border-color:var(--unit-line)}
+body[data-sekai-theme] :is(input,select,textarea){border-color:color-mix(in srgb,var(--unit-color) 62%,transparent)}
+body[data-sekai-theme] :is(.hub-lookup-control button,.player-form button,.settings-presets button.active,.data-action,.song-filter-chip.active){border-color:transparent}
+
+/* sekai-themes.css forces near-black text on submit buttons, which fails on the darker unit colours. */
+body[data-sekai-theme] :is(.hub-lookup-control button,.player-form button,.settings-presets button.active){color:var(--unit-action-ink)!important}
+
+/* Brand mark: one silhouette per unit. */
+body[data-sekai-theme="leo-need"]{--unit-mark-radius:0;--unit-mark-shape:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
+body[data-sekai-theme="more-more-jump"]{--unit-mark-radius:0;--unit-mark-shape:polygon(50% 20%,62% 5%,84% 4%,98% 20%,98% 45%,50% 97%,2% 45%,2% 20%,16% 4%,38% 5%)}
+body[data-sekai-theme="wonderlands-showtime"]{--unit-mark-radius:0;--unit-mark-shape:polygon(50% 0,100% 40%,88% 40%,88% 100%,62% 100%,62% 66%,38% 66%,38% 100%,12% 100%,12% 40%,0 40%)}
+body[data-sekai-theme="nightcord"]{--unit-mark-radius:50%;--unit-mark-bg:radial-gradient(circle at 70% 34%,transparent 0 33%,#b978cc 34%)}
+
+/* Member-colour stripe: under the top bar and under section headings. */
+body[data-sekai-theme] .topbar{background:var(--unit-members) left bottom/100% 3px no-repeat,var(--unit-topbar-bg)}
+body[data-sekai-theme] :is(.section-head,.settings-row-head,.songs-section-heading,.player-workspace-heading,.dojo-head,.community-head){
+ border-image:none;background-image:var(--unit-members);background-position:left bottom;background-size:104px 3px;background-repeat:no-repeat;
+}
+body[data-sekai-theme="leo-need"] :is(.settings-card,.player-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-card){border-left-color:var(--unit-color)}
+body[data-sekai-theme="leo-need"] :is(.settings-card,.hub-lookup,.player-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-card){border-top-color:var(--unit-color)}
+
+/* Home hero: the anniversary key visual seen from inside the unit's SEKAI. */
+body[data-sekai-theme] .anniversary-hero{min-height:476px;padding-bottom:104px;background-color:var(--unit-hero-base);border-color:color-mix(in srgb,var(--unit-color) 80%,#fff)}
+body[data-sekai-theme] .anniversary-hero:before{
+ background:
+  var(--unit-art-floor) left bottom 6px/360px auto repeat-x,
+  var(--unit-art-corner) right top/auto 92% no-repeat,
+  linear-gradient(90deg,var(--unit-hero-1),var(--unit-hero-2) 42%,var(--unit-hero-3) 74%,var(--unit-hero-4));
+}
+body[data-sekai-theme] .anniversary-hero:after{inset:auto 0 0;height:6px;border:0;border-radius:0;background:var(--unit-members)}
+body[data-sekai-theme] .anniversary-hero h1{text-shadow:none;filter:drop-shadow(0 3px 14px rgba(0,0,0,.42))}
+body[data-sekai-theme] .anniversary-hero h1 span{text-shadow:none;background-image:linear-gradient(180deg,#fff 34%,var(--unit-title-tint))}
+body[data-sekai-theme] .anniversary-hero p{color:rgba(255,255,255,.94)}
+body[data-sekai-theme] .anniversary-eyebrow{color:#fff}
+body[data-sekai-theme] .anniversary-mark{bottom:19%;text-shadow:none;filter:drop-shadow(0 5px 18px rgba(0,0,0,.4))}
+body[data-sekai-theme] .anniversary-mark span{line-height:.96;padding:0 .1em;background:var(--unit-members-down);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+
+/* The unit's name, set in its own lettering. */
+body[data-sekai-theme] .anniversary-hero-content:after{
+ content:var(--unit-name);display:block;margin-top:24px;color:#fff;
+ font-size:clamp(21px,2.6vw,32px);line-height:1.25;text-shadow:3px 3px 0 var(--unit-color);
+}
+body[data-sekai-theme="virtual-singer"] .anniversary-hero-content:after{font-family:"Orbitron",var(--unit-font-display);font-weight:700;letter-spacing:.04em}
+body[data-sekai-theme="leo-need"] .anniversary-hero-content:after{font-family:"Caveat Brush",var(--unit-font-display);font-size:clamp(32px,4vw,48px)}
+body[data-sekai-theme="more-more-jump"] .anniversary-hero-content:after{font-family:"Fredoka",var(--unit-font-display);font-weight:600}
+body[data-sekai-theme="vivid-bad-squad"] .anniversary-hero-content:after{font-family:"Permanent Marker",var(--unit-font-display);transform:rotate(-2deg);transform-origin:left center}
+body[data-sekai-theme="wonderlands-showtime"] .anniversary-hero-content:after{font-family:"Chango",var(--unit-font-display);font-size:clamp(17px,2.1vw,25px)}
+body[data-sekai-theme="nightcord"] .anniversary-hero-content:after{font-family:"Shippori Mincho",var(--unit-font-display);font-weight:700;letter-spacing:.1em;font-size:clamp(19px,2.2vw,27px)}
+
+/* Every other page opens on the same SEKAI. */
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head{
+ position:relative;overflow:hidden;margin:18px 0 16px;padding:30px 30px 34px;color:#fff;
+ border-radius:var(--unit-hero-radius);box-shadow:var(--unit-hero-shadow);
+ background:var(--unit-members) left bottom/100% 5px no-repeat,var(--unit-art-corner) right center/auto 135% no-repeat,var(--unit-band);
+}
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head>div{position:relative;min-width:0;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head .page-title{background:none;color:#fff;-webkit-text-fill-color:#fff}
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head .page-subtitle{color:rgba(255,255,255,.94)!important}
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head .sekai-chip{color:#fff;background:rgba(0,0,0,.26);border-color:rgba(255,255,255,.45);text-shadow:none}
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head .back-btn{position:relative;flex-shrink:0;color:#fff;background:rgba(0,0,0,.34);border-color:rgba(255,255,255,.5)}
+
+/* Home shortcuts: same scene, quiet enough to read. */
+body[data-sekai-theme] .home-explore{background:var(--unit-tile) 0 0/var(--unit-motif-size),color-mix(in srgb,var(--unit-color) 14%,var(--unit-card-bg));border-color:var(--unit-line)}
+body[data-sekai-theme] .home-explore:before{content:none}
+body[data-sekai-theme] .home-explore-eyebrow{color:var(--unit-accent-text)}
+body[data-sekai-theme] .home-explore-card{background:var(--unit-card-bg);border-color:var(--unit-line);border-bottom:3px solid var(--unit-color)}
+body[data-sekai-theme] .home-explore-count{background:var(--unit-card-bg)}
+body[data-sekai-theme] .home-explore-card .home-explore-icon{background:color-mix(in srgb,var(--unit-color) 20%,var(--unit-card-bg));color:var(--unit-accent-text);border-color:var(--unit-line)}
+body[data-sekai-theme] .home-explore-card .home-explore-arrow{color:var(--unit-accent-text)}
+
+/* Dark units: form fields and preset buttons follow the unit instead of the old navy. */
+body[data-sekai-theme="vivid-bad-squad"] :is(.hub-lookup-control,.player-form input){background:#1f141d;border-color:#6a3a54}
+body[data-sekai-theme="nightcord"] :is(.hub-lookup-control,.player-form input){background:#1c1526;border-color:#5a3d6b}
+body[data-sekai-theme="vivid-bad-squad"] .settings-presets button:not(.active){background:#2c1b28}
+body[data-sekai-theme="nightcord"] .settings-presets button:not(.active){background:#2b2039}
+
+/* Card accents left over from earlier theme layers now use the member colours. */
+body[data-sekai-theme][data-sekai-theme] .home-explore-card{border:1px solid var(--unit-line);border-bottom:3px solid var(--unit-color)}
+body[data-sekai-theme][data-sekai-theme] .home-explore-card:nth-child(n):after{content:"";position:absolute;top:0;left:14px;right:14px;bottom:auto;width:auto;height:3px;border-radius:0 0 6px 6px;background:var(--unit-members)}
+body[data-sekai-theme] :is(.settings-card,.hub-lookup,.player-panel,.player-workspace-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-compose,.community-feed-panel):before{background:var(--unit-members)}
+body[data-sekai-theme] .honor-search-panel{background:var(--unit-card-bg);border-color:var(--unit-line)}
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head .page-title{text-shadow:inherit}
+
+/* Songs, records and player pages: replace the shared grey-blue surfaces with the unit's own. */
+body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] :is(.songs-overview>div,.songs-workbench,.songs-playlists,.song-card,.song-playlist),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="records"] :is(.progress-overview article,.progress-panel,.progress-goal-card,.progress-achievement,.progress-activity-row,.progress-play-history-row,.progress-empty),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] :is(.player-panel,.player-workspace-panel,.saved-player-card,.player-history-block,.player-history-row,.player-compare-result,.player-workspace-empty){background:var(--unit-card-bg)!important;color:var(--unit-ink)!important;border-color:var(--unit-line)!important}
+body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] :is(.songs-toolbar,.songs-region-row,.songs-filter-row,.song-record,.song-difficulties,.song-playlist-form),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="records"] :is(.progress-goal-form,.progress-data-actions),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] :is(.player-workspace-tools,.saved-player-top,.saved-player-edit,.saved-player-actions){background:transparent!important;color:var(--unit-ink)!important;border-color:var(--unit-line)!important}
+body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] :is(input,select,textarea),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="records"] :is(input,select,textarea),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] :is(input,select,textarea){background:var(--unit-input-bg)!important;color:var(--unit-ink)!important;border-color:color-mix(in srgb,var(--unit-color) 62%,transparent)!important}
+body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] :is(.song-filter-chip:not(.active),.song-favorite,.song-playlist-add,.song-playlist-actions button),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="records"] :is(.progress-goal-actions button,.progress-data-actions button,.progress-import-button,#progressClearHistory,#playHistoryClear),
+body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] :is(.player-action-button:not(.is-favorite),.player-workspace-tools button,.player-history-heading button){background:color-mix(in srgb,var(--unit-color) 20%,var(--unit-input-bg))!important;color:var(--unit-ink)!important;border-color:var(--unit-line)!important}
+body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] .song-filter-chip.active,
+body[data-sekai-theme][data-sekai-theme] .page[data-page="records"] .progress-goal-card.is-complete,
+body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] .player-action-button.is-favorite{background:var(--unit-action-bg)!important;color:var(--unit-action-ink)!important;border-color:transparent!important}
+body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] .player-compare-table :is(th,td){background:var(--unit-card-bg)!important}
+body[data-sekai-theme] .page:not([data-page="home"]) .page-head .back-btn{background:rgba(0,0,0,.34)!important;color:#fff!important;border-color:rgba(255,255,255,.5)!important}
+
+body[data-sekai-theme] .song-mv-version{background:color-mix(in srgb,var(--unit-color) 12%,transparent);border-color:var(--unit-line)}
+body[data-sekai-theme] .song-mv-version small{background:var(--unit-input-bg);color:var(--unit-muted)}
+
+/* Theme picker: six posters, each always in its own colours. */
+#themeGrid .theme-choice[data-theme="virtual-singer"]{--pick-art:url("assets/themes/virtual-singer-corner.svg");--pick-band:linear-gradient(105deg,#06454a,#0b7a75);--pick-members:linear-gradient(180deg,#33ccbb 0 16.667%,#ffcc11 16.667% 33.333%,#ffee11 33.333% 50.000%,#ffbbcc 50.000% 66.667%,#dd4444 66.667% 83.333%,#3366cc 83.333% 100.000%);--pick-color:#33ccbb}
+#themeGrid .theme-choice[data-theme="leo-need"]{--pick-art:url("assets/themes/leo-need-corner.svg");--pick-band:linear-gradient(105deg,#151c5c,#3342b4);--pick-members:linear-gradient(180deg,#33aaee 0 25.000%,#ffdd44 25.000% 50.000%,#ee6666 50.000% 75.000%,#bbdd22 75.000% 100.000%);--pick-color:#4455dd}
+#themeGrid .theme-choice[data-theme="more-more-jump"]{--pick-art:url("assets/themes/more-more-jump-corner.svg");--pick-band:linear-gradient(105deg,#1f5210,#3b7d18);--pick-members:linear-gradient(180deg,#ffccaa 0 25.000%,#99ccff 25.000% 50.000%,#ffaacc 50.000% 75.000%,#99eedd 75.000% 100.000%);--pick-color:#88dd44}
+#themeGrid .theme-choice[data-theme="vivid-bad-squad"]{--pick-art:url("assets/themes/vivid-bad-squad-corner.svg");--pick-band:linear-gradient(105deg,#170c13,#640a37);--pick-members:linear-gradient(180deg,#ff6699 0 25.000%,#00bbdd 25.000% 50.000%,#ff7722 50.000% 75.000%,#0077dd 75.000% 100.000%);--pick-color:#ee1166}
+#themeGrid .theme-choice[data-theme="wonderlands-showtime"]{--pick-art:url("assets/themes/wonderlands-showtime-corner.svg");--pick-band:linear-gradient(105deg,#6d3100,#a85400);--pick-members:linear-gradient(180deg,#ffbb00 0 25.000%,#ff66bb 25.000% 50.000%,#33dd99 50.000% 75.000%,#bb88ee 75.000% 100.000%);--pick-color:#ff9900}
+#themeGrid .theme-choice[data-theme="nightcord"]{--pick-art:url("assets/themes/nightcord-corner.svg");--pick-band:linear-gradient(105deg,#140e1e,#48245a);--pick-members:linear-gradient(180deg,#bb6688 0 25.000%,#8888cc 25.000% 50.000%,#ccaa88 50.000% 75.000%,#ddaacc 75.000% 100.000%);--pick-color:#884499}
+body[data-sekai-theme] #themeGrid .theme-choice{position:relative;isolation:isolate;overflow:hidden;min-height:96px;text-align:left;box-shadow:0 8px 20px color-mix(in srgb,var(--pick-color) 26%,transparent)}
+body[data-sekai-theme] #themeGrid .theme-choice:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--pick-art) right center/auto 135% no-repeat,var(--pick-band)}
+body[data-sekai-theme] #themeGrid .theme-choice.active{outline:3px solid var(--pick-color);outline-offset:2px}
+body[data-sekai-theme] #themeGrid .theme-choice.active:after{color:#fff}
+body[data-sekai-theme] #themeGrid .theme-choice .theme-dot{width:7px;min-width:7px;height:50px;border-radius:4px;transform:none;clip-path:none;background:var(--pick-members);box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+body[data-sekai-theme] #themeGrid .theme-choice .theme-dot:after{content:none}
+body[data-sekai-theme] #themeGrid .theme-choice>span:not(.theme-dot){min-width:0;text-shadow:0 2px 8px rgba(0,0,0,.55)}
+body[data-sekai-theme] #themeGrid .theme-choice strong{color:#fff;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+body[data-sekai-theme] #themeGrid .theme-choice small{color:rgba(255,255,255,.9)!important}
+#themeGrid [data-theme="virtual-singer"] small{font-family:"Orbitron",sans-serif}
+#themeGrid [data-theme="leo-need"] strong{font-family:"Caveat Brush",sans-serif;font-size:24px!important}
+#themeGrid [data-theme="more-more-jump"] strong{font-family:"Fredoka",sans-serif;font-weight:600}
+#themeGrid [data-theme="vivid-bad-squad"] strong{font-family:"Permanent Marker",sans-serif;font-weight:400}
+#themeGrid [data-theme="wonderlands-showtime"] strong{font-family:"Chango",sans-serif;font-weight:400;font-size:14px!important}
+#themeGrid [data-theme="nightcord"] strong{font-family:"Shippori Mincho",serif;font-weight:700}
+
+@media(max-width:640px){
+ body[data-sekai-theme] .anniversary-hero:before{
+  background:
+   var(--unit-art-corner) right top/auto 52% no-repeat,
+   linear-gradient(0deg,var(--unit-hero-1),var(--unit-hero-2) 46%,var(--unit-hero-3));
+ }
+ body[data-sekai-theme] .anniversary-hero{min-height:450px;padding-bottom:36px}
+ body[data-sekai-theme] .anniversary-mark{top:30px;bottom:auto;left:22px;right:auto}
+ body[data-sekai-theme] .anniversary-hero-content:after{margin-top:18px}
+ body[data-sekai-theme] .page:not([data-page="home"]) .page-head{margin:12px 0;padding:20px 16px 24px}
+ body[data-sekai-theme] #themeGrid .theme-choice{min-height:88px;gap:8px;padding:12px 9px}
+ body[data-sekai-theme] #themeGrid .theme-choice strong{font-size:14px;word-break:keep-all}
+ body[data-sekai-theme] #themeGrid .theme-choice:before{background:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3)),var(--pick-art) right -34px center/auto 120% no-repeat,var(--pick-band)}
+ #themeGrid [data-theme="leo-need"] strong{font-size:21px!important}
+ #themeGrid [data-theme="wonderlands-showtime"] strong{font-size:11px!important}
+ #themeGrid [data-theme="nightcord"] strong{font-size:13px}
+}
