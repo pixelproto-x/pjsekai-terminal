@@ -148,3 +148,71 @@ body[data-sekai-theme="wonderlands-showtime"] .section-head:after{height:4px}
  body[data-sekai-theme] .bottom-bar{border-radius:var(--unit-nav-radius)}
 }
 @media(prefers-reduced-motion:reduce){body[data-sekai-theme] :is(button,.theme-choice,.tab){transition:none}}
+
+
+/* Six-theme visual reinforcement: strengthen identity across shared controls and surfaces. */
+body[data-sekai-theme]{
+ --unit-accent-wash:color-mix(in srgb,var(--unit-accent) 12%,transparent);
+ --unit-accent-line:color-mix(in srgb,var(--unit-accent) 34%,transparent);
+ --unit-accent-glow:0 0 0 1px color-mix(in srgb,var(--unit-accent) 18%,transparent),0 12px 30px color-mix(in srgb,var(--unit-accent) 13%,transparent);
+ --unit-control-focus:color-mix(in srgb,var(--unit-accent) 22%,transparent);
+}
+body[data-sekai-theme] .page-head{position:relative;isolation:isolate}
+body[data-sekai-theme] .page-head:before{content:"";position:absolute;z-index:-1;inset:30px 0 12px;border-radius:var(--unit-card-radius);background:linear-gradient(105deg,var(--unit-accent-wash),transparent 72%);pointer-events:none}
+body[data-sekai-theme] :is(.kicker,.hub-eyebrow,.home-explore-eyebrow){color:var(--unit-accent);font-weight:900}
+body[data-sekai-theme] .section-head:after{width:clamp(70px,12vw,150px);height:3px;background:var(--unit-heading-rule);box-shadow:0 2px 12px var(--unit-accent-wash)}
+body[data-sekai-theme] :is(.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.player-result-card,.progress-goal-card){border-color:var(--unit-accent-line);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease,background .22s ease}
+body[data-sekai-theme] :is(.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.player-result-card,.progress-goal-card):hover{border-color:var(--unit-accent);box-shadow:var(--unit-accent-glow)}
+body[data-sekai-theme] :is(input,select,textarea):focus{border-color:var(--unit-accent)!important;box-shadow:0 0 0 3px var(--unit-control-focus)!important}
+body[data-sekai-theme] :is(.tab.active,.back-btn:hover,.section-link:hover){color:var(--unit-accent)}
+body[data-sekai-theme] :is(.theme-choice.active,.theme-choice:focus-visible){border-color:var(--unit-accent);box-shadow:0 0 0 2px var(--unit-accent-wash),var(--unit-theme-choice-shadow)}
+body[data-sekai-theme] .theme-choice .theme-dot{position:relative;isolation:isolate}
+body[data-sekai-theme] .theme-choice .theme-dot:after{content:"";position:absolute;inset:4px;border:1px solid rgba(255,255,255,.7);border-radius:inherit;opacity:.8}
+body[data-sekai-theme] .bottom-bar .tab.active{text-shadow:0 0 16px var(--unit-accent-wash)}
+body[data-sekai-theme] .anniversary-hero{outline:1px solid color-mix(in srgb,var(--unit-accent) 22%,transparent);outline-offset:3px}
+body[data-sekai-theme] :is(.song-filter-chip,.settings-presets button,.back-btn,.top-icon){border-color:var(--unit-accent-line)}
+body[data-sekai-theme] :is(.song-filter-chip.active,.settings-presets button.active){box-shadow:var(--unit-action-shadow)}
+
+/* VIRTUAL SINGER — holographic cyan/violet stage. */
+body[data-sekai-theme="virtual-singer"]{--unit-heading-rule:linear-gradient(90deg,#12c8df,#8b76ff,#ff8bc7,transparent)}
+body[data-sekai-theme="virtual-singer"] .sekai-ambience:before{background-image:linear-gradient(90deg,rgba(17,180,211,.12) 1px,transparent 1px),linear-gradient(rgba(17,180,211,.12) 1px,transparent 1px),radial-gradient(circle,rgba(255,255,255,.9) 1px,transparent 2px);background-size:34px 34px,34px 34px,48px 48px}
+body[data-sekai-theme="virtual-singer"] :is(.settings-card,.hub-lookup,.player-panel,.songs-workbench,.dojo-panel){box-shadow:0 16px 38px rgba(21,153,183,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+body[data-sekai-theme="virtual-singer"] .brand-mark{filter:drop-shadow(0 0 9px rgba(19,184,210,.45))}
+
+/* Leo/need — cool rehearsal-room blue and precise instrument-panel edges. */
+body[data-sekai-theme="leo-need"]{--unit-heading-rule:linear-gradient(90deg,#4b83c7,#a6c8e8,#dcecff,transparent)}
+body[data-sekai-theme="leo-need"] .sekai-ambience:before{background-image:radial-gradient(circle,rgba(72,123,184,.42) 1px,transparent 1.8px),linear-gradient(90deg,rgba(72,123,184,.06) 1px,transparent 1px);background-size:29px 29px,58px 58px}
+body[data-sekai-theme="leo-need"] :is(.settings-card,.hub-lookup,.player-panel,.songs-workbench,.dojo-panel,.game-tool-card){border-left:4px solid var(--unit-accent)}
+
+/* MORE MORE JUMP — airy idol colors, rounded surfaces and petal highlights. */
+body[data-sekai-theme="more-more-jump"]{--unit-heading-rule:linear-gradient(90deg,#45ae88,#f28db8,#ffd47a,transparent)}
+body[data-sekai-theme="more-more-jump"] .sekai-ambience:before{background-image:radial-gradient(ellipse,rgba(242,141,184,.2) 22%,transparent 24%),radial-gradient(circle,rgba(255,255,255,.95) 1px,transparent 2px);background-size:74px 74px,34px 34px}
+body[data-sekai-theme="more-more-jump"] :is(.settings-card,.hub-lookup,.player-panel,.songs-workbench,.dojo-panel,.game-tool-card){border-radius:28px;box-shadow:0 14px 34px rgba(105,179,144,.13),inset 0 1px 0 white}
+body[data-sekai-theme="more-more-jump"] :is(.app-card,.song-card,.saved-player-card){border-radius:22px}
+body[data-sekai-theme="more-more-jump"] .brand-mark{filter:drop-shadow(0 0 8px rgba(242,141,184,.34))}
+
+/* Vivid BAD SQUAD — dark live-house panels with cyan/pink edge lighting. */
+body[data-sekai-theme="vivid-bad-squad"]{--unit-heading-rule:linear-gradient(90deg,#ff536d,#22c9c2,#ff536d,transparent);color-scheme:dark}
+body[data-sekai-theme="vivid-bad-squad"] .sekai-ambience:before{background-image:repeating-linear-gradient(135deg,rgba(255,83,109,.12) 0 1px,transparent 1px 22px),linear-gradient(90deg,rgba(34,201,194,.08) 1px,transparent 1px);background-size:auto,48px 48px}
+body[data-sekai-theme="vivid-bad-squad"] :is(.settings-card,.hub-lookup,.player-panel,.songs-workbench,.dojo-panel,.game-tool-card,.song-card){background:linear-gradient(145deg,rgba(31,38,54,.98),rgba(20,25,38,.98));border-color:rgba(34,201,194,.28)}
+body[data-sekai-theme="vivid-bad-squad"] :is(.app-card,.song-card,.game-tool-card,.saved-player-card):hover{box-shadow:0 0 0 1px rgba(34,201,194,.32),0 0 24px rgba(255,83,109,.16)}
+body[data-sekai-theme="vivid-bad-squad"] :is(input,select,textarea){color:#f4f5fa;background:#171d2b}
+body[data-sekai-theme="vivid-bad-squad"] .brand-mark{filter:drop-shadow(0 0 9px rgba(255,83,109,.5))}
+
+/* Wonderlands x Showtime — warm marquee lights and playful stage framing. */
+body[data-sekai-theme="wonderlands-showtime"]{--unit-heading-rule:linear-gradient(90deg,#9167d8,#f0ad4c,#f28db8,#9167d8,transparent)}
+body[data-sekai-theme="wonderlands-showtime"] .sekai-ambience:before{background-image:radial-gradient(circle,rgba(255,255,255,.95) 2px,transparent 3px),repeating-linear-gradient(135deg,rgba(145,103,216,.055) 0 2px,transparent 2px 24px);background-size:26px 26px,auto}
+body[data-sekai-theme="wonderlands-showtime"] :is(.settings-card,.hub-lookup,.player-panel,.songs-workbench,.dojo-panel,.game-tool-card){border-width:2px;border-style:solid}
+body[data-sekai-theme="wonderlands-showtime"] :is(.app-card,.song-card,.game-tool-card){border-radius:20px 7px 20px 7px}
+body[data-sekai-theme="wonderlands-showtime"] .brand-mark{filter:drop-shadow(0 0 8px rgba(240,173,76,.38))}
+
+/* 25-ji, Nightcord de. — quiet midnight interface with restrained violet glow. */
+body[data-sekai-theme="nightcord"]{--unit-heading-rule:linear-gradient(90deg,#ae98e8,#7085bd,rgba(174,152,232,.18),transparent);color-scheme:dark}
+body[data-sekai-theme="nightcord"] .sekai-ambience:before{background-image:linear-gradient(90deg,rgba(174,152,232,.055) 1px,transparent 1px),linear-gradient(rgba(174,152,232,.055) 1px,transparent 1px),radial-gradient(circle,rgba(174,152,232,.35) 1px,transparent 2px);background-size:52px 52px,52px 52px,104px 104px}
+body[data-sekai-theme="nightcord"] :is(.settings-card,.hub-lookup,.player-panel,.songs-workbench,.dojo-panel,.game-tool-card,.song-card){background:linear-gradient(145deg,rgba(31,32,53,.98),rgba(22,23,39,.98))}
+body[data-sekai-theme="nightcord"] :is(.app-card,.song-card,.game-tool-card,.saved-player-card):hover{box-shadow:0 0 0 1px rgba(174,152,232,.28),0 14px 36px rgba(0,0,0,.34)}
+body[data-sekai-theme="nightcord"] :is(input,select,textarea){color:#efecf8;background:#191a2d}
+body[data-sekai-theme="nightcord"] .brand-mark{filter:drop-shadow(0 0 9px rgba(174,152,232,.36))}
+
+@media(max-width:640px){body[data-sekai-theme] .page-head:before{inset:24px 0 8px}}
+@media(prefers-reduced-motion:reduce){body[data-sekai-theme] :is(.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.player-result-card,.progress-goal-card){transition:none}}
