@@ -1,6 +1,6 @@
 /*
  * Unit identity layer: official unit colours, member-colour stripes and one original scene per SEKAI.
- * Loads last, after unit-theme-system.css and unit-theme-enterprise.css.
+ * Loads last, after unit-theme-system.css.
  * Artwork in assets/themes/ is drawn for this site; no official logos or character art is used.
  */
 /* Tokens derived from the unit colour, shared by all six themes. */
@@ -266,6 +266,10 @@ body[data-sekai-theme] :is(.hub-lookup-control button,.player-form button,.setti
 /* sekai-themes.css forces near-black text on submit buttons, which fails on the darker unit colours. */
 body[data-sekai-theme] :is(.hub-lookup-control button,.player-form button,.settings-presets button.active){color:var(--unit-action-ink)!important}
 
+/* Six destinations are visible (community is hidden), so the bottom bar uses six equal tracks. */
+body[data-sekai-theme] .bottom-bar{grid-template-columns:repeat(6,minmax(0,1fr))}
+body[data-sekai-theme] .bottom-bar>.tab{width:100%;min-width:0;justify-self:stretch;align-self:stretch;box-sizing:border-box}
+
 /* Brand mark: one silhouette per unit. */
 body[data-sekai-theme="leo-need"]{--unit-mark-radius:0;--unit-mark-shape:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
 body[data-sekai-theme="more-more-jump"]{--unit-mark-radius:0;--unit-mark-shape:polygon(50% 20%,62% 5%,84% 4%,98% 20%,98% 45%,50% 97%,2% 45%,2% 20%,16% 4%,38% 5%)}
@@ -338,7 +342,6 @@ body[data-sekai-theme="nightcord"] .settings-presets button:not(.active){backgro
 /* Card accents left over from earlier theme layers now use the member colours. */
 body[data-sekai-theme][data-sekai-theme] .home-explore-card{border:1px solid var(--unit-line);border-bottom:3px solid var(--unit-color)}
 body[data-sekai-theme][data-sekai-theme] .home-explore-card:nth-child(n):after{content:"";position:absolute;top:0;left:14px;right:14px;bottom:auto;width:auto;height:3px;border-radius:0 0 6px 6px;background:var(--unit-members)}
-body[data-sekai-theme] :is(.settings-card,.hub-lookup,.player-panel,.player-workspace-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-compose,.community-feed-panel):before{background:var(--unit-members)}
 body[data-sekai-theme] .honor-search-panel{background:var(--unit-card-bg);border-color:var(--unit-line)}
 body[data-sekai-theme] .page:not([data-page="home"]) .page-head .page-title{text-shadow:inherit}
 
@@ -363,6 +366,14 @@ body[data-sekai-theme] .page:not([data-page="home"]) .page-head .back-btn{backgr
 
 body[data-sekai-theme] .song-mv-version{background:color-mix(in srgb,var(--unit-color) 12%,transparent);border-color:var(--unit-line)}
 body[data-sekai-theme] .song-mv-version small{background:var(--unit-input-bg);color:var(--unit-muted)}
+
+/* Practice room and server picker: these still used fixed light colours, unreadable on the dark units. */
+body[data-sekai-theme] .page[data-page="dojo"] :is(.dojo-controls button,.dojo-action,#dojoTap){background:var(--unit-action-bg);color:var(--unit-action-ink)}
+body[data-sekai-theme] .page[data-page="dojo"] :is(.dojo-result,.dojo-section,#dojoUseOffset){background:var(--unit-control-bg);border:1px solid var(--unit-line);color:var(--unit-ink)}
+body[data-sekai-theme] .page[data-page="dojo"] #dojoUseOffset{padding:10px 14px;border-radius:12px;font-weight:800}
+body[data-sekai-theme] .server-picker-trigger{background:var(--unit-input-bg);color:var(--unit-ink);border-color:var(--unit-line)}
+body[data-sekai-theme] .server-picker-chevron{color:var(--unit-accent-text)}
+body[data-sekai-theme] .server-picker-option.active{background:color-mix(in srgb,var(--unit-color) 24%,transparent);color:var(--unit-accent-text)}
 
 /* Theme picker: six posters, each always in its own colours. */
 #themeGrid .theme-choice[data-theme="virtual-singer"]{--pick-art:url("assets/themes/virtual-singer-corner.svg");--pick-band:linear-gradient(105deg,#06454a,#0b7a75);--pick-members:linear-gradient(180deg,#33ccbb 0 16.667%,#ffcc11 16.667% 33.333%,#ffee11 33.333% 50.000%,#ffbbcc 50.000% 66.667%,#dd4444 66.667% 83.333%,#3366cc 83.333% 100.000%);--pick-color:#33ccbb}
