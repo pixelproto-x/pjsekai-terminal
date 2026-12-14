@@ -234,7 +234,7 @@ body[data-sekai-theme] .section-head:after{
 }
 
 /* Cards & Major Panels (multi-layer background patterns never collide with child DOM or pseudo-elements) */
-body[data-sekai-theme] :is(.hub-lookup,.settings-card,.player-panel,.player-result-card,.songs-workbench,.songs-playlists,.song-card,.song-playlist,.dojo-panel,.dojo-card,.community-card,.player-workspace-panel,.saved-player-card,.game-tool-card,.tool-panel,.home-explore-card,.progress-panel,.progress-goal-card){
+body[data-sekai-theme] :is(.hub-lookup,.settings-card,.player-panel,.player-result-card,.songs-workbench,.songs-playlists,.song-card,.song-playlist,.dojo-panel,.dojo-card,.community-card,.player-workspace-panel,.saved-player-card,.game-tool-card,.tool-panel,.progress-panel,.progress-goal-card){
   background-color:var(--unit-card-bg);
   background-image:var(--unit-card-pattern);
   background-size:var(--unit-card-pattern-size);
@@ -1147,5 +1147,209 @@ body[data-sekai-theme="nightcord"] :is(.app-card h3,.app-card p,.song-card h3,.d
   body[data-sekai-theme] :is(button,.theme-choice,.tab,.song-filter-chip,.settings-presets button,.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.player-result-card,.progress-goal-card){
     transition:none;
     transform:none!important;
+  }
+}
+
+/* ==========================================================================
+   Visual Finish Layer — restores the six distinct home-card treatments and
+   adds a restrained, theme-aware finish without changing layout or behavior.
+   ========================================================================== */
+body[data-sekai-theme] .page-head .sekai-chip{
+  border-color:var(--unit-accent-line);
+  background:color-mix(in srgb,var(--unit-accent) 9%,var(--unit-shell-bg));
+  color:var(--unit-accent);
+  box-shadow:0 5px 16px color-mix(in srgb,var(--unit-accent) 10%,transparent);
+}
+body[data-sekai-theme] .page-head .page-title{
+  text-wrap:balance;
+}
+body[data-sekai-theme] .home-explore-card{
+  isolation:isolate;
+  transition:
+    transform .22s var(--unit-motion-curve),
+    border-color .22s ease,
+    box-shadow .22s ease,
+    background-color .22s ease;
+}
+body[data-sekai-theme] .home-explore-card > *{
+  position:relative;
+  z-index:1;
+}
+body[data-sekai-theme] .home-explore-card:after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:0;
+  left:14px;
+  right:14px;
+  height:3px;
+  border-radius:0 0 6px 6px;
+  background:linear-gradient(90deg,var(--unit-accent),var(--unit-accent-2));
+  opacity:.82;
+  pointer-events:none;
+}
+body[data-sekai-theme] .home-explore-card:hover{
+  transform:translateY(-3px);
+  border-color:var(--unit-accent);
+  box-shadow:
+    0 14px 30px color-mix(in srgb,var(--unit-accent) 18%,transparent),
+    inset 0 1px 0 rgba(255,255,255,.2);
+}
+body[data-sekai-theme] .home-explore-icon{
+  flex:0 0 auto;
+  box-shadow:0 4px 12px color-mix(in srgb,var(--unit-accent) 12%,transparent);
+}
+body[data-sekai-theme] .bottom-bar .tab{
+  min-height:42px;
+  transition:color .2s ease,filter .2s ease;
+}
+body[data-sekai-theme] .bottom-bar .tab.active{
+  text-shadow:0 0 16px color-mix(in srgb,var(--unit-accent-2) 36%,transparent);
+}
+body[data-sekai-theme] .tab-indicator{
+  transition:
+    left .28s var(--unit-motion-curve),
+    width .28s var(--unit-motion-curve),
+    transform .28s var(--unit-motion-curve),
+    background .2s ease;
+}
+body[data-sekai-theme] .theme-choice{
+  position:relative;
+  overflow:hidden;
+}
+body[data-sekai-theme] .theme-choice.active{
+  box-shadow:
+    0 0 0 2px color-mix(in srgb,var(--unit-accent) 24%,transparent),
+    0 10px 24px color-mix(in srgb,var(--unit-accent) 16%,transparent);
+}
+body[data-sekai-theme] :is(.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.player-result-card,.progress-goal-card){
+  background-clip:padding-box;
+}
+body[data-sekai-theme] :is(.primary-btn,.secondary-btn,.data-action,.hub-lookup-control button,.player-form button){
+  transition:
+    transform .18s var(--unit-motion-curve),
+    box-shadow .18s ease,
+    background-color .18s ease,
+    border-color .18s ease;
+}
+body[data-sekai-theme] :is(input,select,textarea):focus-visible{
+  outline:2px solid color-mix(in srgb,var(--unit-accent) 62%,white);
+  outline-offset:2px;
+}
+
+/* Virtual Singer — clean prism signal strip. */
+body[data-sekai-theme="virtual-singer"] .home-explore-card:after{
+  background:linear-gradient(90deg,#00c7b7,#6657f5 58%,#ff4fa3);
+  box-shadow:0 0 12px rgba(0,199,183,.22);
+}
+body[data-sekai-theme="virtual-singer"] .home-explore-icon{
+  border-radius:10px;
+}
+
+/* Leo/need — restrained gold/cobalt score-paper detail. */
+body[data-sekai-theme="leo-need"] .home-explore-card:after{
+  left:0;
+  right:auto;
+  width:4px;
+  height:auto;
+  top:12px;
+  bottom:12px;
+  border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,#d49e2a 0 32%,#2e5fa8 32% 100%);
+}
+body[data-sekai-theme="leo-need"] .home-explore-icon{
+  border-radius:5px;
+  box-shadow:inset 0 0 0 1px rgba(212,158,42,.2);
+}
+
+/* MORE MORE JUMP! — colorful idol-ribbon top edge. */
+body[data-sekai-theme="more-more-jump"] .home-explore-card:after{
+  left:12px;
+  right:12px;
+  height:5px;
+  border-radius:999px;
+  background:linear-gradient(90deg,#ff9b54 0 22%,#55a6ff 22% 46%,#ff7eb6 46% 72%,#6fdde5 72% 88%,#38b889 88%);
+}
+body[data-sekai-theme="more-more-jump"] .home-explore-icon{
+  border-radius:16px;
+}
+
+/* Vivid BAD SQUAD — hard-edged live-house marker with alternating signal color. */
+body[data-sekai-theme="vivid-bad-squad"] .home-explore-card:after{
+  left:0;
+  right:auto;
+  width:7px;
+  height:auto;
+  top:0;
+  bottom:0;
+  border-radius:0;
+  background:#ff2e55;
+  opacity:1;
+}
+body[data-sekai-theme="vivid-bad-squad"] .home-explore-card:nth-child(even):after{
+  background:#00e5cc;
+}
+body[data-sekai-theme="vivid-bad-squad"] .home-explore-icon{
+  border-radius:2px;
+  box-shadow:3px 3px 0 rgba(0,229,204,.18);
+}
+
+/* Wonderlands×Showtime — marquee bulbs along the playbill edge. */
+body[data-sekai-theme="wonderlands-showtime"] .home-explore-card:after{
+  left:12px;
+  right:12px;
+  height:7px;
+  border-radius:0;
+  background:radial-gradient(circle,#ffd36a 0 2px,#7b48bf 2.5px 3.5px,transparent 4px);
+  background-size:14px 7px;
+  background-repeat:repeat-x;
+}
+body[data-sekai-theme="wonderlands-showtime"] .home-explore-icon{
+  border-radius:10px 3px 10px 3px;
+}
+
+/* 25時、ナイトコードで。 — quiet DAW timeline hairline. */
+body[data-sekai-theme="nightcord"] .home-explore-card:after{
+  top:auto;
+  bottom:0;
+  left:0;
+  right:0;
+  height:1px;
+  border-radius:0;
+  background:linear-gradient(90deg,transparent,#b7a0f2 22%,#6b7db3 72%,transparent);
+  opacity:.72;
+}
+body[data-sekai-theme="nightcord"] .home-explore-card:hover{
+  box-shadow:0 0 0 1px rgba(183,160,242,.24),0 0 28px rgba(183,160,242,.12);
+}
+body[data-sekai-theme="nightcord"] .home-explore-icon{
+  border-radius:4px;
+}
+
+@media(max-width:640px){
+  body[data-sekai-theme] .home-explore-card:after{
+    left:10px;
+    right:10px;
+  }
+  body[data-sekai-theme="leo-need"] .home-explore-card:after,
+  body[data-sekai-theme="vivid-bad-squad"] .home-explore-card:after{
+    left:0;
+    right:auto;
+  }
+  body[data-sekai-theme] .home-explore-card:hover{
+    transform:none;
+  }
+}
+@media(hover:none){
+  body[data-sekai-theme] .home-explore-card:hover{
+    transform:none;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-sekai-theme] .home-explore-card,
+  body[data-sekai-theme] .bottom-bar .tab,
+  body[data-sekai-theme] .tab-indicator,
+  body[data-sekai-theme] :is(.primary-btn,.secondary-btn,.data-action,.hub-lookup-control button,.player-form button){
+    transition:none!important;
   }
 }
