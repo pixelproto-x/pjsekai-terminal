@@ -1,0 +1,281 @@
+/*
+ * Project SEKAI — Enterprise Unit Theme Layer
+ * Architecture:
+ *   01. Static foundation: semantic tokens, page canvas, shell and surfaces.
+ *   02. Component hierarchy: navigation, panels, controls and metadata.
+ *   03. Motion layer: ambient-only motion and direct interaction feedback.
+ *   04. Responsive and accessibility safeguards.
+ *
+ * This layer intentionally does not animate page disclosure/accordion content.
+ * It preserves existing DOM hooks, routes, theme switching and anniversary art.
+ */
+
+/* 01 — Shared semantic tokens */
+body[data-sekai-theme]{
+  --brand-accent:var(--unit-accent);
+  --brand-accent-2:var(--unit-accent-2);
+  --brand-ink:var(--unit-ink);
+  --brand-muted:var(--unit-muted);
+  --brand-line:var(--unit-line);
+  --brand-surface:var(--unit-panel-strong);
+  --brand-surface-soft:var(--unit-panel);
+  --brand-elevation:var(--unit-shadow);
+  --brand-radius:var(--unit-radius);
+  --brand-motion:cubic-bezier(.2,.75,.25,1);
+  --brand-motion-fast:160ms;
+  --brand-motion-normal:240ms;
+  --brand-focus:color-mix(in srgb,var(--unit-accent) 70%,white);
+  color:var(--brand-ink);
+  color-scheme:light;
+}
+
+/* The page canvas and decorative layers are deliberately separate. */
+body[data-sekai-theme]{
+  background:var(--unit-page-bg);
+  background-color:var(--unit-page-bg);
+}
+body[data-sekai-theme] .sekai-ambience{
+  isolation:isolate;
+  overflow:hidden;
+  background:var(--unit-scene);
+}
+body[data-sekai-theme] .sekai-ambience::before{
+  z-index:0;
+  opacity:.72;
+  background-image:var(--unit-pattern);
+  background-repeat:repeat;
+  pointer-events:none;
+}
+body[data-sekai-theme] .sekai-ambience::after{
+  content:"";
+  position:absolute;
+  z-index:1;
+  inset:-12%;
+  pointer-events:none;
+  opacity:.46;
+  transform:translate3d(0,0,0);
+  background:
+    radial-gradient(ellipse at 18% 24%,color-mix(in srgb,var(--unit-accent) 24%,transparent),transparent 34%),
+    radial-gradient(ellipse at 82% 76%,color-mix(in srgb,var(--unit-accent-2) 20%,transparent),transparent 38%);
+  will-change:transform,opacity;
+}
+body[data-sekai-theme] .app-shell{
+  position:relative;
+  z-index:1;
+  isolation:isolate;
+}
+body[data-sekai-theme] .app-shell::before{
+  z-index:-1;
+  border-color:var(--brand-line);
+  box-shadow:var(--brand-elevation),inset 0 1px 0 rgba(255,255,255,.42);
+}
+body[data-sekai-theme] .topbar{
+  isolation:isolate;
+  border-color:var(--brand-line);
+  box-shadow:0 12px 32px color-mix(in srgb,var(--brand-accent) 12%,transparent),inset 0 1px 0 rgba(255,255,255,.5);
+}
+
+/* 02 — Six distinct art directions; static tokens never animate. */
+body[data-sekai-theme="virtual-singer"]{
+  --brand-accent:#19b9d0;
+  --brand-accent-2:#8279f4;
+  --brand-focus:#087f9a;
+  --brand-line:rgba(41,181,207,.3);
+  --brand-radius:18px;
+  --brand-panel-edge:linear-gradient(115deg,rgba(25,185,208,.58),rgba(130,121,244,.5),rgba(255,133,194,.35));
+  --brand-atmosphere-speed:24s;
+}
+body[data-sekai-theme="leo-need"]{
+  --brand-accent:#477fca;
+  --brand-accent-2:#d4a84f;
+  --brand-focus:#315d91;
+  --brand-line:rgba(75,126,192,.28);
+  --brand-radius:14px;
+  --brand-panel-edge:linear-gradient(90deg,#315d91 0 3px,transparent 3px);
+  --brand-atmosphere-speed:34s;
+}
+body[data-sekai-theme="more-more-jump"]{
+  --brand-accent:#42ae86;
+  --brand-accent-2:#f18eb8;
+  --brand-focus:#286d50;
+  --brand-line:rgba(93,190,151,.3);
+  --brand-radius:24px;
+  --brand-panel-edge:linear-gradient(120deg,rgba(66,174,134,.42),rgba(241,142,184,.42),rgba(255,224,164,.28));
+  --brand-atmosphere-speed:28s;
+}
+body[data-sekai-theme="vivid-bad-squad"]{
+  --brand-accent:#ff596f;
+  --brand-accent-2:#27c9c3;
+  --brand-focus:#ff9aaa;
+  --brand-line:rgba(255,91,111,.34);
+  --brand-radius:10px;
+  --brand-panel-edge:linear-gradient(90deg,#ff596f 0 3px,#27c9c3 3px 5px,transparent 5px);
+  --brand-atmosphere-speed:12s;
+}
+body[data-sekai-theme="wonderlands-showtime"]{
+  --brand-accent:#8966d8;
+  --brand-accent-2:#f2ad4c;
+  --brand-focus:#6545a0;
+  --brand-line:rgba(143,104,217,.3);
+  --brand-radius:20px;
+  --brand-panel-edge:linear-gradient(115deg,rgba(242,173,76,.58),rgba(137,102,216,.48),rgba(238,132,190,.38));
+  --brand-atmosphere-speed:18s;
+}
+body[data-sekai-theme="nightcord"]{
+  --brand-accent:#aa91e2;
+  --brand-accent-2:#687eb7;
+  --brand-focus:#d2c3ff;
+  --brand-line:rgba(162,143,211,.26);
+  --brand-radius:15px;
+  --brand-panel-edge:linear-gradient(90deg,rgba(170,145,226,.48),rgba(104,126,183,.18),transparent);
+  --brand-atmosphere-speed:38s;
+}
+
+/* Major surfaces: a clear three-level elevation system. */
+body[data-sekai-theme] :where(.topbar,.hub-lookup,.settings-card,.player-panel,.player-workspace-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-compose,.community-feed-panel,.player-result-card,.search-dialog,.gt-panel){
+  border-color:var(--brand-line);
+  box-shadow:var(--brand-elevation);
+}
+body[data-sekai-theme] :where(.settings-card,.hub-lookup,.player-panel,.player-workspace-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-compose,.community-feed-panel){
+  position:relative;
+  isolation:isolate;
+}
+body[data-sekai-theme] :where(.settings-card,.hub-lookup,.player-panel,.player-workspace-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-compose,.community-feed-panel)::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0 0 auto;
+  height:2px;
+  border-radius:inherit;
+  background:var(--brand-panel-edge);
+  opacity:.82;
+  pointer-events:none;
+}
+body[data-sekai-theme] :where(.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.progress-goal-card,.search-result,.player-stat,.material-row){
+  border-color:color-mix(in srgb,var(--brand-line) 82%,transparent);
+  box-shadow:0 7px 20px color-mix(in srgb,var(--brand-accent) 7%,transparent);
+}
+body[data-sekai-theme] :where(.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.progress-goal-card,.search-result,.player-stat,.material-row) :where(h2,h3,strong){
+  letter-spacing:-.018em;
+}
+body[data-sekai-theme] :where(.kicker,.hub-eyebrow,.home-explore-eyebrow,.msk-card-kicker){
+  color:var(--unit-accent-text,var(--brand-accent));
+  font-weight:850;
+  letter-spacing:.12em;
+}
+body[data-sekai-theme] :where(.page-subtitle,.settings-row-head span,.data-status,.field-help,.footer,.player-empty-note,.player-status){
+  color:var(--brand-muted);
+}
+
+/* Controls form their own layer and share one consistent state language. */
+body[data-sekai-theme] :where(button,.theme-choice,.tab,.song-filter-chip,.settings-presets button,.filter-btn,.back-btn){
+  -webkit-tap-highlight-color:transparent;
+  transition:
+    color var(--brand-motion-fast) ease,
+    background-color var(--brand-motion-normal) var(--brand-motion),
+    border-color var(--brand-motion-normal) var(--brand-motion),
+    box-shadow var(--brand-motion-normal) var(--brand-motion),
+    transform var(--brand-motion-fast) var(--brand-motion);
+}
+body[data-sekai-theme] :where(input,select,textarea){
+  accent-color:var(--brand-accent);
+  border-color:var(--brand-line);
+}
+body[data-sekai-theme] :where(input,select,textarea):focus{
+  border-color:var(--brand-accent)!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--brand-accent) 17%,transparent)!important;
+}
+body[data-sekai-theme] :where(button,a,input,select,textarea,[role="button"],[role="option"]):focus-visible{
+  outline:2px solid var(--brand-focus)!important;
+  outline-offset:3px;
+}
+body[data-sekai-theme] :where(button,.theme-choice,.tab,.song-filter-chip,.settings-presets button,.filter-btn,.back-btn):active{
+  transform:translateY(1px) scale(.99);
+}
+body[data-sekai-theme] :where(.hub-lookup-control button,.player-form button,.data-action,.primary-btn){
+  box-shadow:0 8px 20px color-mix(in srgb,var(--brand-accent) 20%,transparent);
+}
+body[data-sekai-theme] .theme-choice{
+  min-height:68px;
+  border-color:var(--brand-line);
+  box-shadow:0 8px 22px color-mix(in srgb,var(--brand-accent) 8%,transparent);
+}
+body[data-sekai-theme] .theme-choice.active{
+  outline:2px solid var(--brand-focus);
+  outline-offset:2px;
+  box-shadow:0 12px 28px color-mix(in srgb,var(--brand-accent) 17%,transparent);
+}
+body[data-sekai-theme] .theme-choice .theme-dot{
+  box-shadow:0 4px 12px color-mix(in srgb,var(--brand-accent) 22%,transparent);
+}
+body[data-sekai-theme] .bottom-bar{
+  border-color:var(--brand-line);
+  box-shadow:0 14px 34px color-mix(in srgb,var(--brand-accent) 14%,transparent),inset 0 1px 0 rgba(255,255,255,.34);
+}
+body[data-sekai-theme] .tab.active{
+  text-shadow:0 0 16px color-mix(in srgb,var(--brand-accent) 20%,transparent);
+}
+
+/* 03 — Motion is restricted to atmosphere and direct interaction.
+   No accordion, disclosure, page, or content-height animation is introduced. */
+@keyframes unitAtmosphereDrift{
+  0%,100%{transform:translate3d(-1.2%,-.8%,0) scale(1)}
+  50%{transform:translate3d(1.2%,.8%,0) scale(1.035)}
+}
+@keyframes unitAtmospherePulse{
+  0%,100%{opacity:.28;transform:translate3d(-.5%,0,0) scale(.99)}
+  50%{opacity:.58;transform:translate3d(.8%,.4%,0) scale(1.025)}
+}
+@keyframes unitAtmosphereScan{
+  0%,100%{transform:translate3d(-1.4%,0,0);opacity:.24}
+  50%{transform:translate3d(1.4%,0,0);opacity:.56}
+}
+@keyframes unitAtmosphereTwinkle{
+  0%,100%{opacity:.3;transform:scale(.99)}
+  50%{opacity:.58;transform:scale(1.025)}
+}
+@keyframes unitAtmosphereQuiet{
+  0%,100%{opacity:.24;transform:translate3d(0,0,0)}
+  50%{opacity:.4;transform:translate3d(.35%,.2%,0)}
+}
+body[data-sekai-theme="virtual-singer"] .sekai-ambience::after{animation:unitAtmospherePulse 24s ease-in-out infinite}
+body[data-sekai-theme="leo-need"] .sekai-ambience::after{animation:unitAtmosphereDrift 34s ease-in-out infinite}
+body[data-sekai-theme="more-more-jump"] .sekai-ambience::after{animation:unitAtmosphereDrift 28s ease-in-out infinite}
+body[data-sekai-theme="vivid-bad-squad"] .sekai-ambience::after{
+  background:
+    linear-gradient(180deg,transparent 0 48%,rgba(255,255,255,.035) 49%,transparent 50%),
+    radial-gradient(ellipse at 15% 18%,rgba(255,67,93,.25),transparent 26%),
+    radial-gradient(ellipse at 88% 74%,rgba(30,203,197,.22),transparent 32%);
+  background-size:100% 8px,auto,auto;
+  animation:unitAtmosphereScan 12s ease-in-out infinite;
+}
+body[data-sekai-theme="wonderlands-showtime"] .sekai-ambience::after{animation:unitAtmosphereTwinkle 18s ease-in-out infinite}
+body[data-sekai-theme="nightcord"] .sekai-ambience::after{animation:unitAtmosphereQuiet 38s ease-in-out infinite}
+
+/* Hover feedback is deliberately disabled on touch-only devices. */
+@media(hover:hover) and (pointer:fine){
+  body[data-sekai-theme] :where(.app-card,.catalog-card,.quick,.stat,.song-card,.song-playlist,.dojo-card,.game-tool-card,.saved-player-card,.progress-goal-card,.search-result,.theme-choice,.back-btn):hover{
+    border-color:var(--brand-accent);
+    box-shadow:0 14px 30px color-mix(in srgb,var(--brand-accent) 14%,transparent);
+    transform:translateY(-2px);
+  }
+  body[data-sekai-theme] :where(button,a):hover{filter:brightness(1.025)}
+}
+
+/* 04 — Responsive and accessibility safeguards */
+@media(max-width:760px){
+  body[data-sekai-theme] .sekai-ambience::before{opacity:.52}
+  body[data-sekai-theme] .sekai-ambience::after{inset:-8%;opacity:.3}
+  body[data-sekai-theme] :where(.settings-card,.hub-lookup,.player-panel,.player-workspace-panel,.songs-workbench,.songs-playlists,.dojo-panel,.community-compose,.community-feed-panel)::before{height:1px}
+  body[data-sekai-theme] .theme-choice{min-height:62px}
+}
+@media(hover:none){
+  body[data-sekai-theme] :where(button,.theme-choice,.tab,.song-filter-chip,.settings-presets button,.filter-btn,.back-btn){transition-duration:120ms}
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-sekai-theme] .sekai-ambience::after{animation:none!important;transform:none!important}
+  body[data-sekai-theme] :where(button,.theme-choice,.tab,.song-filter-chip,.settings-presets button,.filter-btn,.back-btn){
+    transition:none!important;
+    scroll-behavior:auto!important;
+  }
+}
