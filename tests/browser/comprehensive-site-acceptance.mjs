@@ -439,7 +439,10 @@ await record("language-auto-detection-and-manual-switch", async () => {
   }));
   assert.equal(manual.preference, "en");
   assert.equal(manual.active, "en");
-  assert.ok(manual.cookie.includes("/zh-TW/en"));
+  assert.ok(manual.cookie.includes("/zh-TW/en"), "googtrans cookie mismatch: " + JSON.stringify({
+    manual,
+    all: (await context.cookies()).filter(item => item.name === "googtrans").map(({ value, domain, path }) => ({ value, domain, path }))
+  }));
   await context.close();
   return { automatic, manual, translateWidget };
 });
