@@ -262,6 +262,19 @@ body[data-sekai-theme="nightcord"] .sekai-ambience::after{animation:unitAtmosphe
   body[data-sekai-theme] :where(button,a):hover{filter:brightness(1.025)}
 }
 
+/* Bottom navigation alignment: community is intentionally hidden, so six
+   visible destinations must occupy six equal tracks (not the legacy seven). */
+body[data-sekai-theme] .bottom-bar{
+  grid-template-columns:repeat(6,minmax(0,1fr));
+}
+body[data-sekai-theme] .bottom-bar>.tab{
+  width:100%;
+  min-width:0;
+  justify-self:stretch;
+  align-self:stretch;
+  box-sizing:border-box;
+}
+
 /* 04 — Responsive and accessibility safeguards */
 @media(max-width:760px){
   body[data-sekai-theme] .sekai-ambience::before{opacity:.52}
