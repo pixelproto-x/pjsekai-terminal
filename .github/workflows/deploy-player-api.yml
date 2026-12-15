@@ -62,3 +62,30 @@ jobs:
               throw new Error("The Worker does not advertise all five regions.");
             }
           '
+
+      - name: Smoke-test live SUS charts across all five regions
+        env:
+          WORKER_URL: https://pjsekai-player-api.a0983439343.workers.dev
+        shell: bash
+        run: |
+          failures=0
+          for region in jp tw en kr cn; do
+            for difficulty in easy normal hard expert master append; do
+              status=$(curl --silent --show-error --max-time 40 \
+                -o chart.sus -w "%{http_code}" \
+                -H "Origin: https://pixelproto-x.github.io" \
+                "$WORKER_URL/api/chart/$region/1/$difficulty" || true)
+              if [ "$status" = "200" ] \
+                && grep -Eq '^#BPM[0-9A-Z]{2}:' chart.sus \
+                && grep -Eq '^#[0-9]{3}[1-9a-z][0-9a-z]{1,2}:' chart.sus; then
+                echo "PASS $region / Tell Your World / $difficulty"
+              else
+                echo "::warning::SUS smoke test failed: $region / Tell Your World / $difficulty (HTTP $status)"
+                head -c 2000 chart.sus || true
+                echo
+                failures=$((failures + 1))
+              fi
+            done
+          done
+          echo "Live SUS chart checks failed: $failures / 30"
+          if [ "$failures" -gt 0 ]; then exit 1; fi

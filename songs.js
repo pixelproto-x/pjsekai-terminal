@@ -1,4 +1,4 @@
-import { buildRegionalSongTitleIndex } from "./src/songs/regional-title-index.mjs?v=20261212-regional-title-index-v3";
+import { buildRegionalSongTitleIndex, gameTranslations, songNameCounterpart, isRemovedSong } from "./src/songs/regional-title-index.mjs?v=20261213-removed-song-filter-v1";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const DATA_REPOS = {
@@ -15,7 +15,7 @@ const STORAGE = {
   playlists: "pjskSongPlaylists",
 };
 const difficultyNames = { easy: "EASY", normal: "NORMAL", hard: "HARD", expert: "EXPERT", master: "MASTER", append: "APPEND" };
-const state = { songs: [], difficulties: [], chartsBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), jpMusicIdByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
+const state = { songs: [], difficulties: [], chartsBySong: new Map(), mvBySong: new Map(), mvDataLoaded: false, mvLoadError: "", searchAliasesByBundle: new Map(), regionalNamesByBundle: new Map(), jpMusicIdByBundle: new Map(), searchAliasesReady: false, favorites: new Set(), playlists: [], filter: "all", randomId: null, playlistFilterIds: null };
 const songTitleCollator = new Intl.Collator("ja");
 let sharedPlaylist=null;
 let sharedPlaylistApplied=false;
@@ -91,6 +91,30 @@ async function writeSongCache(region, songs, charts) {
     } catch { resolve(); }
   });
 }
+async function clearLegacySongSearchCaches() {
+  // Remove every older title-index cache (including community translations)
+  // immediately, regardless of which page the user opens first.
+  const db = await openSongCache();
+  if (!db) return;
+  await new Promise((resolve) => {
+    try {
+      const transaction = db.transaction(SONG_CACHE_STORE, "readwrite");
+      const store = transaction.objectStore(SONG_CACHE_STORE);
+      const request = store.getAllKeys();
+      request.onsuccess = () => {
+        for (const key of request.result || []) {
+          if (typeof key === "string" && key.startsWith("search-aliases-") && key !== "search-aliases-v7") {
+            store.delete(key);
+          }
+        }
+      };
+      transaction.oncomplete = resolve;
+      transaction.onerror = resolve;
+      transaction.onabort = resolve;
+    } catch { resolve(); }
+  });
+}
+const legacySongCacheCleanupPromise = clearLegacySongSearchCaches();
 const rawSavedSongView = readStorage(SONG_VIEW_KEY, {});
 const savedSongView = rawSavedSongView && typeof rawSavedSongView === "object" && !Array.isArray(rawSavedSongView) ? rawSavedSongView : {};
 function saveSongView() {
@@ -141,10 +165,59 @@ function createTimeoutSignal(ms) {
 }
 
 const CHART_SVG_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart-svg/";
+const CHART_SCORE_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/";
+const SUS_RENDERER_MODULE = "https://esm.sh/sekai-sus2img@1.0.0";
+let susRendererPromise = null;
 let chartViewerModal = null;
 let chartRenderRequest = 0;
 let chartSvgObjectUrl = null;
 const chartSpriteDataUrlCache = new Map();
+
+async function fetchChartSus(region, musicId, difficulty, jpMusicId = null) {
+  const url = new URL(CHART_SCORE_API + region + "/" + String(Number(musicId)) + "/" + difficulty);
+  if (Number.isSafeInteger(Number(jpMusicId)) && Number(jpMusicId) > 0) {
+    url.searchParams.set("jpMusicId", String(Number(jpMusicId)));
+  }
+  const response = await fetch(url, { cache: "force-cache", signal: createTimeoutSignal(25000) });
+  if (!response.ok) {
+    let detail = "";
+    try { detail = (await response.json()).error || ""; } catch {}
+    throw new Error(response.status === 404
+      ? "這個伺服器目前沒有這首歌的完整譜面資料"
+      : "完整譜面來源暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
+  }
+  const susText = await response.text();
+  if (!susText || !/#BPM[0-9A-Z]{2}:/i.test(susText) || !/^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(susText)) {
+    throw new Error("譜面來源回傳的內容不是有效的完整 SUS 資料");
+  }
+  return susText;
+}
+
+async function renderSusChartSvg(susText, song, chart, difficulty) {
+  if (!susRendererPromise) {
+    susRendererPromise = import(SUS_RENDERER_MODULE).then(module => {
+      if (typeof module.renderSusToSvg !== "function") throw new Error("SUS 譜面繪製模組缺少 renderSusToSvg");
+      return module;
+    }).catch(error => {
+      susRendererPromise = null;
+      throw error;
+    });
+  }
+  const renderer = await susRendererPromise;
+  const result = await renderer.renderSusToSvg({
+    sus: susText,
+    title: String(song.title || ""),
+    artist: String(song.composer || ""),
+    difficulty: difficulty.toUpperCase(),
+    playlevel: String(chart.playLevel ?? ""),
+    pixel: 240,
+    skin: "custom01",
+    isOfficial: true,
+  }, { assetOrigin: "https://raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public" });
+  if (!result?.svgText || !/<svg\b/i.test(result.svgText)) throw new Error("SUS 譜面繪製器沒有產生有效 SVG");
+  if (typeof result.url === "string" && result.url.startsWith("blob:")) URL.revokeObjectURL(result.url);
+  return result.svgText;
+}
 
 async function fetchChartSvg(musicId, difficulty) {
   const url = CHART_SVG_API + String(Number(musicId)) + "/" + difficulty;
@@ -154,7 +227,7 @@ async function fetchChartSvg(musicId, difficulty) {
     try { detail = (await response.json()).error || ""; } catch {}
     throw new Error(response.status === 404
       ? "這首歌目前沒有可用的完整譜面"
-      : "外部譜面服務暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
+      : "外部譜面備援暫時無法使用（HTTP " + response.status + (detail ? " · " + detail : "") + "）");
   }
   const svgText = await response.text();
   if (!svgText || !/<svg\b/i.test(svgText)) throw new Error("外部譜面服務回傳了無效的 SVG");
@@ -197,7 +270,7 @@ function fitChartToViewport() {
   chartViewportState.maxScale = 6;
   chartViewportState.scale = fitScale;
   chartViewportState.x = (wrap.clientWidth - width * fitScale) / 2;
-  chartViewportState.y = 12;
+  chartViewportState.y = Math.max(12, (wrap.clientHeight - height * fitScale) / 2);
   content.style.width = "100%";
   content.style.height = "100%";
   content.style.position = "relative";
@@ -214,9 +287,10 @@ function zoomChartAt(nextScale, clientX, clientY) {
   const py = clientY == null ? wrap.clientHeight / 2 : clientY - rect.top;
   const oldScale = chartViewportState.scale;
   const scale = Math.max(chartViewportState.minScale, Math.min(chartViewportState.maxScale, nextScale));
-  const ratio = scale / oldScale;
-  chartViewportState.x = px - (px - chartViewportState.x) * ratio;
-  chartViewportState.y = py - (py - chartViewportState.y) * ratio;
+  const anchorX = Math.max(0, Math.min(chartViewportState.svgWidth, (px - chartViewportState.x) / oldScale));
+  const anchorY = Math.max(0, Math.min(chartViewportState.svgHeight, (py - chartViewportState.y) / oldScale));
+  chartViewportState.x = px - anchorX * scale;
+  chartViewportState.y = py - anchorY * scale;
   chartViewportState.scale = scale;
   updateChartViewport();
 }
@@ -246,8 +320,8 @@ function setupChartViewport() {
       chartViewportState.pinchScale = chartViewportState.scale;
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
       chartViewportState.pinchAnchor = {
-        x: (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale,
-        y: (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale
+        x: Math.max(0, Math.min(chartViewportState.svgWidth, (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale)),
+        y: Math.max(0, Math.min(chartViewportState.svgHeight, (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale))
       };
     }
   });
@@ -286,7 +360,10 @@ function setupChartViewport() {
       chartViewportState.pinchScale = chartViewportState.scale;
       const rect = wrap.getBoundingClientRect();
       const midpoint = { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
-      chartViewportState.pinchAnchor = { x: (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale, y: (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale };
+      chartViewportState.pinchAnchor = {
+        x: Math.max(0, Math.min(chartViewportState.svgWidth, (midpoint.x - rect.left - chartViewportState.x) / chartViewportState.scale)),
+        y: Math.max(0, Math.min(chartViewportState.svgHeight, (midpoint.y - rect.top - chartViewportState.y) / chartViewportState.scale))
+      };
       chartViewportState.dragging = false;
     } else {
       chartViewportState.pinchDistance = 0; chartViewportState.pinchAnchor = null;
@@ -361,9 +438,9 @@ function closeChartViewer() {
   chartCloseTimer = window.setTimeout(finish, 600);
 }
 
-// Moesekai renders the complete official chart SVG. This viewer only sanitizes
-// its SVG resources and displays the finished artwork as one image.
-async function mountChartSvg(svgText, target, requestId) {
+// Fetch the selected server's official SUS chart and render it into one
+// complete SVG before sanitizing and mounting the finished chart image.
+async function mountChartSvg(svgText, target, requestId, renderMode = "sus-to-svg-complete-chart") {
   const allowedHosts = new Set([
     "raw.githubusercontent.com", "asset3.pjsekai.moe", "storage.sekai.best",
     "storage.pjsk.moe", "storage.exmeaning.com", "charts-new.unipjsk.com",
@@ -433,7 +510,7 @@ async function mountChartSvg(svgText, target, requestId) {
   image.decoding = "async";
   image.dataset.chartWidth = String(width);
   image.dataset.chartHeight = String(height);
-  image.dataset.chartRenderMode = "moesekai-complete-svg";
+  image.dataset.chartRenderMode = renderMode;
   image.src = svgUrl;
   try {
     await image.decode();
@@ -449,7 +526,7 @@ async function mountChartSvg(svgText, target, requestId) {
   chartSvgObjectUrl = svgUrl;
   image.style.cssText = "position:absolute;left:0;top:0;display:block;width:" + width + "px;height:" + height + "px;max-width:none;transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none;";
   target.replaceChildren(image);
-  console.info("[PJSK chart]", { renderer: "Moesekai chart-svg", width, height, embeddedSprites: assets.length });
+  console.info("[PJSK chart]", { renderer: "SUS to SVG", width, height, embeddedSprites: assets.length });
   return true;
 }
 async function openChartViewer(song, chart) {
@@ -477,25 +554,43 @@ async function openChartViewer(song, chart) {
     }, { once: true });
   }
   try {
-    let chartMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName || "").trim());
-    if (!chartMusicId && $("#songRegion").value !== "jp" && song.assetbundleName) {
-      await loadSongSearchAliases();
-      chartMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName).trim());
+    const region = $("#songRegion").value;
+    const regionalMusicId = Number(song.id);
+    if (!Number.isSafeInteger(regionalMusicId) || regionalMusicId <= 0) {
+      throw new Error("這首歌缺少有效的本服歌曲 ID");
     }
-    if (!chartMusicId && ($("#songRegion").value === "jp" || !song.assetbundleName)) chartMusicId = song.id;
-    if (!Number.isSafeInteger(Number(chartMusicId)) || Number(chartMusicId) <= 0) throw new Error("找不到這首歌對應的日服歌曲 ID，已停止錯誤譜面查詢");
-    const svgText = await fetchChartSvg(chartMusicId, difficulty);
-    if (requestId !== chartRenderRequest) return;
-    loading.textContent = "正在載入完整譜面圖像…";
-    const mounted = await mountChartSvg(svgText, content, requestId);
-    if (!mounted || requestId !== chartRenderRequest) return;
+    let jpMusicId = region === "jp" ? regionalMusicId : null;
+    if (region !== "jp" && song.assetbundleName) {
+      if (!state.searchAliasesReady) await loadSongSearchAliases();
+      jpMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName).trim()) || null;
+    }
+
+    let mounted = false;
+    try {
+      const susText = await fetchChartSus(region, regionalMusicId, difficulty, jpMusicId);
+      if (requestId !== chartRenderRequest) return;
+      loading.textContent = "正在解析並繪製完整譜面…";
+      const svgText = await renderSusChartSvg(susText, song, chart, difficulty);
+      if (requestId !== chartRenderRequest) return;
+      loading.textContent = "正在載入完整譜面圖像…";
+      mounted = await mountChartSvg(svgText, content, requestId, "sus-to-svg-complete-chart");
+      if (!mounted || requestId !== chartRenderRequest) return;
+    } catch (susError) {
+      if (requestId !== chartRenderRequest) return;
+      if (!jpMusicId) throw susError;
+      loading.textContent = "本服 SUS 譜面或音符素材無法使用，正在嘗試日服 SVG 備援…";
+      const fallbackSvg = await fetchChartSvg(jpMusicId, difficulty);
+      if (requestId !== chartRenderRequest) return;
+      mounted = await mountChartSvg(fallbackSvg, content, requestId, "moesekai-svg-fallback");
+      if (!mounted || requestId !== chartRenderRequest) return;
+    }
     content.hidden = false;
     loading.hidden = true;
     requestAnimationFrame(fitChartToViewport);
   } catch (error) {
     if (requestId !== chartRenderRequest) return;
     loading.hidden = false;
-    loading.textContent = error?.message || "外部完整譜面載入失敗，請稍後再試。";
+    loading.textContent = error?.message || "完整譜面載入失敗，請稍後再試。";
   }
 }
 
@@ -532,47 +627,31 @@ async function loadSongSearchAliases() {
   if (Date.now() < songSearchAliasRetryAfter) return false;
   songSearchAliasPromise = (async () => {
     const regions = Object.keys(DATA_REPOS);
-    const locales = { jp: "ja", tw: "zh-TW", en: "en", kr: "ko", cn: "zh-CN" };
-    const cached = await readSongCache("search-aliases-v3");
+    // Purge every legacy title-index cache before reading the official-only index.
+    await legacySongCacheCleanupPromise;
+    const cached = await readSongCache("search-aliases-v7");
     let catalogues = null;
-    let titleDictionaries = null;
-    if (cached && Array.isArray(cached.songs) && cached.songs.length === regions.length &&
-        cached.songs.every(item => regions.includes(item?.region) && Array.isArray(item.songs)) &&
-        Array.isArray(cached.charts) && cached.charts.length === regions.length &&
-        cached.charts.every(item => regions.includes(item?.region) && item.titles && typeof item.titles === "object") &&
+    const hasAllRegions = items => Array.isArray(items) &&
+      new Set(items.map(item => item?.region)).size === regions.length &&
+      regions.every(region => items.some(item => item?.region === region && Array.isArray(item.songs)));
+    if (cached && hasAllRegions(cached.songs) &&
         Date.now() - Number(cached.savedAt || 0) < SONG_CACHE_TTL) {
       catalogues = cached.songs;
-      titleDictionaries = cached.charts;
     } else {
-      const [catalogueResults, dictionaryResults] = await Promise.all([
-        Promise.allSettled(regions.map(async region => {
-          const response = await fetch("https://sekai-world.github.io/" + DATA_REPOS[region] + "/musics.json", {
-            cache: "force-cache", signal: createTimeoutSignal(15000)
-          });
-          if (!response.ok) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料暫時無法載入");
-          const songs = await response.json();
-          if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
-          return { region, songs };
-        })),
-        Promise.allSettled(regions.map(async region => {
-          const response = await fetch("https://raw.githubusercontent.com/Sekai-World/sekai-i18n/main/" +
-            locales[region] + "/music_titles.json", {
-              cache: "force-cache", signal: createTimeoutSignal(15000)
-            });
-          if (!response.ok) throw new Error(REGION_NAMES[region] + "歌曲名稱索引暫時無法載入");
-          const titles = await response.json();
-          if (!titles || typeof titles !== "object" || Array.isArray(titles)) {
-            throw new Error(REGION_NAMES[region] + "歌曲名稱索引格式不正確");
-          }
-          return { region, titles };
-        }))
-      ]);
-      catalogues = catalogueResults.filter(result => result.status === "fulfilled").map(result => result.value);
-      titleDictionaries = dictionaryResults.filter(result => result.status === "fulfilled").map(result => result.value);
-      if (!catalogues.some(item => item.region === "jp")) throw new Error("日服歌曲索引無法載入，無法建立跨服歌曲對照");
-      if (catalogueResults.every(result => result.status === "fulfilled") && dictionaryResults.every(result => result.status === "fulfilled")) await writeSongCache("search-aliases-v3", catalogues, titleDictionaries);
+      // Cross-server matching is only reliable when every official regional
+      // catalogue is present. Never mark a partial index as ready.
+      catalogues = await Promise.all(regions.map(async region => {
+        const response = await fetch("https://sekai-world.github.io/" + DATA_REPOS[region] + "/musics.json", {
+          cache: "force-cache", signal: createTimeoutSignal(15000)
+        });
+        if (!response.ok) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料暫時無法載入");
+        const songs = await response.json();
+        if (!Array.isArray(songs)) throw new Error(REGION_NAMES[region] + "遊戲歌曲資料格式不正確");
+        return { region, songs };
+      }));
+      await writeSongCache("search-aliases-v7", catalogues, []);
     }
-    const regionalIndex = buildRegionalSongTitleIndex(catalogues, titleDictionaries);
+    const regionalIndex = buildRegionalSongTitleIndex(catalogues);
     const aliases = new Map();
     const jpMusicIdByBundle = new Map();
     for (const [bundle, entry] of regionalIndex) {
@@ -585,6 +664,7 @@ async function loadSongSearchAliases() {
       if (entry.jpMusicId != null) jpMusicIdByBundle.set(bundle, entry.jpMusicId);
     }
     state.jpMusicIdByBundle = jpMusicIdByBundle;
+    state.regionalNamesByBundle = regionalIndex;
     state.searchAliasesByBundle = aliases;
     state.searchAliasesReady = true;
     return true;
@@ -608,7 +688,8 @@ function visibleSongs() {
       (!levelRange || (Number(chart.playLevel) >= minLevel && Number(chart.playLevel) <= maxLevel))
     );
     const titleAliases = state.searchAliasesByBundle.get(String(song.assetbundleName || "").trim());
-    const searchableFields = [song.title, song.pronunciation, song.lyricist, song.composer, song.arranger].map(normalizeSongSearchText);
+    // The selected server's translation stays searchable even if the five-server index fails to load.
+    const searchableFields = [song.title, song.pronunciation, song.lyricist, song.composer, song.arranger, ...gameTranslations(song)].map(normalizeSongSearchText);
     const matchesQuery = !query || searchableFields.some(value => value.includes(query)) || [...(titleAliases || [])].some(value => value.includes(query));
     if (matchingCharts.length) matchingLevels.set(Number(song.id), Math.max(...matchingCharts.map(chart => Number(chart.playLevel) || 0)));
     const matchesDifficulty = !difficulty || charts.some((chart) => chart.musicDifficulty === difficulty);
@@ -802,6 +883,7 @@ function renderSongMv(song) {
 function renderSongs() {
   const songs = visibleSongs();
   const visibleBatch = songs.slice(0, renderedSongLimit);
+  const region = $("#songRegion").value;
   $("#songList").innerHTML = visibleBatch.map((song) => {
     const allCharts = getCharts(song.id);
     const levelRange = $("#songLevel").value;
@@ -819,8 +901,13 @@ function renderSongs() {
     const primaryMv = songVideos.find((video) => video.type === "official_2dmv" && formatMvDuration(video.duration)) || songVideos.find((video) => formatMvDuration(video.duration));
     const duration = formatMvDuration(primaryMv?.duration);
     const meta = (song.composer || song.lyricist || "作曲者未提供") + (duration ? "　MV " + duration : "");
+    const counterpart = songNameCounterpart(song, region, state.regionalNamesByBundle.get(String(song.assetbundleName || "").trim()));
+    // translate="no" keeps the interface translator from rewriting official game names.
+    const counterpartMarkup = counterpart
+      ? '<div class="song-card-meta song-card-counterpart"><span class="song-card-counterpart-label">' + escapeHTML(counterpart.label) + '</span><span class="notranslate" translate="no" lang="' + escapeHTML(counterpart.lang) + '">' + escapeHTML(counterpart.text) + '</span></div>'
+      : "";
     return '<article class="song-card" data-song-id="' + song.id + '">' +
-      '<div class="song-card-head"><div><h3>' + escapeHTML(song.title) + '</h3><div class="song-card-meta">' + escapeHTML(meta) + '</div></div>' +
+      '<div class="song-card-head"><div><h3 class="notranslate" translate="no">' + escapeHTML(song.title) + '</h3>' + counterpartMarkup + '<div class="song-card-meta">' + escapeHTML(meta) + '</div></div>' +
       '<button class="song-favorite" type="button" data-action="favorite" aria-pressed="' + state.favorites.has(song.id) + '">' + (state.favorites.has(song.id) ? "已收藏" : "收藏") + '</button></div>' + renderSongMv(song) +
       '<div class="song-difficulties">' + chartMarkup + '</div>' +
       '<div class="song-playlist-controls"><select class="song-playlist-target" data-role="playlist-target" aria-label="選擇歌單">' + state.playlists.map((playlist, index) => '<option value="' + index + '">' + escapeHTML(playlist.name) + '</option>').join("") + '</select>' + '<button class="song-playlist-add" type="button" data-action="playlist-add">加入歌單</button></div></article>';
@@ -870,7 +957,7 @@ function setFilter(filter) {
   renderSongs();
 }
 function applySongCatalogue(songs, charts, { applyShared = true } = {}) {
-  state.songs = songs.filter(song => song && song.title && !song.isFullLength &&
+  state.songs = songs.filter(song => song && song.title && !song.isFullLength && !isRemovedSong(song) &&
     isValidSongId(song.id) && isValidPublishedAt(song.publishedAt));
   const availableSongIds = new Set(state.songs.map((song) => Number(song.id)));
   state.difficulties = charts.filter((chart) =>

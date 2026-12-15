@@ -32,7 +32,7 @@
 })();
 </script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="songs.css?v=20261210-chart-preview-rebuild-v1">
+<link rel="stylesheet" href="songs.css?v=20261213-ingame-names-v1">
 <link rel="stylesheet" href="player-workspace.css?v=20261208-player-workspace-style-audit-v2">
 <link rel="stylesheet" href="game-tools.css?v=20261206-play-history-v2">
 <link rel="stylesheet" href="community.css?v=20261205-community-v1">
@@ -1176,7 +1176,7 @@ html.low-performance .bottom-bar .tab-indicator{
     </section>
     <section class="songs-workbench">
       <div class="songs-toolbar">
-        <label class="songs-search"><span>搜尋歌曲</span><input id="songSearch" type="search" placeholder="輸入歌曲名稱或作曲者" autocomplete="off"></label>
+        <label class="songs-search"><span>搜尋歌曲</span><input id="songSearch" type="search" placeholder="輸入原名、遊戲內譯名或作曲者" autocomplete="off"></label>
         <label><span>難度</span><select id="songDifficulty"><option value="">全部難度</option><option value="easy">EASY</option><option value="normal">NORMAL</option><option value="hard">HARD</option><option value="expert">EXPERT</option><option value="master">MASTER</option><option value="append">APPEND</option></select></label>
         <label><span>等級</span><select id="songLevel"><option value="">全部等級</option><option value="1-19">19 以下</option><option value="20-24">20 至 24</option><option value="25-29">25 至 29</option><option value="30-32">30 至 32</option><option value="33-36">33 至 36</option><option value="37-99">37 以上</option></select></label>
         <label><span>排序</span><select id="songSort"><option value="title">歌曲名稱</option><option value="level-desc">難度由高至低</option><option value="level-asc">難度由低至高</option><option value="newest">最新收錄</option></select></label>
@@ -1382,11 +1382,11 @@ html.low-performance .bottom-bar .tab-indicator{
       <div class="settings-row-head"><div><strong>選擇主題</strong><span>每個團體都有自己的背景和介面風格</span></div></div>
       <div class="theme-grid" id="themeGrid">
         <button class="theme-choice theme-virtual" data-theme="virtual-singer" type="button" aria-label="虛擬歌手主題"><span class="theme-dot"></span><span><strong>虛擬歌手</strong><small>VIRTUAL SINGER</small></span></button>
-        <button class="theme-choice theme-leo" data-theme="leo-need" type="button" aria-label="Leo need 主題"><span class="theme-dot"></span><span><strong>Leo need</strong><small>星空樂團</small></span></button>
-        <button class="theme-choice theme-mmj" data-theme="more-more-jump" type="button" aria-label="MORE MORE JUMP 主題"><span class="theme-dot"></span><span><strong>MORE MORE JUMP</strong><small>偶像舞台</small></span></button>
+        <button class="theme-choice theme-leo" data-theme="leo-need" type="button" aria-label="Leo/need 主題"><span class="theme-dot"></span><span><strong>Leo/need</strong><small>星空樂團</small></span></button>
+        <button class="theme-choice theme-mmj" data-theme="more-more-jump" type="button" aria-label="MORE MORE JUMP! 主題"><span class="theme-dot"></span><span><strong>MORE MORE JUMP!</strong><small>偶像舞台</small></span></button>
         <button class="theme-choice theme-vbs" data-theme="vivid-bad-squad" type="button" aria-label="Vivid BAD SQUAD 主題"><span class="theme-dot"></span><span><strong>Vivid BAD SQUAD</strong><small>街頭音樂</small></span></button>
-        <button class="theme-choice theme-wxs" data-theme="wonderlands-showtime" type="button" aria-label="Wonderlands Showtime 主題"><span class="theme-dot"></span><span><strong>Wonderlands Showtime</strong><small>繽紛劇場</small></span></button>
-        <button class="theme-choice theme-n25" data-theme="nightcord" type="button" aria-label="25時 Nightcord 主題"><span class="theme-dot"></span><span><strong>25時 Nightcord</strong><small>深夜音樂</small></span></button>
+        <button class="theme-choice theme-wxs" data-theme="wonderlands-showtime" type="button" aria-label="Wonderlands×Showtime 主題"><span class="theme-dot"></span><span><strong>Wonderlands×<wbr>Showtime</strong><small>繽紛劇場</small></span></button>
+        <button class="theme-choice theme-n25" data-theme="nightcord" type="button" aria-label="25時、ナイトコードで。主題"><span class="theme-dot"></span><span><strong>25時、<wbr>ナイトコードで。</strong><small>深夜音樂</small></span></button>
       </div>
       <div class="data-status" id="themeStatus">目前主題 虛擬歌手</div>
     </div>
@@ -1407,19 +1407,21 @@ html.low-performance .bottom-bar .tab-indicator{
 <button class="scroll-top-fab" id="scrollTopBtn" type="button" aria-label="回到頂端"><span aria-hidden="true">↑</span><span>回到頂端</span></button>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <link rel="stylesheet" href="sekai-themes.css?v=20261205-six-unit-visual-redesign-v1">
-<link rel="stylesheet" href="unit-theme-system.css?v=20261205-unit-theme-system-v1">
+<link rel="stylesheet" href="unit-theme-system.css?v=20261215-unit-theme-base-v1">
 <link rel="stylesheet" href="song-lyrics.css?v=20261206-community-lyrics-v1">
 <link rel="stylesheet" href="mobile-interactions.css?v=20261211-more-sheet-close-animation-v1">
 <link rel="stylesheet" href="ui-motion.css?v=20261208-shutters-v1">
 <link rel="stylesheet" href="vendor/shutters-accordion.css?v=1.3.1">
 <link rel="stylesheet" href="shutters-disclosure.css?v=20261208-shutters-v5">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Chango&family=Fredoka:wght@600&family=Orbitron:wght@700&family=Permanent+Marker&family=Shippori+Mincho:wght@700&display=swap">
+<link rel="stylesheet" href="unit-identity.css?v=20261215-unit-identity-v3">
 <script src="language.js?v=20261213-review-fixes-v1"></script>
-<script type="module" src="app-shell.js?v=20261213-review-fixes-v1"></script>
+<script type="module" src="app-shell.js?v=20261215-review-fixes-v2"></script>
 <script type="module" src="mobile-interactions.js?v=20261208-shutters-v1"></script>
-<script type="module" src="player-lookup.js?v=20261213-review-fixes-v1"></script>
+<script type="module" src="player-lookup.js?v=20261215-review-fixes-v2"></script>
 
 <script type="module" src="player-workspace.js?v=20261208-cross-tab-workspace-sync-v2"></script>
-<script type="module" src="songs.js?v=20261212-song-manager-hardening-v3"></script>
+<script type="module" src="songs.js?v=20261213-regional-sus-chart-v3"></script>
 
 
 

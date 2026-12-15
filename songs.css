@@ -15,6 +15,8 @@
 .song-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .song-card h3{margin:0;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
 .song-card-meta{margin-top:5px;color:var(--muted);font-size:10px;line-height:1.6}
+.song-card .song-card-counterpart{margin-top:3px;font-size:12px;overflow-wrap:anywhere}
+.song-card-counterpart-label{display:inline-block;margin-right:6px;padding:0 6px;border:1px solid currentColor;border-radius:999px;font-size:9px;font-weight:800;line-height:1.6;white-space:nowrap}
 .song-favorite{flex:none;padding:7px 11px}
 .song-favorite[aria-pressed="true"]{background:#fff0f5;border-color:#f4a4c2;color:#b83b70}
 .song-difficulties{display:flex;flex-wrap:wrap;gap:6px;margin:13px 0}

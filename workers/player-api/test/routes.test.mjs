@@ -57,39 +57,116 @@ test("parses chart proxy paths only for supported regions, IDs, and difficulties
   assert.equal(parseChartPath("/api/chart/tw/0110/unknown"), null);
 });
 
-test("chart proxy returns SUS text with the website CORS header", async () => {
-  const sus = "#TITLE Test\\n#BPM 120\\n#00002:0000";
+test("TW chart requests use the official TC chart-data bucket first", async () => {
+  const sus = "#TITLE Test\n#BPM01:120\n#00002:0000\n#00012:01";
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", { headers: { Origin: ALLOWED_ORIGIN } }), {
     FETCH: async (url, options) => {
-      assert.ok(String(url).endsWith("/sekai-tw-assets/music/music_score/0110_01/master.txt"));
-      assert.equal(options.headers.referer, "https://sekai.best/");
+      assert.ok(String(url).endsWith("/sekai-tc-assets/music/music_score/0110_01_rip/master.txt"));
+      assert.equal(options.headers.referer, undefined);
       return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
     },
   });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("access-control-allow-origin"), ALLOWED_ORIGIN);
-  assert.match(await response.text(), /#BPM 120/);
+  assert.equal(response.headers.get("x-chart-source-bucket"), "tc");
+  assert.match(await response.text(), /#BPM01:120/);
 });
 
-test("chart proxy transparently falls back to JP when a regional chart file is missing", async () => {
-  const sus = "#TITLE Test\\n#BPM 120\\n#00002:0000";
+test("TW chart requests fall back to the TW bucket when TC chart data is absent", async () => {
+  const sus = "#TITLE TW bucket fallback\n#BPM01:128\n#00002:0000\n#00012:01";
   const requested = [];
-  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0696/easy", {
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
     headers: { Origin: ALLOWED_ORIGIN },
   }), {
-    FETCH: async (url) => {
-      requested.push(String(url));
-      if (String(url).includes("sekai-tw-assets")) return new Response("not found", { status: 404 });
-      if (String(url).includes("sekai-jp-assets")) return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
+    FETCH: async url => {
+      const value = String(url);
+      requested.push(value);
+      if (value.includes("sekai-tc-assets")) return new Response("not found", { status: 404 });
+      if (value.includes("sekai-tw-assets") && value.includes("_01_rip/master.txt")) {
+        return new Response(sus, { status: 200 });
+      }
       return new Response("not found", { status: 404 });
     },
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(requested.map((url) => url.includes("sekai-tw-assets") ? "tw" : "jp"), ["tw", "tw", "tw", "jp"]);
-  assert.equal(response.headers.get("x-chart-source-region"), "jp");
-  assert.match(await response.text(), /#BPM 120/);
+  assert.equal(response.headers.get("x-chart-source-bucket"), "tw");
+  assert.equal(requested.length, 6);
+});
+test("chart proxy accepts valid SUS note channels beyond the basic tap channel", async () => {
+  const sus = "#TITLE Alternate note channel\n#BPM01:120\n#00002:0000\n#00042:01";
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/jp/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async () => new Response(sus, { status: 200 }),
+  });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /#00042:01/);
 });
 
+test("chart proxy tries the non-rip directory when the rip directory is absent", async () => {
+  const sus = "#TITLE Non-rip fallback\n#BPM01:128\n#00002:0000\n#00012:01";
+  const requested = [];
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/jp/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async url => {
+      requested.push(String(url));
+      if (String(url).includes("_01_rip/")) return new Response("not found", { status: 404 });
+      if (String(url).includes("_01/master.txt")) return new Response(sus, { status: 200 });
+      return new Response("not found", { status: 404 });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requested.length, 6);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("/0110_01_rip/master.txt")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("/0110_01/master.txt")));
+});
+
+test("chart proxy falls back only to the explicitly mapped Japanese music ID", async () => {
+  const sus = "#TITLE Test\n#BPM01:120\n#00002:0000\n#00012:01";
+  const requested = [];
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0696/easy?jpMusicId=0110", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async url => {
+      requested.push(String(url));
+      if (String(url).includes("sekai-tc-assets") || String(url).includes("sekai-tw-assets")) {
+        return new Response("not found", { status: 404 });
+      }
+      if (String(url).includes("sekai-jp-assets") && String(url).includes("/0110_01_rip/easy.txt")) {
+        return new Response(sus, { status: 200, headers: { "content-type": "text/plain" } });
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requested.length, 9);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tc-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-jp-assets/music/music_score/0110_01_rip/easy.txt")));
+  assert.equal(response.headers.get("x-chart-source-region"), "jp");
+  assert.equal(response.headers.get("x-chart-source-bucket"), "jp");
+  assert.match(await response.text(), /#BPM01:120/);
+});
+
+test("regional-only songs never fall back to an unrelated Japanese ID", async () => {
+  const requested = [];
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0696/easy", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    FETCH: async url => {
+      requested.push(String(url));
+      return new Response("not found", { status: 404 });
+    },
+  });
+  assert.equal(response.status, 404);
+  assert.equal(requested.length, 12);
+  assert.ok(requested.slice(0, 3).every(url => url.includes("sekai-tc-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(3, 6).every(url => url.includes("sekai-tw-assets/") && url.includes("_01_rip/")));
+  assert.ok(requested.slice(6, 9).every(url => url.includes("sekai-tc-assets/") && url.includes("_01/easy.txt")));
+  assert.ok(requested.slice(9, 12).every(url => url.includes("sekai-tw-assets/") && url.includes("_01/easy.txt")));
+  assert.ok(requested.every(url => !url.includes("sekai-jp-assets/")));
+});
 test("chart proxy rejects arbitrary origins before fetching upstream", async () => {
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", { headers: { Origin: "https://evil.example" } }), {
     FETCH: async () => { throw new Error("must not fetch"); },
@@ -99,7 +176,7 @@ test("chart proxy rejects arbitrary origins before fetching upstream", async () 
 
 
 test("chart proxy tries the backup mirror before falling back to JP", async () => {
-  const sus = "#TITLE Regional Mirror Test\\n#BPM 128\\n#00002:0000";
+  const sus = "#TITLE Regional Mirror Test\n#BPM01:128\n#00002:0000\n#00012:01";
   const requested = [];
   const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
     headers: { Origin: ALLOWED_ORIGIN },
@@ -115,8 +192,9 @@ test("chart proxy tries the backup mirror before falling back to JP", async () =
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("x-chart-source-region"), "tw");
   assert.equal(response.headers.get("x-chart-source-host"), "storage.pjsk.moe");
-  assert.equal(requested.length, 2);
-  assert.match(await response.text(), /#BPM 128/);
+  assert.ok(requested[2].includes("/0110_01_rip/master.txt"));
+  assert.equal(requested.length, 3);
+  assert.match(await response.text(), /#BPM01:128/);
 });
 
 
@@ -146,4 +224,46 @@ test("chart SVG fallback proxies Moesekai and rewrites note sprites to reachable
   assert.ok(!body.includes("charts-new.unipjsk.com"));
   assert.ok(body.includes('preserveAspectRatio="none"'));
   assert.ok(body.includes('width="0"') && body.includes('height="0"'));
+});
+
+
+test("mixed mirror 404 and timeout is not misreported as a missing chart", async () => {
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/jp/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    CHART_FETCH_TIMEOUT_MS: 5,
+    FETCH: async (url, options) => {
+      if (String(url).includes("storage.sekai.best")) {
+        return new Response("not found", { status: 404 });
+      }
+      return new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => {
+          const error = new Error("upstream timed out");
+          error.name = "AbortError";
+          reject(error);
+        }, { once: true });
+      });
+    },
+  });
+  assert.equal(response.status, 502);
+  const payload = await response.json();
+  assert.equal(payload.error, "CHART_SOURCE_UNAVAILABLE");
+  assert.ok(payload.attempts.some(item => item.includes("timeout")));
+});
+
+
+test("chart cache key is versioned after the TC-first resolver change", async () => {
+  const keys = [];
+  const sus = "#TITLE Cache version\n#BPM01:120\n#00002:0000\n#00012:01";
+  const response = await worker.fetch(new Request("https://worker.test/api/chart/tw/0110/master", {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), {
+    PROFILE_CACHE: {
+      match: async request => { keys.push(new URL(request.url).searchParams.get("__chart_cache")); return null; },
+      put: async () => {},
+    },
+    FETCH: async () => new Response(sus, { status: 200 }),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(keys, ["v3"]);
 });

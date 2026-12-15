@@ -599,7 +599,7 @@ jobs:
             { id: 1, title: 'CI Song Alpha', composer: 'CI Composer', publishedAt: Date.now() - 10000, secForMusicScoreMaker: 120 },
             { id: 2, title: 'CI Song Beta', composer: 'CI Composer', publishedAt: Date.now() - 9000, secForMusicScoreMaker: 150 },
             { id: 3, title: 'CI Song Gamma', composer: 'CI Composer', publishedAt: Date.now() - 8000, secForMusicScoreMaker: 180 },
-            { id: 696, title: 'CI Missing SUS Song', composer: 'CI Composer', publishedAt: Date.now() - 7000, secForMusicScoreMaker: 90 }
+            { id: 696, title: 'CI Missing SUS Song', composer: 'CI Composer', assetbundleName: 'jacket_s_000696', publishedAt: Date.now() - 7000, secForMusicScoreMaker: 90 }
           ]) }));
           await songsPage.route('https://sekai-world.github.io/**/musicDifficulties.json', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
             { musicId: 1, musicDifficulty: 'expert', playLevel: 30 },
@@ -685,14 +685,14 @@ jobs:
           await songRegionPicker.locator('.server-picker-option[data-value="jp"]').click();
           const chartAssetResponses = [];
           songsPage.on('response', response => {
-            if (response.url().includes('raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/')) {
+            if (response.url().includes('raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public/')) {
               chartAssetResponses.push({ url: response.url(), status: response.status() });
             }
           });
           const chartWorkerResponses = [];
           await songsPage.route('https://pjsekai-player-api.a0983439343.workers.dev/api/chart/**', async route => {
             const requestUrl = route.request().url();
-            if (requestUrl.endsWith('/api/chart/tw/0696/easy')) {
+            if (new URL(requestUrl).pathname === '/api/chart/tw/696/easy') {
               chartWorkerResponses.push({ url: requestUrl, status: 404, simulatedMissingSUS: true });
               return route.fulfill({
                 status: 404,
@@ -757,10 +757,10 @@ jobs:
             };
           });
           interactions.push({
-            label: 'live-Moesekai-SVG-chart-and-visible-image',
+            label: 'live-SUS-to-SVG-chart-and-visible-image',
             result: chartSvgVisible && renderedChart.width > 0 && renderedChart.height > 0 &&
               renderedChart.imageReady && renderedChart.loadingHidden &&
-              renderedChart.renderMode === 'moesekai-complete-svg' &&
+              renderedChart.renderMode === 'sus-to-svg-complete-chart' && chartAssetResponses.some(item => item.status === 200) &&
               renderedChart.imageUrl.startsWith('blob:') ? 'passed' : 'failed',
             renderedChart,
             chartWorkerResponses,
@@ -786,7 +786,7 @@ jobs:
           });
           interactions.push({ label: 'desktop-chart-wheel-zoom', result: desktopZoom.initial > 0 && desktopZoom.zoomed > desktopZoom.initial && desktopZoom.restoredClose ? 'passed' : 'failed', desktopZoom });
           if (!renderedChart.modalHidden) await songsPage.locator('.song-chart-exit').click();
-          await songsPage.route('https://storage.sekai.best/sekai-music-charts/**', route => route.abort());
+          await songsPage.route('https://raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/**', route => route.abort());
           const songRegionPickerForFallback = songsPage.locator('.server-picker[data-server-picker="songRegion"]');
           await songRegionPickerForFallback.locator('.server-picker-trigger').click();
           await songRegionPickerForFallback.locator('.server-picker-option[data-value="tw"]').click();
@@ -816,10 +816,10 @@ jobs:
             };
           });
           interactions.push({
-            label: 'missing-PNG-falls-back-to-Moesekai-SVG-in-modal',
+            label: 'missing-SUS-or-sprite-falls-back-to-Moesekai-SVG-in-modal',
             result: fallbackChartVisible && fallbackChart.imageReady && fallbackChart.loadingHidden &&
               fallbackChart.width > 0 && fallbackChart.height > 0 && fallbackChart.imageCount === 1 &&
-              fallbackChart.renderMode === 'moesekai-complete-svg' &&
+              fallbackChart.renderMode === 'moesekai-svg-fallback' &&
               chartSvgWorkerResponses.some(item => item.status === 200 && item.sourceHost === 'pjsk.moe') ? 'passed' : 'failed',
             fallbackChart,
             chartWorkerResponses,
@@ -829,7 +829,7 @@ jobs:
           if (fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-svg-fallback-modal.png', fullPage: false });
           if (!fallbackChartVisible) await songsPage.screenshot({ path: 'browser-output/chart-fallback-failure.png' });
           await songsPage.locator('.song-chart-exit').click();
-          await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.includes('chart') || item.label.includes('moe')) }, null, 2));
+          await fs.writeFile('browser-output/chart-report.json', JSON.stringify({ interactions: interactions.filter(item => item.label.toLowerCase().includes('chart') || item.label.toLowerCase().includes('moe') || item.label.toLowerCase().includes('fallback')) }, null, 2));
 
           const playlistFormVisible = await songsPage.locator('#songPlaylistName').isVisible();
           const songCount = await songsPage.locator('#songList .song-card').count();
@@ -961,7 +961,7 @@ jobs:
           interactions.push({ label: 'mobile-song-panels', result: mobilePlaylistTabVisible && mobilePlaylistFormVisible && mobileSongListVisible ? 'passed' : 'failed', mobilePlaylistTabVisible, mobilePlaylistFormVisible, mobileSongListVisible });
           const mobileChartAssetResponses = [];
           mobileSongsPage.on('response', response => {
-            if (response.url().includes('raw.githubusercontent.com/StarMoe-org/Moesekai/main/web/public/notes_new/custom01/')) {
+            if (response.url().includes('raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public/')) {
               mobileChartAssetResponses.push({ url: response.url(), status: response.status() });
             }
           });
@@ -1018,12 +1018,13 @@ jobs:
             };
           });
           const mobileNotesLoaded = mobileChartAssetResponses.some(item => item.status === 200 && /notes_[0-6]\.png$/.test(item.url));
+          if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal-before-zoom.png' });
           interactions.push({
             label: 'mobile-chart-modal-renders-and-fits-screen',
             result: mobileChartVisible && mobileChart.imageReady && mobileChart.loadingHidden &&
               mobileChart.dialogWidth <= mobileChart.viewportWidth && mobileChart.dialogHeight <= mobileChart.viewportHeight &&
               mobileChart.svgWidth > 0 && mobileChart.svgHeight > 0 &&
-              mobileChart.renderMode === 'moesekai-complete-svg' && mobileNotesLoaded ? 'passed' : 'failed',
+              mobileChart.renderMode === 'sus-to-svg-complete-chart' && mobileNotesLoaded ? 'passed' : 'failed',
             mobileChart,
             mobileChartAssetResponses
           });
@@ -1049,12 +1050,17 @@ jobs:
             fire('pointermove', 2, x2 + 70);
             await frames(12);
             const zoomed = readScale();
+            const zoomedTransform = image ? image.style.transform : '';
+            const wrapRect = wrap.getBoundingClientRect();
+            const imageRect = image?.getBoundingClientRect();
+            const visibleWidth = imageRect ? Math.max(0, Math.min(imageRect.right, wrapRect.right) - Math.max(imageRect.left, wrapRect.left)) : 0;
+            const visibleHeight = imageRect ? Math.max(0, Math.min(imageRect.bottom, wrapRect.bottom) - Math.max(imageRect.top, wrapRect.top)) : 0;
             fire('pointerup', 2, x2 + 70);
             fire('pointerup', 1, x1);
             await frames(4);
-            return { initial, zoomed, changed: zoomed > initial };
+            return { initial, zoomed, changed: zoomed > initial, zoomedTransform, visibleWidth, visibleHeight };
           });
-          interactions.push({ label: 'mobile-chart-pinch-zoom', result: mobileChartVisible && mobileZoom.initial > 0 && mobileZoom.zoomed > mobileZoom.initial ? 'passed' : 'failed', mobileZoom });
+          interactions.push({ label: 'mobile-chart-pinch-zoom', result: mobileChartVisible && mobileZoom.initial > 0 && mobileZoom.zoomed > mobileZoom.initial && mobileZoom.visibleWidth > 50 && mobileZoom.visibleHeight > 50 ? 'passed' : 'failed', mobileZoom });
           if (mobileChartVisible) await mobileSongsPage.screenshot({ path: 'browser-output/chart-mobile-modal.png' });
           await mobileSongsPage.close();
 

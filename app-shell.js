@@ -146,11 +146,11 @@ if (bottomBar && tabIndicator) {
 const validRoutes = new Set(pages.map((page) => page.dataset.page));
 const themeNames = {
   "virtual-singer": "虛擬歌手",
-  "leo-need": "Leo need",
-  "more-more-jump": "MORE MORE JUMP",
+  "leo-need": "Leo/need",
+  "more-more-jump": "MORE MORE JUMP!",
   "vivid-bad-squad": "Vivid BAD SQUAD",
-  "wonderlands-showtime": "Wonderlands Showtime",
-  nightcord: "25時 Nightcord",
+  "wonderlands-showtime": "Wonderlands×Showtime",
+  nightcord: "25時、ナイトコードで。",
 };
 let toastTimer;
 

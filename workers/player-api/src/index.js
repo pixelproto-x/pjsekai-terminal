@@ -503,7 +503,10 @@ async function handleCommunity(request, env, origin, url) {
 
 async function handleChartScore(request, env, origin, chart) {
   const cache = env.PROFILE_CACHE || globalThis.caches?.default;
-  const cacheKey = new Request(request.url, { method: "GET" });
+  // Version the key so pre-fix results from the old region/bucket fallback cannot mask this resolver.
+  const cacheUrl = new URL(request.url);
+  cacheUrl.searchParams.set("__chart_cache", "v3");
+  const cacheKey = new Request(cacheUrl, { method: "GET" });
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -512,94 +515,133 @@ async function handleChartScore(request, env, origin, chart) {
         headers: {
           "content-type": "text/plain; charset=utf-8",
           "access-control-allow-origin": origin,
-          "access-control-expose-headers": "x-chart-source-region, x-chart-source-host",
+          "access-control-expose-headers": "x-chart-source-region, x-chart-source-bucket, x-chart-source-host",
           "vary": "Origin",
           "cache-control": "public, max-age=86400, s-maxage=86400",
           "x-content-type-options": "nosniff",
           "x-chart-cache": "HIT",
           "x-chart-source-region": hit.headers.get("x-chart-source-region") || chart.region,
+          "x-chart-source-bucket": hit.headers.get("x-chart-source-bucket") || "",
           "x-chart-source-host": hit.headers.get("x-chart-source-host") || "",
         },
       });
     } catch { /* Continue to upstream if cache is unavailable. */ }
   }
 
-  const musicId = String(chart.musicId).padStart(4, "0");
+  const primaryMusicId = String(Number(chart.musicId)).padStart(4, "0");
+  const url = new URL(request.url);
+  const rawJpMusicId = url.searchParams.get("jpMusicId") || "";
+  const jpMusicId = chart.region !== "jp" && /^\d{1,6}$/.test(rawJpMusicId) && Number(rawJpMusicId) > 0
+    ? String(Number(rawJpMusicId)).padStart(4, "0")
+    : null;
   const fetchImpl = env.FETCH || fetch;
   const requestHeaders = {
     accept: "text/plain,*/*;q=0.8",
-    referer: "https://sekai.best/",
     "user-agent": "Mozilla/5.0 (compatible; pjsekai-terminal/1.0; +https://pixelproto-x.github.io/pjsekai-terminal/)",
   };
-
-  // Try both public asset mirrors for the selected region before falling back to JP.
-  // The mirrors are independent: a missing object on one host does not mean the
-  // chart is absent from the regional catalogue.
   const assetHosts = [
     "https://storage.sekai.best",
     "https://storage.pjsk.moe",
     "https://storage.exmeaning.com",
   ];
-  const regions = chart.region === "jp" ? ["jp"] : [chart.region, "jp"];
-  const attempts = regions.flatMap((region) => assetHosts.map((host) => ({
-    region,
-    host,
-    url: `${host}/sekai-${region}-assets/music/music_score/${musicId}_01/${chart.difficulty}.txt`,
-  })));
 
-  let susText = "";
-  let sourceRegion = "";
-  let sourceHost = "";
+  // TW master data is published as "tc". Chart files use the chart-data
+  // server bucket ("tc"), while "tw" remains a secondary mirror/asset bucket.
+  const primaryAssetRegions = chart.region === "tw" ? ["tc", "tw"] : [chart.region];
+  const sources = primaryAssetRegions.map(assetRegion => ({
+    region: chart.region,
+    assetRegion,
+    musicId: primaryMusicId,
+  }));
+  if (jpMusicId) sources.push({ region: "jp", assetRegion: "jp", musicId: jpMusicId });
+
   const failures = [];
-  for (const candidate of attempts) {
-    let upstream;
+  let selected = null;
+  const fetchTimeoutMs = Math.max(1, Math.min(8000, Number(env.CHART_FETCH_TIMEOUT_MS) || 8000));
+  async function fetchMirrorGroup(candidates) {
+    const controllers = candidates.map(() => new AbortController());
+    const promises = candidates.map(async (candidate, index) => {
+      const controller = controllers[index];
+      let timedOut = false;
+      const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, fetchTimeoutMs);
+      try {
+        const upstream = await fetchImpl(candidate.url, {
+          method: "GET",
+          headers: requestHeaders,
+          signal: controller.signal,
+          cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
+        });
+        if (!upstream.ok) {
+          failures.push(candidate.assetRegion + "@" + candidate.host + ": HTTP " + upstream.status);
+          throw new Error("HTTP " + upstream.status);
+        }
+        const body = await upstream.text();
+        if (!body || body.length > 8_000_000 ||
+            !/^#BPM[0-9A-Z]{2}:/im.test(body) ||
+            !/^#\d{3}[1-9a-z][0-9a-z]{1,2}:/im.test(body)) {
+          failures.push(candidate.host + ": invalid SUS payload");
+          throw new Error("Invalid SUS payload");
+        }
+        return { candidate, body };
+      } catch (error) {
+        if (timedOut || !controller.signal.aborted) {
+          const detail = timedOut || error?.name === "AbortError" ? "timeout" : (error?.message || "network error");
+          const failurePrefix = candidate.assetRegion + "@" + candidate.host + ": " + detail;
+          if (!failures.some(item => item.startsWith(failurePrefix))) failures.push(failurePrefix);
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    });
     try {
-      upstream = await fetchImpl(candidate.url, {
-        method: "GET",
-        headers: requestHeaders,
-        cf: { cacheTtl: CHART_CACHE_TTL_SECONDS, cacheEverything: true },
-      });
-    } catch (error) {
-      failures.push(candidate.host + ": " + (error?.message || "network error"));
-      continue;
+      const winner = await Promise.any(promises);
+      controllers.forEach(controller => controller.abort());
+      return winner;
+    } catch {
+      return null;
     }
-    if (!upstream.ok) {
-      failures.push(candidate.host + ": HTTP " + upstream.status);
-      continue;
-    }
-    const body = await upstream.text();
-    if (!body || body.length > 8_000_000 ||
-        (!body.includes("#BPM") && !body.includes("#00002"))) {
-      failures.push(candidate.host + ": invalid SUS payload");
-      continue;
-    }
-    susText = body;
-    sourceRegion = candidate.region;
-    sourceHost = candidate.host;
-    break;
   }
 
-  if (!susText) {
-    const allMissing = failures.length > 0 && failures.every((item) => item.includes("HTTP 404"));
+  for (const suffix of ["_01_rip", "_01"]) {
+    for (const source of sources) {
+      const candidates = assetHosts.map(host => ({
+        region: source.region,
+        assetRegion: source.assetRegion,
+        host,
+        url: `${host}/sekai-${source.assetRegion}-assets/music/music_score/${source.musicId}${suffix}/${chart.difficulty}.txt`,
+      }));
+      selected = await fetchMirrorGroup(candidates);
+      if (selected) break;
+    }
+    if (selected) break;
+  }
+
+  if (!selected) {
+    const allMissing = failures.length > 0 && failures.every(item => item.endsWith("HTTP 404"));
     return json({
       error: allMissing ? "CHART_NOT_FOUND" : "CHART_SOURCE_UNAVAILABLE",
       region: chart.region,
-      musicId,
+      musicId: primaryMusicId,
       difficulty: chart.difficulty,
       attempts: failures,
     }, allMissing ? 404 : 502, origin);
   }
 
+  const susText = selected.body;
+  const sourceRegion = selected.candidate.region;
+  const sourceHost = selected.candidate.host;
   const response = new Response(susText, {
     status: 200,
     headers: {
       "content-type": "text/plain; charset=utf-8",
       "access-control-allow-origin": origin,
-      "access-control-expose-headers": "x-chart-source-region, x-chart-source-host",
+      "access-control-expose-headers": "x-chart-source-region, x-chart-source-bucket, x-chart-source-host",
       "vary": "Origin",
       "cache-control": "public, max-age=86400, s-maxage=86400",
       "x-content-type-options": "nosniff",
       "x-chart-source-region": sourceRegion,
+      "x-chart-source-bucket": selected.candidate.assetRegion,
       "x-chart-source-host": new URL(sourceHost).hostname,
     },
   });
@@ -608,7 +650,6 @@ async function handleChartScore(request, env, origin, chart) {
   }
   return response;
 }
-
 
 async function handleChartSvg(request, env, origin, chart) {
   const cache = env.PROFILE_CACHE || globalThis.caches?.default;

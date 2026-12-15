@@ -17,6 +17,60 @@ async function record(name, fn) {
   }
 }
 
+await record("full-sus-to-svg-renderer", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
+  await page.goto(base + "/#home", { waitUntil: "domcontentloaded" });
+  const rendered = await page.evaluate(async () => {
+    const sus = [
+      '#TITLE "SUS renderer smoke test"',
+      '#ARTIST "Project SEKAI"',
+      '#REQUEST "ticks_per_beat 480"',
+      '#BPM01: 360',
+      '#00008: 01',
+      '#00002: 4',
+      '#00012: 0012',
+      '#00018: 0022',
+      '#00112: 0012',
+      '#00152: 0012',
+      '#00118: 0022',
+      '#00158: 0032',
+      '#00212: 0052',
+      '#00218: 0062',
+      '#00312: 0052',
+      '#00352: 0032',
+      '#00318: 0062',
+      '#00358: 0042',
+      ''
+    ].join('\n');
+    const module = await import('https://esm.sh/sekai-sus2img@1.0.0');
+    if (typeof module.renderSusToSvg !== 'function') throw new Error('renderSusToSvg export is missing');
+    const result = await module.renderSusToSvg({
+      sus,
+      title: 'SUS renderer smoke test',
+      artist: 'Project SEKAI',
+      difficulty: 'EXPERT',
+      playlevel: '22',
+      pixel: 240,
+      skin: 'custom01',
+      isOfficial: true
+    }, { assetOrigin: 'https://raw.githubusercontent.com/watagashi-uni/Uni-PJSK-Viewer-Frontend/a1096b85df8bdae7dee7c9ac4889ad81d78f8ba1/public' });
+    return {
+      format: result?.format,
+      width: result?.width,
+      height: result?.height,
+      svgLength: result?.svgText?.length || 0,
+      svgHead: String(result?.svgText || '').slice(0, 140),
+      hasSvgRoot: String(result?.svgText || '').includes('<svg')
+    };
+  });
+  await page.close();
+  if (rendered.format !== "svg" || !rendered.hasSvgRoot || rendered.svgLength < 500 ||
+      !(rendered.width > 0) || !(rendered.height > 0)) {
+    throw new Error("SUS renderer returned invalid output: " + JSON.stringify(rendered));
+  }
+  return rendered;
+});
+
 async function selectStyledOption(page, selector, value) {
   const selectId = selector.replace(/^#/, "");
   const wrapper = page.locator('.styled-select[data-styled-select-for="' + selectId + '"]:visible').first();
@@ -69,6 +123,92 @@ async function selectStyledOption(page, selector, value) {
     throw new Error("Styled select did not apply " + selectId + "=" + value + ": " + error.message);
   });
 }
+
+await record("song-viewer-fetches-and-mounts-regional-sus", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "zh-TW" });
+  const chartRequests = [];
+  const pageErrors = [];
+  const requestFailures = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  page.on("requestfailed", request => requestFailures.push({ url: request.url(), error: request.failure()?.errorText || "" }));
+  const sus = [
+    '#TITLE "Tell Your World"',
+    '#ARTIST "kz"',
+    '#REQUEST "ticks_per_beat 480"',
+    '#BPM01: 360',
+    '#00008: 01',
+    '#00002: 4',
+    '#00012: 0012',
+    '#00018: 0022',
+    '#00112: 0012',
+    '#00152: 0012',
+    '#00118: 0022',
+    '#00158: 0032',
+    '#00212: 0052',
+    '#00218: 0062',
+    '#00312: 0052',
+    '#00352: 0032',
+    '#00318: 0062',
+    '#00358: 0042',
+    ''
+  ].join('\n');
+  await page.route("**/api/chart/**", route => {
+    const requestUrl = new URL(route.request().url());
+    if (requestUrl.hostname !== "pjsekai-player-api.a0983439343.workers.dev") return route.continue();
+    chartRequests.push(requestUrl.href);
+    return route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus });
+  });
+  await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#songDataStatus")?.textContent || "";
+    return status.includes("顯示") || status.includes("載入失敗");
+  }, null, { timeout: 30000 });
+  await page.locator("#songRegion").evaluate(element => {
+    element.value = "jp";
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.locator("#songSearch").fill("Tell Your World");
+  const chartButton = page.locator('#songList [data-song-id]').filter({ hasText: "Tell Your World" })
+    .locator('[data-action="chart"][data-chart-difficulty="easy"]').first();
+  await chartButton.waitFor({ state: "visible", timeout: 30000 });
+  await chartButton.click();
+  await page.waitForFunction(() => {
+    const modal = document.querySelector(".song-chart-modal");
+    const content = document.querySelector("#songChartContent");
+    const image = content?.querySelector("img");
+    return Boolean(modal && !modal.hidden && content && !content.hidden &&
+      image && image.naturalWidth > 0 && image.dataset.chartRenderMode === "sus-to-svg-complete-chart");
+  }, null, { timeout: 45000 }).catch(async error => {
+    const diagnostics = await page.evaluate(() => ({
+      modalHidden: document.querySelector(".song-chart-modal")?.hidden ?? null,
+      contentHidden: document.querySelector("#songChartContent")?.hidden ?? null,
+      loading: document.querySelector("#songChartLoading")?.textContent || "",
+      contentText: document.querySelector("#songChartContent")?.textContent?.slice(0, 240) || "",
+      images: [...(document.querySelector("#songChartContent")?.querySelectorAll("img") || [])].map(image => ({
+        src: image.src.slice(0, 120), width: image.naturalWidth, height: image.naturalHeight,
+        mode: image.dataset.chartRenderMode
+      }))
+    }));
+    throw new Error("Chart viewer did not mount the SUS SVG: " + JSON.stringify({
+      cause: error.message, diagnostics, chartRequests, pageErrors, requestFailures
+    }));
+  });
+  if (chartRequests.length === 0) throw new Error("Song viewer did not request the regional SUS endpoint");
+  const result = await page.evaluate(() => {
+    const image = document.querySelector("#songChartContent img");
+    return {
+      renderMode: image?.dataset.chartRenderMode,
+      width: image?.naturalWidth || 0,
+      height: image?.naturalHeight || 0,
+      source: image?.src?.slice(0, 48) || ""
+    };
+  });
+  await page.close();
+  if (!result.width || !result.height || result.renderMode !== "sus-to-svg-complete-chart") {
+    throw new Error("Song chart viewer did not mount the rendered SUS SVG: " + JSON.stringify(result));
+  }
+  return result;
+});
 
 await record("five-region-live-game-database", async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "zh-TW" });
@@ -299,7 +439,10 @@ await record("language-auto-detection-and-manual-switch", async () => {
   }));
   assert.equal(manual.preference, "en");
   assert.equal(manual.active, "en");
-  assert.ok(manual.cookie.includes("/zh-TW/en"));
+  assert.ok(manual.cookie.includes("/zh-TW/en"), "googtrans cookie mismatch: " + JSON.stringify({
+    manual,
+    all: (await context.cookies()).filter(item => item.name === "googtrans").map(({ value, domain, path }) => ({ value, domain, path }))
+  }));
   await context.close();
   return { automatic, manual, translateWidget };
 });

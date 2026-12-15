@@ -29,26 +29,42 @@ assert.match(js, /sekai-master-db-kr-diff/, "Korean server data source is config
 assert.match(js, /sekai-master-db-cn-diff/, "Simplified Chinese server data source is configured");
 assert.match(js, /loadSongSearchAliases/, "song search loads multilingual title aliases from the five regional catalogues");
 assert.match(js, /assetbundleName/, "cross-region song aliases are joined by the verified unique jacket asset key");
-assert.ok(js.includes("music_titles.json"), "localized song-title dictionaries are loaded for all five search languages");
-assert.match(js, /search-aliases-v3/, "regional catalogues and localized title dictionaries share a versioned cache");
-assert.match(js, /search-aliases-v3/, "multilingual aliases are cached in IndexedDB");
+assert.doesNotMatch(js, /music_titles\.json|sekai-i18n/, "community translation dictionaries are not used as song-title aliases");
+assert.match(js, /search-aliases-v7/, "official five-server game-title catalogues use a clean versioned cache after excluding removed songs");
+assert.match(js, /async function clearLegacySongSearchCaches\(\)/, "legacy song search caches can be deleted from IndexedDB");
+assert.match(js, /store\.getAllKeys\(\)/, "legacy cleanup discovers every stored title-index cache version");
+assert.match(js, /key\.startsWith\("search-aliases-"\).*key !== "search-aliases-v7"/, "every obsolete title-index cache is deleted while preserving the official cache");
+assert.match(js, /const legacySongCacheCleanupPromise = clearLegacySongSearchCaches\(\)/, "legacy caches are purged immediately when the song module starts");
+assert.match(js, /await legacySongCacheCleanupPromise/, "official title index waits for legacy cache cleanup to finish");
+assert.match(js, /hasAllRegions/, "the search index is not marked ready unless all five regional catalogues are present");
 assert.match(js, /normalizeSongSearchText/, "song search normalizes Unicode and common Traditional/Japanese character variants");
 assert.match(js, /titleAliases/, "search matches translated titles while displaying the selected server's song record");
+assert.match(js, /\.\.\.gameTranslations\(song\)/, "the selected server's in-game translation is searchable without the five-server index");
+assert.match(js, /songNameCounterpart\(song, region/, "song cards show the official counterpart name");
+assert.match(js, /class="notranslate" translate="no"/, "the interface translator cannot rewrite official song names");
+assert.match(css, /\.song-card-counterpart/, "the counterpart name has its own card styling");
+assert.match(js, /!isRemovedSong\(song\)/, "removed official songs are excluded from the selectable catalogue");
 const regionalTitleIndex = await readFile(new URL("../../src/songs/regional-title-index.mjs", import.meta.url), "utf8");
-assert.match(regionalTitleIndex, /entry\.aliases\.add\(title\)/, "localized title dictionaries are added to search aliases");
+assert.match(regionalTitleIndex, /entry\.aliases\.add\(title\)/, "each regional game's own master title is added to search aliases");
+assert.match(regionalTitleIndex, /entry\.aliases\.add\(pronunciation\)/, "each regional game's own pronunciation is searchable");
+assert.doesNotMatch(regionalTitleIndex, /Community localized dictionaries|music_titles\.json/, "the search index has no community translation dictionary path");
 assert.doesNotMatch(regionalTitleIndex, /localizedTitlesByRegion|titlesByRegion/, "unused per-region title payloads are not retained in memory");
 assert.ok(js.includes('"/musics.json"'), "song list endpoint is configured");
 assert.match(js, /musicDifficulties\.json/, "chart difficulty data source is configured");
-assert.ok(js.includes("CHART_SVG_API") && js.includes("api/chart-svg/"), "the Moesekai chart-svg service is the primary renderer");
-assert.match(js, /fetchChartSvg\(chartMusicId, difficulty\)/, "song difficulty clicks request the Japanese-ID chart endpoint");
-assert.match(js, /chartMusicId = state\.jpMusicIdByBundle\.get/, "regional song IDs are resolved to the Japanese chart ID before external lookup");
+assert.ok(js.includes("CHART_SCORE_API") && js.includes("api/chart/"), "complete regional SUS data is requested through the existing Worker proxy");
+assert.match(js, /fetchChartSus\(region, regionalMusicId, difficulty, jpMusicId\)/, "song difficulty clicks request the selected server's own song ID");
+assert.match(js, /renderSusToSvg/, "regional SUS data is rendered into a complete SVG in the browser");
+assert.match(js, /jpMusicId = state\.jpMusicIdByBundle\.get/, "a verified Japanese counterpart is passed only as a fallback ID");
 assert.doesNotMatch(js, /chart-renderer\.js|pjsekai_scores_rs|renderProjectSekaiChart|fetchChartScore\(/, "the old local renderer and SUS-to-WASM path are removed");
 assert.doesNotMatch(js, /vertical-12-lane-svg-chart-lazy-segments|sentenceJoinOverlap|renderChartSegment/, "the custom SVG segment rearrangement is removed");
-assert.match(js, /dataset\.chartRenderMode = "moesekai-complete-svg"/, "the upstream SVG is mounted as one complete image");
+assert.match(js, /image\.dataset\.chartRenderMode = renderMode/, "the chart renderer records whether SUS or the SVG fallback was mounted");
+assert.match(js, /mountChartSvg\(fallbackSvg, content, requestId, "moesekai-svg-fallback"\)/, "missing SUS charts or sprites fall back to the verified SVG source");
 assert.match(js, /await image\.decode\(\)/, "the viewer waits for the complete upstream chart image to decode");
-assert.match(js, /Moesekai chart-svg/, "the external renderer is identified in diagnostics");
+assert.match(js, /renderer: "SUS to SVG"/, "the SUS renderer is identified in diagnostics");
 assert.match(js, /svg\.style\.transform = "translate3d\("/, "chart transforms are applied directly without an intermediate display state");
 assert.match(js, /Math\.exp\(-delta \* 0\.0015\)/, "mouse wheel zoom scales smoothly according to wheel delta");
+assert.match(js, /Math\.max\(0, Math\.min\(chartViewportState\.svgHeight/, "pinch anchors are clamped to the actual chart bounds");
+assert.match(js, /Math\.max\(12, \(wrap\.clientHeight - height \* fitScale\) \/ 2\)/, "short wide charts are centered in the viewer instead of stuck at the top");
 assert.doesNotMatch(js.slice(js.indexOf("function updateChartViewport()"), js.indexOf("function fitChartToViewport()")), /requestAnimationFrame|0\.42|0\.82|1\.22/, "chart zoom does not interpolate through delayed animation frames");
 
 assert.match(css, /song-chart-content-wrap/, "the full chart has its own scrollable in-page viewer");
@@ -113,7 +129,7 @@ assert.match(js, /state\.randomId = null;[\s\S]*?const songs = visibleSongs\(\)/
 assert.match(js, /syncSongFilterButtons\(\);[\s\S]*?saveSongView\(\);[\s\S]*?renderSongs\(\);/, "random selection synchronizes button state before rendering");
 
 assert.ok(js.includes("raw.githubusercontent.com"), "the upstream note sprite host is allowed for inlining");
-assert.ok(js.includes("Moesekai chart-svg"), "the chart display uses the upstream rendered output rather than locally drawing notes");
+assert.ok(js.includes("renderSusToSvg") && js.includes("fetchChartSus"), "the chart display renders the fetched full SUS data");
 assert.ok(css.includes(".song-chart-content svg,.song-chart-content img{display:block;width:auto;height:auto;max-width:none}"), "the complete chart image retains its intrinsic dimensions");
 assert.ok(js.includes("(!difficulty || chart.musicDifficulty === difficulty)"), "song cards apply the selected difficulty even without a level range");
 assert.ok(js.includes('savedSongView.filter === "playlist" && state.playlistFilterIds'), "playlist filter is restored consistently after refresh");
@@ -147,7 +163,7 @@ assert.match(lyricsAvailabilitySource, /if \(!hasReadableLyrics\(doc, id\)\)/, "
 assert.match(lyricsAvailabilitySource, /if \(available && currentButton\) return/, "lyrics MutationObserver does not recreate existing buttons in a loop");
 
 assert.match(js, /createTimeoutSignal\(15000\)/, "song catalogue requests have a finite timeout with a browser fallback");
-assert.match(js, /createTimeoutSignal\(25000\)/, "external complete-chart requests have a finite timeout with a browser fallback");
+assert.match(js, /createTimeoutSignal\(25000\)/, "SUS and legacy SVG requests have finite timeouts");
 assert.match(js, /const mvSignal = createTimeoutSignal\(15000\)/, "MV source requests have a finite timeout with a browser fallback");
 
 const translatorSource = lyricsJs;
