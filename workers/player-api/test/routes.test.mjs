@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
-import { ALLOWED_ORIGIN, REGIONS, parseProfilePath, parseChartPath } from "../src/routes.mjs";
+import { ALLOWED_ORIGIN, REGIONS, MAX_MUSIC_ID, parseProfilePath, parseChartPath, parseChartSvgPath, refererAllowed } from "../src/routes.mjs";
 
 test("allows only the published website origin", () => {
   assert.equal(ALLOWED_ORIGIN, "https://pixelproto-x.github.io");
@@ -55,6 +55,50 @@ test("parses chart proxy paths only for supported regions, IDs, and difficulties
   assert.equal(parseChartPath("/api/chart/xx/0110/master"), null);
   assert.equal(parseChartPath("/api/chart/tw/0/master"), null);
   assert.equal(parseChartPath("/api/chart/tw/0110/unknown"), null);
+});
+
+test("chart paths stop at the highest song id instead of accepting every six-digit number", () => {
+  assert.ok(MAX_MUSIC_ID >= 11018, "cn and kr already use ids around 11000");
+  assert.deepEqual(parseChartPath("/api/chart/cn/11018/master"), { region: "cn", musicId: "11018", difficulty: "master" });
+  assert.equal(parseChartPath("/api/chart/jp/" + (MAX_MUSIC_ID + 1) + "/master"), null);
+  assert.equal(parseChartPath("/api/chart/jp/999999/master"), null);
+  assert.deepEqual(parseChartSvgPath("/api/chart-svg/696/easy"), { musicId: "696", difficulty: "easy" });
+  assert.deepEqual(parseChartSvgPath("/api/chart-svg/0696/append"), { musicId: "696", difficulty: "append" });
+  assert.equal(parseChartSvgPath("/api/chart-svg/0/easy"), null);
+  assert.equal(parseChartSvgPath("/api/chart-svg/" + (MAX_MUSIC_ID + 1) + "/easy"), null);
+  assert.equal(parseChartSvgPath("/api/chart-svg/696/unknown"), null);
+  assert.equal(parseChartSvgPath("/api/chart-svg/696/easy/extra"), null);
+});
+
+test("referer check turns away other sites but allows callers that send none", () => {
+  const withReferer = (value) => new Request("https://worker.test/api/chart-svg/696/easy", value === undefined ? {} : { headers: { Referer: value } });
+  assert.equal(refererAllowed(withReferer()), true);
+  assert.equal(refererAllowed(withReferer(ALLOWED_ORIGIN + "/")), true);
+  assert.equal(refererAllowed(withReferer(ALLOWED_ORIGIN + "/pjsekai-terminal/#songs")), true);
+  assert.equal(refererAllowed(withReferer("https://example.invalid/page")), false);
+  assert.equal(refererAllowed(withReferer("https://pixelproto-x.github.io.example.invalid/")), false);
+  assert.equal(refererAllowed(withReferer("not a url")), false);
+});
+
+test("chart routes without an Origin reject other sites and out-of-range ids before any upstream request", async () => {
+  let calls = 0;
+  const env = { FETCH: async () => { calls += 1; return new Response("<svg xmlns='http://www.w3.org/2000/svg'></svg>", { status: 200 }); } };
+  const request = (path, headers = {}) => worker.fetch(new Request("https://worker.test" + path, { headers }), env);
+
+  for (const path of ["/api/chart-svg/696/easy", "/api/chart/jp/0110/master"]) {
+    const foreign = await request(path, { Referer: "https://example.invalid/embed" });
+    assert.equal(foreign.status, 403, path + " with a foreign Referer");
+    assert.equal((await foreign.json()).error, "ORIGIN_NOT_ALLOWED");
+  }
+  const outOfRange = await request("/api/chart-svg/" + (MAX_MUSIC_ID + 1) + "/easy");
+  assert.equal(outOfRange.status, 403);
+  assert.equal(calls, 0, "nothing reached pjsk.moe or the chart mirrors");
+
+  const bare = await request("/api/chart-svg/696/easy");
+  assert.equal(bare.status, 200, "no Origin and no Referer still works for the scan script");
+  const fromSite = await request("/api/chart-svg/697/easy", { Referer: ALLOWED_ORIGIN + "/" });
+  assert.equal(fromSite.status, 200, "the site's own <img> loads keep working");
+  assert.equal(calls, 2);
 });
 
 test("TW chart requests use the official TC chart-data bucket first", async () => {

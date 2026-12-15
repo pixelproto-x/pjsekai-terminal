@@ -1,4 +1,4 @@
-import { ALLOWED_ORIGIN, REGIONS, parseProfilePath, parseChartPath } from "./routes.mjs";
+import { ALLOWED_ORIGIN, REGIONS, parseProfilePath, parseChartPath, parseChartSvgPath, refererAllowed } from "./routes.mjs";
 
 const UPSTREAM_TIMEOUT_MS = 8000;
 const CACHE_TTL_SECONDS = 300;
@@ -741,13 +741,11 @@ export default {
   async fetch(request, env = {}, ctx = {}) {
     const url = new URL(request.url);
     const chartPath = request.method === "GET" ? parseChartPath(url.pathname) : null;
-    const chartSvgMatch = request.method === "GET"
-      ? url.pathname.match(/^\/api\/chart-svg\/(\d{1,6})\/(easy|normal|hard|expert|master|append)$/)
-      : null;
-    const chartSvgPath = chartSvgMatch ? { musicId: chartSvgMatch[1], difficulty: chartSvgMatch[2] } : null;
+    const chartSvgPath = request.method === "GET" ? parseChartSvgPath(url.pathname) : null;
     const requestOrigin = request.headers.get("Origin");
     const origin = requestOrigin ? originFor(request) : (chartPath || chartSvgPath ? ALLOWED_ORIGIN : "");
-    if (!origin) {
+    // Chart routes are the only ones that answer a request with no Origin; see refererAllowed.
+    if (!origin || (!requestOrigin && !refererAllowed(request))) {
       return json({ error: "ORIGIN_NOT_ALLOWED" }, 403, "null");
     }
 
