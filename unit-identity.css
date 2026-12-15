@@ -267,8 +267,7 @@ body[data-sekai-theme] :is(.hub-lookup-control button,.player-form button,.setti
 /* sekai-themes.css forces near-black text on submit buttons, which fails on the darker unit colours. */
 body[data-sekai-theme] :is(.hub-lookup-control button,.player-form button,.settings-presets button.active){color:var(--unit-action-ink)!important}
 
-/* Six destinations are visible (community is hidden), so the bottom bar uses six equal tracks. */
-body[data-sekai-theme] .bottom-bar{grid-template-columns:repeat(6,minmax(0,1fr))}
+/* The six-track navigation grid is defined once in the base layout; this layer only sizes its items. */
 body[data-sekai-theme] .bottom-bar>.tab{width:100%;min-width:0;justify-self:stretch;align-self:stretch;box-sizing:border-box}
 
 body[data-sekai-theme="vivid-bad-squad"],body[data-sekai-theme="nightcord"]{--unit-chip-bg:var(--unit-action-bg)}
