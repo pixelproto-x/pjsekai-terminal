@@ -178,7 +178,7 @@ const PAGE_MODULES = {
   ],
   "game-tools": ["./game-tools.js?v=20261213-review-fixes-v1"],
   community: ["./community.js?v=20261210-lazy-community-v1"],
-  dojo: ["./dojo.js?v=20261210-lazy-dojo-v1"]
+  dojo: ["./dojo.js?v=20261215-sonolus-practice-rebuild-v1"]
 };
 const pageModulePromises = new Map();
 window.addEventListener("pjsekai:pagechange", (event) => {
