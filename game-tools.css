@@ -56,7 +56,7 @@
 .gt-saved-teams{margin-top:15px;padding:14px;border:1px solid var(--unit-line);border-radius:16px;background:var(--unit-panel)}
 .gt-saved-teams h4{margin:0 0 11px;font-size:12px}.gt-saved-teams article{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--unit-line);font-size:11px}
 .gt-saved-teams article span{color:var(--unit-muted)}.gt-saved-teams article div{display:flex;gap:7px}.gt-saved-teams>p{font-size:10px;color:var(--unit-muted)}
-to{opacity:1;transform:translateY(0)}}
+/* Removed orphaned keyframe tail; it was outside any @keyframes block. */
 @media(max-width:900px){.gt-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.gt-cards,.gt-characters{grid-template-columns:repeat(2,minmax(0,1fr))}.gt-team{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.gt-head{align-items:stretch;flex-direction:column}.gt-head .gt-region-label{width:100%}.gt-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}.gt-cards,.gt-characters,.gt-compare{grid-template-columns:1fr}.gt-cards{max-height:58vh;padding:8px}.gt-team{grid-template-columns:1fr}.gt-metrics{grid-template-columns:1fr 1fr}.gt-score-form{grid-template-columns:1fr}.gt-preset-save{flex-direction:column}.gt-saved-teams article{align-items:flex-start;flex-wrap:wrap}.gt-tabs button{padding:9px 12px}}
 @media(prefers-reduced-motion:reduce){#gameToolsRoot *,#gameToolsRoot *:before,#gameToolsRoot *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -154,7 +154,7 @@ to{opacity:1;transform:translateY(0)}}
 #gameToolsRoot .gt-art b{z-index:2}
 @media(max-width:700px){.app-shell:has(.page[data-page="game-tools"].active){max-width:none}#gameToolsRoot .gt-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:none;overflow:visible}}
 
-.page[data-page="game-tools"].active{width:calc(100vw - 96px);max-width:none;min-width:0}
+.page[data-page="game-tools"].active{width:100%;max-width:none;min-width:0;box-sizing:border-box}
 .page[data-page="game-tools"].active .game-tools-section,#gameToolsRoot,#gameToolsRoot #gtPanel{width:100%;max-width:none;min-width:0}
 #gameToolsRoot .gt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));width:100%;max-width:none;max-height:none;height:auto;overflow:visible;overscroll-behavior:auto;align-items:stretch}
 #gameToolsRoot .gt-card{min-width:0;width:100%}
