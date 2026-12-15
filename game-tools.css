@@ -420,3 +420,100 @@ to{opacity:1;transform:translateY(0)}}
 #gameToolsRoot .gt-play-row-actions button:last-child{color:#b44}
 @media(max-width:760px){#gameToolsRoot .gt-play-form-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#gameToolsRoot .gt-play-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#gameToolsRoot .gt-play-form-fields{grid-template-columns:1fr}#gameToolsRoot .gt-play-row{align-items:flex-start;flex-direction:column}#gameToolsRoot .gt-play-row-actions{width:100%;justify-content:flex-end}}
+
+
+/* 2026-12 layout repair: single page heading, consistent content width and compact filters. */
+.page[data-page="game-tools"] .game-tools-section{
+  width:100%;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+}
+.page[data-page="game-tools"].active{
+  width:100%;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+}
+#gameToolsRoot{
+  width:100%;
+  max-width:none;
+  min-width:0;
+  padding:0 2px 48px;
+}
+#gameToolsRoot .gt-head{
+  align-items:center;
+  padding:28px 0 20px;
+  gap:24px;
+}
+#gameToolsRoot .gt-head-copy{min-width:0;flex:1}
+#gameToolsRoot .gt-head-copy .kicker{margin:0}
+#gameToolsRoot .gt-head h1{
+  margin:10px 0 6px;
+  color:var(--unit-ink,var(--ink));
+  font-size:clamp(34px,4vw,48px);
+  line-height:1.08;
+  letter-spacing:-.045em;
+  font-weight:900;
+}
+#gameToolsRoot .gt-head-copy p{
+  max-width:620px;
+  margin:0;
+  color:var(--unit-muted,var(--muted));
+  font-size:12px;
+  line-height:1.75;
+}
+#gameToolsRoot .gt-head-actions{
+  display:flex;
+  align-items:flex-end;
+  justify-content:flex-end;
+  gap:10px;
+  flex:none;
+}
+#gameToolsRoot .gt-head .gt-region-label{width:240px}
+#gameToolsRoot .gt-head .back-btn{
+  min-height:54px;
+  padding:0 17px;
+  white-space:nowrap;
+  border-color:var(--unit-line);
+  background:var(--unit-panel-strong);
+  color:var(--unit-ink);
+}
+#gameToolsRoot .gt-tabs{padding:13px 0 12px}
+#gameToolsRoot .gt-status{margin:0 0 12px}
+#gameToolsRoot .gt-filters{
+  align-items:end;
+  gap:12px;
+  padding:14px;
+  margin:12px 0;
+}
+#gameToolsRoot .gt-filter-field{gap:6px}
+#gameToolsRoot .gt-filter-field>label{
+  justify-content:flex-start;
+  text-align:left;
+  min-height:16px;
+  line-height:1.3;
+}
+#gameToolsRoot .gt-filter-field>input,
+#gameToolsRoot .gt-filter-field>.styled-select,
+#gameToolsRoot .gt-filter-field>.styled-select .styled-select-trigger{
+  min-height:42px;
+}
+#gameToolsRoot .gt-cards{margin-top:10px}
+@media(max-width:900px){
+  #gameToolsRoot .gt-head{align-items:stretch}
+  #gameToolsRoot .gt-head-actions{align-items:stretch}
+}
+@media(max-width:700px){
+  .page[data-page="game-tools"].active{width:100%}
+  #gameToolsRoot .gt-head{padding:22px 0 16px;gap:14px}
+  #gameToolsRoot .gt-head h1{font-size:clamp(30px,7vw,40px)}
+  #gameToolsRoot .gt-head-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  #gameToolsRoot .gt-head .gt-region-label{width:100%;min-width:0}
+  #gameToolsRoot .gt-head .back-btn{min-height:48px;padding:0 12px}
+  #gameToolsRoot .gt-filters{padding:11px;gap:10px}
+}
+@media(max-width:480px){
+  #gameToolsRoot .gt-head-actions{grid-template-columns:1fr}
+  #gameToolsRoot .gt-head .back-btn{width:100%;min-height:42px}
+}
