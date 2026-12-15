@@ -22,7 +22,7 @@ test("practice room retains chart analysis, A-B markers and local offset calibra
   for (const id of ["dojoFile","dojoNoteCount","dojoDuration","dojoAverageNps","dojoPeakNps","dojoLaneHeatmap","dojoSections","dojoStart","dojoEnd","dojoApplyRange","dojoCopyRange","dojoMetronomeStart","dojoTap","dojoTapProgress"]) {
     assert.ok(html.includes('id="' + id + '"'));
   }
-  for (const feature of ["normalizeNotes","analyze","laneCounts","Section","pjskApOffsetV1","scheduleBeat","calculateEventPoints","boostMultipliers","updateStaminaCountdown"]) {
+  for (const feature of ["normalizeNotes","analyze","laneCounts","updateRangeStatus","pjskApOffsetV1","scheduleBeat","calculateEventPoints","boostMultipliers","updateStaminaCountdown"]) {
     assert.ok(script.includes(feature));
   }
   assert.ok(script.includes("localStorage"));
