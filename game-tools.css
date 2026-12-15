@@ -517,3 +517,22 @@
   #gameToolsRoot .gt-head-actions{grid-template-columns:1fr}
   #gameToolsRoot .gt-head .back-btn{width:100%;min-height:42px}
 }
+
+
+/* Keep the page-level hero as the only title; database controls start below it. */
+#gameToolsRoot .gt-region-row{
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  width:100%;
+  padding:18px 0 8px;
+  box-sizing:border-box;
+}
+#gameToolsRoot .gt-region-row .gt-region-label{width:240px}
+@media(max-width:700px){
+  #gameToolsRoot .gt-region-row{padding:12px 0 6px}
+  #gameToolsRoot .gt-region-row .gt-region-label{width:min(100%,320px)}
+}
+@media(max-width:480px){
+  #gameToolsRoot .gt-region-row .gt-region-label{width:100%}
+}
