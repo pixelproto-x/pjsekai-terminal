@@ -1,5 +1,5 @@
 import { REGION_LABELS } from "./src/data/regions.mjs";
-import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs?v=20261213-player-module-cache-retry-v1";
+import { createCloudflarePlayerProvider } from "./src/data/cloudflare-player.mjs?v=20261215-review-fixes-v2";
 import { extractPlayerIdentity, extractPlayerPower } from "./src/data/player-profile-fields.mjs?v=20261115-uid-precision-fix1";
 
 const provider = createCloudflarePlayerProvider();
@@ -48,8 +48,8 @@ function sourceUrlFor(result) {
     case "hisekai":
       return "https://api.hisekai.org/tw/user/" + uid + "/profile";
     case "haruki public":
-      return "https://toolbox-api-direct.haruki.seiunx.com/public/" + region + "/suite/" + uid
-        + "?key=userGamedata%2CuserDecks%2CuserCharacters%2CuserChallengeLiveSoloStages%2CuserChallengeLiveSoloResults%2CuserChallengeLiveSoloHighScoreRewards%2CuserBonds%2CuserMaterials%2CuserAreas%2CuserMysekaiFixtureGameCharacterPerformanceBonuses%2CuserMysekaiGates%2Cupload_time";
+      return "https://suite-api.haruki.seiunx.com/public/" + region + "/suite/" + uid
+        + "?key=userGamedata%2CuserDecks%2CuserCharacters%2CuserMusicResults%2CuserChallengeLiveSoloStages%2CuserChallengeLiveSoloResults%2CuserChallengeLiveSoloHighScoreRewards%2CuserBonds%2CuserMaterials%2CuserAreas%2CuserMysekaiFixtureGameCharacterPerformanceBonuses%2CuserMysekaiGates%2Cupload_time";
     case "haruki":
       return "https://public-api.haruki.seiunx.com/sekai-api/v5/api/" + region + "/user/" + uid + "/profile";
     case "exmeaning":

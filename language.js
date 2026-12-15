@@ -73,7 +73,7 @@
 
   function enhanceStyledSelect(select) {
     if (!(select instanceof HTMLSelectElement) || select.multiple || select.size > 1) return null;
-    if (["homePlayerRegion", "playerRegion", "songRegion"].includes(select.id)) return null;
+    if (["playerRegion", "songRegion"].includes(select.id)) return null;
     if (select.closest(".server-picker") || select.dataset.styledSelect === "true") return select.closest(".styled-select") || null;
 
     select.dataset.styledSelect = "true";

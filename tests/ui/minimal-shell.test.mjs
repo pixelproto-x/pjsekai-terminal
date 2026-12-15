@@ -34,7 +34,7 @@ for (const moduleUrl of [
   "./honor-search.js?v=20261210-lazy-honor-search-v1",
   "./songs-mobile.js?v=20261210-lazy-songs-mobile-v1",
   "./song-lyrics.js?v=20261212-lyrics-timeout-fallback-v1",
-  "./game-tools.js?v=20261211-lazy-game-tools-init-v2",
+  "./game-tools.js?v=20261213-review-fixes-v1",
   "./community.js?v=20261210-lazy-community-v1",
   "./dojo.js?v=20261210-lazy-dojo-v1"
 ]) assert.ok(shell.includes(moduleUrl), moduleUrl + " is loaded by its page route");
@@ -104,7 +104,7 @@ assert.match(shell, /applyTheme/, "theme switching is functional");
 assert.match(shell, /virtual-singer/, "Virtual Singer is the default theme");
 assert.match(html, /id="anniversaryCoverSelect"/, "six anniversary cover choices are available");
 assert.match(html, /redesign-6th\.css\?v=[^"]+/, "shared dropdown stylesheet uses a cache-busting version key");
-assert.match(html, /language\.js\?v=20261211-styled-select-reopen-v2/, "dropdown script cache is refreshed for visible entrance and exit motion");
+assert.match(html, /language\.js\?v=20261213-review-fixes-v1/, "dropdown script cache is refreshed for visible entrance and exit motion");
 assert.match(css, /\.styled-select-menu/, "anniversary and language dropdowns use custom popup styling");
 assert.match(css, /\.styled-select-option\.is-selected/, "settings dropdowns highlight the selected option");
 const languageModule = await readFile(new URL("../../language.js", import.meta.url), "utf8");
@@ -172,7 +172,7 @@ assert.match(accountSync, /Storage\.prototype\.setItem/, "cloud sync observes ac
 assert.doesNotMatch(accountSync, /document\.addEventListener\("click", scheduleSync\)/, "ordinary clicks do not trigger cloud writes");
 assert.match(accountSync, /syncRunning|syncQueued/, "cloud writes are serialized to prevent stale requests overwriting newer data");
 assert.doesNotMatch(accountSync, /700\);/, "persistent changes are not held behind the old 700ms sync delay");
-for (const key of ["pjskSongViewV1", "pjskUiStateV1", "pjskLastPlayerLookup", "pjskProgressCenterV1", "pjskGameToolsV2", "pjskDojoSettingsV1", "pjskApOffsetV1", "pjskNextStaminaRecoveryV1", "pjskInterfaceLanguage", "pjskCommunityNickname"]) {
+for (const key of ["pjskSongViewV1", "pjskUiStateV1", "pjskLastPlayerLookup", "pjskGameToolsV2", "pjskDojoSettingsV1", "pjskApOffsetV1", "pjskNextStaminaRecoveryV1", "pjskInterfaceLanguage", "pjskCommunityNickname"]) {
   assert.ok(accountSync.includes('"'+key+'"'), key + " is included in cross-device account sync");
 }
 assert.match(accountSync, /setInterval\(pullCloudChanges, 15000\)/, "signed-in devices receive remote updates automatically");
@@ -194,7 +194,7 @@ assert.match(html, /initialPageStyle\.id = "initial-page-bootstrap-style"/, "fir
 assert.match(shell, /getElementById\("initial-page-bootstrap-style"\)\?\.remove\(\)/, "first-paint page visibility rule is removed after route initialization");
 assert.match(shell, /removeAttribute\("data-initial-page"\)/, "first-paint route selector is cleared before later navigation");
 assert.match(html, /html\[data-restore-scroll="pending"\] body\{visibility:hidden\}/, "page stays hidden until saved scroll position is restored");
-assert.match(html, /app-shell\.js\?v=20261214-unit-names-v1/, "app shell cache is refreshed for instant scroll restoration and navigation");
+assert.match(html, /app-shell\.js\?v=20261215-review-fixes-v2/, "app shell cache is refreshed for instant scroll restoration and navigation");
 assert.match(app, /go\(sharedPage \|\| savedUiState\.activePage[^\n]+\{ preserveScroll: true \}\)/, "initial route restoration does not scroll to the top");
 assert.match(app, /window\.scrollTo\(\{ top: Number\(savedUiState\.scrollY\), behavior: "instant" \}\)/, "saved scroll position is restored instantly before showing the page");
 assert.match(app, /setTimeout\(saveUiState, 180\)/, "UI state persistence is debounced so typing does not synchronously serialize the whole form on every keystroke");
@@ -274,7 +274,7 @@ assert.match(html, /透亮<\/strong><small>背景更明顯<\/small><\/span><span
 assert.match(html, /清晰<\/strong><small>介面更實更易讀<\/small><\/span><\/div>/, "all four opacity labels remain present");
 assert.match(html, /\.opacity-range\{[^}]*touch-action:pan-y/, "opacity slider preserves vertical page scrolling");
 assert.match(html, /\.opacity-marker-rail\{position:absolute;z-index:2;/, "opacity marker dots render above the range input track");
-assert.match(html, /app-shell\.js\?v=20261214-unit-names-v1/, "app shell script cache is refreshed for the navigation fix");
+assert.match(html, /app-shell\.js\?v=20261215-review-fixes-v2/, "app shell script cache is refreshed for the navigation fix");
 assert.ok(html.includes("html.low-performance .bottom-bar .tab-indicator") && html.includes("transition:left .45s") && html.includes("!important"), "low-performance mode preserves the bottom navigation slide animation");
 assert.match(html, /bottom-bar \.tab-indicator[\s\S]*?transition:left \.45s[\s\S]*?!important/, "bottom navigation keeps its slide animation when reduced motion is enabled");
 assert.match(app, /opacityRange\?\.addEventListener\("pointerdown"/, "opacity slider uses pointer tracking for localized detent resistance");

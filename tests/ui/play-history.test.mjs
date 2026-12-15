@@ -22,3 +22,7 @@ test("game tools retains its independent persistent play history store", () => {
   assert.match(gameTools, /createPlayHistoryStore/);
   assert.ok(accountSync.includes('"pjskSongPlayHistoryV1"'));
 });
+
+test("play history has a tab button that opens it", () => {
+  assert.match(gameTools, /function tabs\(\)\{return \[.*\["records","打歌紀錄"\]/);
+});

@@ -332,11 +332,27 @@ function communityText(value, maxLength) {
   return String(value ?? "").replace(/\r\n?/g, "\n").trim().slice(0, maxLength);
 }
 
-async function communityRateLimit(db, table, subject, limit, windowMinutes, column = "google_sub") {
+// Every statement is fixed text: table and column names are never built from arguments.
+const COMMUNITY_RATE_LIMIT_SQL = Object.freeze({
+  post: "SELECT COUNT(*) AS total FROM community_posts WHERE google_sub = ? AND created_at >= ?",
+  comment: "SELECT COUNT(*) AS total FROM community_comments WHERE google_sub = ? AND created_at >= ?",
+  report: "SELECT COUNT(*) AS total FROM community_reports WHERE reporter_sub = ? AND created_at >= ?",
+});
+
+const COMMUNITY_TARGET_SQL = Object.freeze({
+  post: Object.freeze({
+    find: "SELECT id FROM community_posts WHERE id = ? AND is_deleted = 0",
+    hide: "UPDATE community_posts SET is_hidden = 1 WHERE id = ?",
+  }),
+  comment: Object.freeze({
+    find: "SELECT id FROM community_comments WHERE id = ? AND is_deleted = 0",
+    hide: "UPDATE community_comments SET is_hidden = 1 WHERE id = ?",
+  }),
+});
+
+async function communityRateLimit(db, kind, subject, limit, windowMinutes) {
   const since = new Date(Date.now() - windowMinutes * 60_000).toISOString();
-  const row = await db.prepare(
-    "SELECT COUNT(*) AS total FROM " + table + " WHERE " + column + " = ? AND created_at >= ?"
-  ).bind(subject, since).first();
+  const row = await db.prepare(COMMUNITY_RATE_LIMIT_SQL[kind]).bind(subject, since).first();
   return Number(row?.total || 0) < limit;
 }
 
@@ -362,9 +378,10 @@ async function handleCommunity(request, env, origin, url) {
       "(SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id) AS like_count, " +
       "(SELECT COUNT(*) FROM community_likes l WHERE l.post_id = p.id AND l.google_sub = ?) AS liked_by_me " +
       "FROM community_posts p WHERE p.is_hidden = 0 AND p.is_deleted = 0 " +
-      "AND (? = '' OR p.content LIKE ? OR p.nickname LIKE ?) " +
+      // instr, not LIKE: % and _ stay literal, and D1 caps LIKE patterns at 50 bytes.
+      "AND (? = '' OR instr(lower(p.content), lower(?)) > 0 OR instr(lower(p.nickname), lower(?)) > 0) " +
       "AND (? = 0 OR p.id < ?) ORDER BY p.id DESC LIMIT ?"
-    ).bind(viewerSub, query, "%" + query + "%", "%" + query + "%", cursor, cursor, limit + 1).all();
+    ).bind(viewerSub, query, query, query, cursor, cursor, limit + 1).all();
     const results = rows.results || [];
     const hasMore = results.length > limit;
     const posts = results.slice(0, limit).map(({ google_sub, liked_by_me, ...post }) => ({
@@ -405,7 +422,7 @@ async function handleCommunity(request, env, origin, url) {
     const content = communityText(parsed.value.content, 1000);
     const category = ["general", "team", "song", "help", "showcase"].includes(parsed.value.category) ? parsed.value.category : "general";
     if (nickname.length < 2 || !content) return json({ error: "NICKNAME_AND_CONTENT_REQUIRED" }, 400, origin);
-    if (!await communityRateLimit(db, "community_posts", identity.sub, COMMUNITY_POST_LIMIT, 60)) {
+    if (!await communityRateLimit(db, "post", identity.sub, COMMUNITY_POST_LIMIT, 60)) {
       return json({ error: "POST_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
     }
     const row = await db.prepare(
@@ -423,7 +440,7 @@ async function handleCommunity(request, env, origin, url) {
     const nickname = communityText(parsed.value.nickname, 24);
     const content = communityText(parsed.value.content, 500);
     if (nickname.length < 2 || !content) return json({ error: "NICKNAME_AND_CONTENT_REQUIRED" }, 400, origin);
-    if (!await communityRateLimit(db, "community_comments", identity.sub, COMMUNITY_COMMENT_LIMIT, 60)) {
+    if (!await communityRateLimit(db, "comment", identity.sub, COMMUNITY_COMMENT_LIMIT, 60)) {
       return json({ error: "COMMENT_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
     }
     const row = await db.prepare(
@@ -464,10 +481,9 @@ async function handleCommunity(request, env, origin, url) {
     const targetId = Math.max(0, Math.floor(Number(parsed.value.targetId) || 0));
     const reason = communityText(parsed.value.reason, 200);
     if (!targetId || !reason) return json({ error: "REPORT_DETAILS_REQUIRED" }, 400, origin);
-    const targetTable = targetType === "post" ? "community_posts" : "community_comments";
-    const target = await db.prepare("SELECT id FROM " + targetTable + " WHERE id = ? AND is_deleted = 0").bind(targetId).first();
+    const target = await db.prepare(COMMUNITY_TARGET_SQL[targetType].find).bind(targetId).first();
     if (!target) return json({ error: "REPORT_TARGET_NOT_FOUND" }, 404, origin);
-    if (!await communityRateLimit(db, "community_reports", identity.sub, COMMUNITY_REPORT_LIMIT, 60, "reporter_sub")) {
+    if (!await communityRateLimit(db, "report", identity.sub, COMMUNITY_REPORT_LIMIT, 60)) {
       return json({ error: "REPORT_RATE_LIMITED" }, 429, origin, { extraHeaders: { "retry-after": "3600" } });
     }
     await db.prepare(
@@ -477,8 +493,7 @@ async function handleCommunity(request, env, origin, url) {
       "SELECT COUNT(DISTINCT reporter_sub) AS total FROM community_reports WHERE target_type = ? AND target_id = ?"
     ).bind(targetType, targetId).first();
     if (Number(reports?.total || 0) >= 5) {
-      const table = targetType === "post" ? "community_posts" : "community_comments";
-      await db.prepare("UPDATE " + table + " SET is_hidden = 1 WHERE id = ?").bind(targetId).run();
+      await db.prepare(COMMUNITY_TARGET_SQL[targetType].hide).bind(targetId).run();
     }
     return json({ reported: true, hidden: Number(reports?.total || 0) >= 5 }, 201, origin);
   }

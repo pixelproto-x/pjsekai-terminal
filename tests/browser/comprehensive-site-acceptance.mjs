@@ -439,7 +439,10 @@ await record("language-auto-detection-and-manual-switch", async () => {
   }));
   assert.equal(manual.preference, "en");
   assert.equal(manual.active, "en");
-  assert.ok(manual.cookie.includes("/zh-TW/en"), "googtrans cookie mismatch: " + JSON.stringify({
+  // language.js only ever writes /zh-TW/<language>. Google's own element.js rewrites this cookie once it
+  // initializes, sometimes with zh-CN as the source, so the read above races a third-party script.
+  // The part that matters for the person is the target language, so the source may be either Chinese variant.
+  assert.match(decodeURIComponent(manual.cookie.replace(/^googtrans=/, "")), /^\/zh-(TW|CN)\/en$/, "googtrans cookie mismatch: " + JSON.stringify({
     manual,
     all: (await context.cookies()).filter(item => item.name === "googtrans").map(({ value, domain, path }) => ({ value, domain, path }))
   }));

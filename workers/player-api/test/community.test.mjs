@@ -297,3 +297,19 @@ test("community content deletion rejects non-owner updates", async () => {
     restore();
   }
 });
+
+test("community search treats the query as literal text without a LIKE pattern", async () => {
+  const bound = [];
+  const db = {
+    prepare(sql) {
+      return { bind(...values) { bound.push({ sql, values }); return { all: async () => ({ results: [] }) }; } };
+    },
+  };
+  const query = "100%_" + "歌".repeat(30);
+  const response = await worker.fetch(new Request("https://worker.example/api/community/feed?q=" + encodeURIComponent(query), {
+    headers: { Origin: ALLOWED_ORIGIN },
+  }), { USER_DATA_DB: db });
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(bound[0].sql, / LIKE /);
+  assert.deepEqual(bound[0].values.slice(1, 4), [query, query, query]);
+});
