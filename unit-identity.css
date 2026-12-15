@@ -5,6 +5,7 @@
  */
 /* Tokens derived from the unit colour, shared by all six themes. */
 body[data-sekai-theme]{
+ --unit-chip-bg:var(--unit-accent);
  --unit-brand-bg:var(--unit-card-bg);
  --unit-brand-ink:var(--unit-ink);
  --unit-brand-sub:var(--unit-muted);
@@ -270,6 +271,8 @@ body[data-sekai-theme] :is(.hub-lookup-control button,.player-form button,.setti
 body[data-sekai-theme] .bottom-bar{grid-template-columns:repeat(6,minmax(0,1fr))}
 body[data-sekai-theme] .bottom-bar>.tab{width:100%;min-width:0;justify-self:stretch;align-self:stretch;box-sizing:border-box}
 
+body[data-sekai-theme="vivid-bad-squad"],body[data-sekai-theme="nightcord"]{--unit-chip-bg:var(--unit-action-bg)}
+
 /* Brand mark: one silhouette per unit. */
 body[data-sekai-theme="leo-need"]{--unit-mark-radius:0;--unit-mark-shape:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
 body[data-sekai-theme="more-more-jump"]{--unit-mark-radius:0;--unit-mark-shape:polygon(50% 20%,62% 5%,84% 4%,98% 20%,98% 45%,50% 97%,2% 45%,2% 20%,16% 4%,38% 5%)}
@@ -358,9 +361,10 @@ body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] :is(input,se
 body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] :is(.song-filter-chip:not(.active),.song-favorite,.song-playlist-add,.song-playlist-actions button),
 body[data-sekai-theme][data-sekai-theme] .page[data-page="records"] :is(.progress-goal-actions button,.progress-data-actions button,.progress-import-button,#progressClearHistory,#playHistoryClear),
 body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] :is(.player-action-button:not(.is-favorite),.player-workspace-tools button,.player-history-heading button){background:color-mix(in srgb,var(--unit-color) 20%,var(--unit-input-bg))!important;color:var(--unit-ink)!important;border-color:var(--unit-line)!important}
-body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] .song-filter-chip.active,
 body[data-sekai-theme][data-sekai-theme] .page[data-page="records"] .progress-goal-card.is-complete,
 body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] .player-action-button.is-favorite{background:var(--unit-action-bg)!important;color:var(--unit-action-ink)!important;border-color:transparent!important}
+/* The selected song filter keeps white text (checked by remote-browser-inspection), so it uses the deeper shade. */
+body[data-sekai-theme][data-sekai-theme] .page[data-page="songs"] .song-filter-chip.active{background:var(--unit-chip-bg)!important;color:#fff!important;border-color:transparent!important}
 body[data-sekai-theme][data-sekai-theme] .page[data-page="profile"] .player-compare-table :is(th,td){background:var(--unit-card-bg)!important}
 body[data-sekai-theme] .page:not([data-page="home"]) .page-head .back-btn{background:rgba(0,0,0,.34)!important;color:#fff!important;border-color:rgba(255,255,255,.5)!important}
 
