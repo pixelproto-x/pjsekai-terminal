@@ -1210,53 +1210,99 @@ html.low-performance .bottom-bar .tab-indicator{
   </section>
   <section class="page" data-page="dojo">
     <div class="page-head">
-      <div><div class="sekai-chip">譜面練習工具</div><h1 class="page-title">練習室</h1><p class="page-subtitle">匯入譜面分析密度並調整速度與鏡像 練習指定段落並校準個人點擊偏差</p></div>
+      <div>
+        <div class="sekai-chip">SONOLUS PRACTICE STUDIO</div>
+        <h1 class="page-title">練習室</h1>
+        <p class="page-subtitle">以 Sonolus 作為實戰引擎，搭配譜面分析、區段標記與個人節奏校準。</p>
+      </div>
       <button class="back-btn" data-go="home" type="button">回到首頁</button>
     </div>
-    <div class="dojo-layout">
-      <section class="dojo-panel">
-        <h2>譜面分析與練習</h2>
-        <p>選擇你合法取得的 Project SEKAI 譜面 JSON 分析在本機完成 不會上傳檔案 這是視覺練習工具 不會播放原曲或模擬遊戲判定</p>
-        <div class="dojo-upload"><input id="dojoFile" type="file" accept="application/json,.json"><span id="dojoStatus" role="status">請先匯入譜面 JSON</span></div>
+
+    <div class="dojo-workspace">
+      <section class="dojo-stage-card" aria-label="Sonolus 實戰練習區">
+        <div class="dojo-stage-heading">
+          <div>
+            <span class="dojo-eyebrow">LIVE PRACTICE ENGINE</span>
+            <h2>實戰練習場</h2>
+            <p>直接使用 Sonolus Web 遊玩支援的譜面與引擎，不使用本站自製音符播放引擎。</p>
+          </div>
+          <span class="dojo-live-state"><i></i> SONOLUS WEB</span>
+        </div>
+        <div class="dojo-sonolus-frame">
+          <iframe id="dojoSonolusFrame" src="https://sonolus.com/web/" title="Sonolus Web 實戰練習" allow="autoplay; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <div class="dojo-frame-fallback">
+            <strong>如果練習畫面沒有載入</strong>
+            <span>部分瀏覽器或網站安全政策可能限制外部網頁嵌入，可改用獨立頁面開啟。</span>
+            <a href="https://sonolus.com/web/" target="_blank" rel="noopener noreferrer">在新分頁開啟 Sonolus Web ↗</a>
+          </div>
+        </div>
+        <div class="dojo-stage-actions">
+          <span>實際譜面、判定與遊玩設定由 Sonolus 引擎負責。</span>
+          <button id="dojoReloadSonolus" type="button">重新載入練習場</button>
+        </div>
+      </section>
+
+      <aside class="dojo-side-stack">
+        <section class="dojo-info-card dojo-setup-card">
+          <div class="dojo-card-heading"><span class="dojo-card-icon">01</span><div><span class="dojo-eyebrow">SETUP GUIDE</span><h2>練習設定</h2></div></div>
+          <div class="dojo-difficulty-list" aria-label="支援難度">
+            <span>Easy</span><span>Normal</span><span>Hard</span><span>Expert</span><span>Master</span><span>Append</span>
+          </div>
+          <div class="dojo-setting-list">
+            <div><strong>Note Speed</strong><span>1.0–12.0 · 每次 0.1</span></div>
+            <div><strong>視覺模式</strong><span>Mirror / Sudden / Hidden</span></div>
+            <div><strong>練習區段</strong><span>A–B Section Loop</span></div>
+            <div><strong>同步校準</strong><span>AP Offset / Audio-Visual Offset</span></div>
+          </div>
+          <p class="dojo-hint">這些是練習目標設定。實際遊戲選項請在 Sonolus 關卡的 Configuration／引擎設定內調整；本站不會假裝能跨網域直接控制 iframe。</p>
+        </section>
+
+        <section class="dojo-info-card dojo-server-card">
+          <div class="dojo-card-heading"><span class="dojo-card-icon">02</span><div><span class="dojo-eyebrow">SERVER ACCESS</span><h2>備用開啟方式</h2></div></div>
+          <p>若主要 Web 入口無法在目前瀏覽器嵌入，可嘗試另一個 Sonolus Web 入口。</p>
+          <a class="dojo-server-link" href="https://sonolus.sevenc7c.com" target="_blank" rel="noopener noreferrer">開啟備用 Sonolus Web ↗</a>
+        </section>
+      </aside>
+    </div>
+
+    <div class="dojo-tools-grid">
+      <section class="dojo-info-card dojo-analysis-card">
+        <div class="dojo-card-heading"><span class="dojo-card-icon">03</span><div><span class="dojo-eyebrow">CHART INSIGHT</span><h2>譜面分析與區段標記</h2></div></div>
+        <p>匯入合法取得的譜面 JSON，在本機統計音符數、譜面長度、平均／峰值 NPS 與各軌分布。分析不會上傳檔案，也不會自行播放譜面。</p>
+        <div class="dojo-upload-row"><label class="dojo-file-picker">選擇譜面 JSON<input id="dojoFile" type="file" accept="application/json,.json"></label><span id="dojoStatus" role="status">尚未匯入譜面</span></div>
         <div class="dojo-stats">
-          <div class="dojo-stat"><span>音符數量</span><strong id="dojoNoteCount">—</strong></div>
+          <div class="dojo-stat"><span>音符數</span><strong id="dojoNoteCount">—</strong></div>
           <div class="dojo-stat"><span>譜面長度</span><strong id="dojoDuration">—</strong></div>
           <div class="dojo-stat"><span>平均 NPS</span><strong id="dojoAverageNps">—</strong></div>
-          <div class="dojo-stat"><span>最高雙秒密度</span><strong id="dojoPeakNps">—</strong></div>
+          <div class="dojo-stat"><span>峰值 NPS</span><strong id="dojoPeakNps">—</strong></div>
         </div>
-        <canvas id="dojoCanvas" width="960" height="540" aria-label="譜面音符視覺練習區"></canvas>
-        <div class="dojo-controls">
-          <label>速度<select id="dojoSpeed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2.0x</option></select></label>
-          <label><input id="dojoMirror" type="checkbox"> 鏡像</label>
-          <button id="dojoPlay" type="button">開始練習</button>
-          <button id="dojoStop" type="button">重設位置</button>
+        <div class="dojo-analysis-columns">
+          <div><h3>軌道分布</h3><div id="dojoLaneHeatmap" class="dojo-lane-heatmap"><span class="dojo-empty">匯入譜面後顯示分布</span></div></div>
+          <div><h3>高密度區段</h3><div id="dojoSections" class="dojo-section-list"><span class="dojo-empty">匯入譜面後顯示區段</span></div></div>
         </div>
-        <div class="dojo-controls">
-          <label>開始秒數<input id="dojoStart" type="number" min="0" step="0.1" value="0"></label>
-          <label>結束秒數<input id="dojoEnd" type="number" min="0.1" step="0.1" value="10"></label>
-          <button id="dojoApplyRange" type="button">套用練習區段</button>
+        <div class="dojo-loop-tools">
+          <label>區段 A（秒）<input id="dojoStart" type="number" min="0" step="0.1" value="0"></label>
+          <label>區段 B（秒）<input id="dojoEnd" type="number" min="0.1" step="0.1" value="10"></label>
+          <button id="dojoApplyRange" type="button">套用 A–B 標記</button>
+          <button id="dojoCopyRange" type="button" class="dojo-secondary-button">複製區段時間</button>
         </div>
-        <h2 style="margin-top:22px">譜面區段密度</h2>
-        <div id="dojoSections" class="dojo-section-list"></div>
-        <h2 style="margin-top:22px">音符熱區</h2>
-        <div id="dojoLaneHeatmap" class="dojo-lane-heatmap"></div>
+        <p id="dojoRangeStatus" class="dojo-hint" aria-live="polite">選取區段後，可將 A–B 時間帶到 Sonolus 的 Watch Mode／進度列手動定位；不會跨網域自動操作 Sonolus。</p>
       </section>
-      <section class="dojo-panel">
-        <h2>AP Offset 節拍校準</h2>
-        <p>跟隨瀏覽器節拍聲連續點擊 16 次 計算點擊相對節拍的偏早或偏晚程度 這是你的操作偏差參考 不會自動修改遊戲設定</p>
-        <div class="dojo-metronome">
-          <label>節拍速度 BPM<input id="dojoBpm" type="number" min="40" max="240" value="120"></label>
-          <button id="dojoMetronomeStart" class="dojo-action" type="button">開始節拍校準</button>
-          <button id="dojoTap" type="button" disabled>跟著節拍點擊</button>
-          <strong id="dojoTapCount">0 / 16</strong>
-          <div id="dojoOffsetResult" class="dojo-result" aria-live="polite">完成校準後會顯示中位數與平均偏差</div>
-          <button id="dojoUseOffset" type="button">查看上次校準結果</button>
-          <div id="dojoOffsetSaved" class="dojo-result" aria-live="polite">尚無校準紀錄</div>
-        </div>
+
+      <section class="dojo-info-card dojo-offset-card">
+        <div class="dojo-card-heading"><span class="dojo-card-icon">04</span><div><span class="dojo-eyebrow">TIMING CALIBRATION</span><h2>AP Offset 校準</h2></div></div>
+        <p>跟隨節拍聲點擊 16 次，估算個人點擊偏早或偏晚的程度。結果只儲存在本機，供你手動調整 Sonolus 的同步設定。</p>
+        <label class="dojo-bpm-field">節拍速度 BPM<input id="dojoBpm" type="number" min="40" max="240" value="120"></label>
+        <button id="dojoMetronomeStart" class="dojo-primary-button" type="button">開始節拍校準</button>
+        <button id="dojoTap" type="button" disabled>跟著節拍點擊</button>
+        <div class="dojo-calibration-progress"><span id="dojoTapCount">0 / 16</span><div><i id="dojoTapProgress"></i></div></div>
+        <div id="dojoOffsetResult" class="dojo-result" aria-live="polite">完成校準後顯示中位數與平均偏差。</div>
+        <div class="dojo-offset-footer"><button id="dojoUseOffset" type="button" class="dojo-secondary-button">查看上次結果</button><span id="dojoOffsetSaved">尚無校準紀錄</span></div>
       </section>
-      <section class="dojo-panel dojo-event-panel">
-        <h2>活動 EP 與體力規劃</h2>
-        <p>依演出模式 分數 歌曲基礎倍率 活動加成與體力倍率估算單場 EP 並推算目標所需場次</p>
+
+      <section class="dojo-info-card dojo-event-panel">
+        <div class="dojo-card-heading"><span class="dojo-card-icon">05</span><div><span class="dojo-eyebrow">EVENT PLANNER</span><h2>活動 EP 與體力規劃</h2></div></div>
+        <p>保留原本活動計算器，估算單場 EP、目標場次、遊玩時間與體力補充需求。</p>
         <div class="dojo-event-grid">
           <label>演出模式<select id="epMode"><option value="solo">個人 LIVE</option><option value="auto">AUTO LIVE</option><option value="multi" selected>協力 LIVE</option><option value="cheerful">歡樂嘉年華</option></select></label>
           <label>歌曲基礎倍率<input id="epRate" type="number" min="1" max="200" value="100"></label>
@@ -1272,9 +1318,9 @@ html.low-performance .bottom-bar .tab-indicator{
           <label>結算剩餘生命值<input id="epLife" type="number" min="0" max="1000" value="800"></label>
           <label>下次體力回復時間<input id="epNextRecovery" type="datetime-local"></label>
         </div>
-        <div class="dojo-controls"><button id="epCalculate" type="button">計算活動進度</button></div>
-        <div id="epResult" class="dojo-result" aria-live="polite">輸入條件後計算活動 EP 和所需場次</div>
-        <div id="epStaminaCountdown" class="dojo-result" aria-live="polite">設定下次自然回復時間即可顯示倒數</div>
+        <div class="dojo-event-actions"><button id="epCalculate" class="dojo-primary-button" type="button">重新計算</button></div>
+        <div id="epResult" class="dojo-result" aria-live="polite">輸入條件後計算活動 EP 與所需場次。</div>
+        <div id="epStaminaCountdown" class="dojo-result" aria-live="polite">設定下次自然回復時間即可顯示倒數。</div>
       </section>
     </div>
   </section>
