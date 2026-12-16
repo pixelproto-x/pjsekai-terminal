@@ -382,4 +382,15 @@ canvas.addEventListener("pointercancel",handlePointerUp);
 window.addEventListener("resize",resize);
 audio.addEventListener("ended",finishGame);
 state.speed=Number($("#speed").value);$("#speedValue").textContent=state.speed.toFixed(1);resize();
+if(new URLSearchParams(location.search).get("test")==="1"){
+  Object.defineProperty(window,"__PJSK_TEST__",{value:{
+    events:()=>state.events.map(e=>({kind:e.kind,time:e.time,lane:e.lane,trace:!!e.trace,direction:e.direction||null,done:e.done})),
+    counts:()=>({...state.counts}),
+    combo:()=>state.combo,
+    offset:()=>state.offset,
+    audioTime:()=>audio.currentTime,
+    audioReady:()=>audio.readyState>=3,
+    loaded:()=>!!state.usc
+  },configurable:false});
+}
 loadCatalog().then(()=>{renderSongOptions();}).catch(e=>status("歌曲資料載入失敗："+e.message));
