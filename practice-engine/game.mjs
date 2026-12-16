@@ -78,7 +78,7 @@ function recordJudgement(event) {
 
 function laneAt(clientX) {
   const rect = canvas.getBoundingClientRect();
-  return clamp(((clientX - rect.left) / Math.max(1, rect.width)) * 24, 0, 23.999);
+  return clamp(((clientX - rect.left) / Math.max(1, rect.width)) * 24 - 0.5, 0, 23.999);
 }
 
 function currentSession() {
