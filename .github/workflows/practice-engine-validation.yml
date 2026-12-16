@@ -7,27 +7,47 @@ on:
     paths:
       - "practice-engine/**"
       - ".github/workflows/practice-engine-validation.yml"
+      - "!practice-engine/engine.bundle.js"
   pull_request:
     paths:
       - "practice-engine/**"
+      - "!practice-engine/engine.bundle.js"
+
+permissions:
+  contents: write
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Build vendored Cassiopeia and Sekai adapter
+        run: npx --yes esbuild@0.25.0 practice-engine/engine-entry.ts --bundle --format=esm --target=es2022 --outfile=practice-engine/engine.bundle.js
+      - name: Commit browser bundle for static hosting
+        env:
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: |
+          if [ -n "$(git status --porcelain practice-engine/engine.bundle.js)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add practice-engine/engine.bundle.js
+            git commit -m "Build browser PJSK gameplay engine bundle"
+            git push origin "HEAD:${BRANCH_NAME}"
+          fi
       - name: Check JavaScript syntax
         run: |
-          node --check practice-engine/sus.mjs
           node --check practice-engine/game.mjs
-      - name: Test SUS parser
-        run: node --test practice-engine/sus.test.mjs
+          node --check practice-engine/engine.bundle.js
+      - name: Test Cassiopeia gameplay adapter
+        run: node --test practice-engine/engine.test.mjs
       - name: Install Playwright browser
         run: |
-          npm install --no-save playwright
+          npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
       - name: Serve repository files
         run: python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/practice-http.log 2>&1 &
