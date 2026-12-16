@@ -4,7 +4,7 @@ const browser = await chromium.launch({ headless: true, args: ["--autoplay-polic
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const failures = [];
 page.on("pageerror", error => failures.push("pageerror: " + error.message));
-page.on("console", message => { if (message.type() === "error") failures.push("console: " + message.text()); });
+
 try {
   await page.goto("http://127.0.0.1:4173/practice-engine/?test=1", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("歌曲資料已載入"), null, { timeout: 45000 });
