@@ -328,7 +328,7 @@ async function prepareGame(){
   const chartUrl=new URL(CHART_API+state.region+"/"+song.id+"/"+chart.musicDifficulty);
   const jpMusicId=state.jpMusicIdByBundle.get(String(song.assetbundleName||""));
   if(jpMusicId)chartUrl.searchParams.set("jpMusicId",String(jpMusicId));
-  const response=await fetch(chartUrl,{cache:"no-cache"});
+  const response=await fetch(chartUrl,{cache:"no-cache",signal:AbortSignal.timeout(20000)});
   if(!response.ok)throw new Error("譜面取得失敗 HTTP "+response.status);
   const sus=await response.text();
   if(!/#BPM[0-9A-Z]{2}:/i.test(sus))throw new Error("來源沒有回傳有效 SUS");
