@@ -10,7 +10,7 @@ const canvas = $("#stage");
 const ctx = canvas.getContext("2d", { alpha:false });
 const state = {
   region:"tw", songs:[], charts:[], vocals:[], song:null, chart:null, usc:null,
-  events:[], slides:[], bpm:[], duration:0, running:false, started:false,
+  events:[], slides:[], bpm:[], speedChanges:[], duration:0, running:false, started:false, jpMusicIdByBundle:new Map(),
   startAt:0, offset:0, speed:7, score:0, combo:0, maxCombo:0, counts:{PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0},
   pointers:new Map(), activeSlides:new Map(), feedback:"", feedbackUntil:0, raf:0, lastTime:0
 };
@@ -46,11 +46,12 @@ function toTimeline(usc){
         if(c.type==="tick") slide.events.push({kind:"slide-tick",time:c.time,lane:c.lane,width:c.size*2,slide,connection:c,done:false});
         if(c.type==="end") slide.events.push({kind:"slide-end",time:c.time,lane:c.lane,width:c.size*2,slide,connection:c,done:false,direction:c.direction});
         if(c.type==="attach") slide.events.push({kind:"slide-tick",time:c.time,lane:con[Math.max(0,i-1)].lane,width:1,slide,connection:c,done:false});
-        if(i>0 && c.time-con[i-1].time>0.12){
+        if(i>0 && c.beat-con[i-1].beat>0.5){
           const a=con[i-1], b=c;
-          for(let t=a.time+0.25;t<b.time-0.12;t+=0.25){
-            const ratio=(t-a.time)/(b.time-a.time);
-            slide.events.push({kind:"slide-tick",time:t,lane:a.lane+(b.lane-a.lane)*ratio,width:(a.size??1)*2,slide,connection:null,done:false,hidden:true});
+          for(let beat=a.beat+0.5;beat<b.beat-0.01;beat+=0.5){
+            const ratio=(beat-a.beat)/(b.beat-a.beat);
+            const tickTime=beatToSeconds(beat,bpm)+Number(usc.offset||0);
+            slide.events.push({kind:"slide-tick",time:tickTime,beat,lane:a.lane+(b.lane-a.lane)*ratio,width:(a.size??1)*2,slide,connection:null,done:false,hidden:true});
           }
         }
       }
@@ -59,7 +60,8 @@ function toTimeline(usc){
     }
   }
   events.sort((a,b)=>a.time-b.time);
-  return {events,slides,bpm};
+  const speedChanges=usc.objects.filter(o=>o.type==="timeScale").map(o=>({time:time(o),scale:Number(o.timeScale)||1})).sort((a,b)=>a.time-b.time);
+  return {events,slides,bpm,speedChanges};
 }
 function classify(delta, flick=false){
   const ms=Math.abs(delta)*1000;
@@ -209,6 +211,16 @@ function processEvents(now){
     }
   }
 }
+function scrollDistance(from,to){
+  if(to<=from)return to-from;
+  let cursor=from,total=0,scale=1;
+  for(const change of state.speedChanges){
+    if(change.time<=from){scale=change.scale;continue;}
+    if(change.time>=to)break;
+    total+=(change.time-cursor)*scale;cursor=change.time;scale=change.scale;
+  }
+  return total+(to-cursor)*scale;
+}
 function draw(now){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   ctx.fillStyle="#0b1020";ctx.fillRect(0,0,w,h);
@@ -230,7 +242,7 @@ function draw(now){
   for(const e of state.events){
     if(e.done)continue;
     const dt=e.time-now;if(dt < -.18 || dt>visibleAhead)continue;
-    const x=(e.lane+6)*laneW,y=hitY-dt*pxPerSec,r=Math.max(7,laneW*.28);
+    const x=(e.lane+6)*laneW,y=hitY-scrollDistance(now,e.time)*pxPerSec,r=Math.max(7,laneW*.28);
     const flick=e.direction || e.kind==="flick";
     ctx.fillStyle=e.kind==="slide-end"?"#51e1b8":e.trace?"#a9e6a5":flick?"#ffd36b":e.critical?"#ff8aa8":"#f4f7ff";
     ctx.beginPath();
@@ -251,6 +263,8 @@ function frame(){
   state.raf=requestAnimationFrame(frame);
 }
 function finishGame(){
+  if(!state.running)return;
+  for(const e of state.events)if(!e.done){e.done=true;addJudge("MISS",(e.trace||e.kind==="slide-tick") ? 0.1 : 1);}
   state.running=false;state.started=false;cancelAnimationFrame(state.raf);
   $("#result").hidden=false;
   $("#resultSummary").textContent=`分數 ${state.score.toLocaleString()} · MAX COMBO ${state.maxCombo} · PERFECT ${state.counts.PERFECT} · GREAT ${state.counts.GREAT} · GOOD ${state.counts.GOOD} · BAD ${state.counts.BAD} · MISS ${state.counts.MISS}`;
@@ -265,11 +279,15 @@ async function loadCatalog(){
   state.region=$("#region").value;
   const root="https://sekai-world.github.io/"+REGION[state.region];
   status("正在載入歌曲與難度資料…");
-  const [songs,diffs,vocals]=await Promise.all(["musics","musicDifficulties","musicVocals"].map(async name=>{
-    const r=await fetch(root+"/"+name+".json",{cache:"no-cache"});if(!r.ok)throw new Error(name+" 載入失敗 HTTP "+r.status);return r.json();
-  }));
+  const [songs,diffs,vocals,jpSongs]=await Promise.all([
+    ...["musics","musicDifficulties","musicVocals"].map(async name=>{
+      const r=await fetch(root+"/"+name+".json",{cache:"no-cache"});if(!r.ok)throw new Error(name+" 載入失敗 HTTP "+r.status);return r.json();
+    }),
+    state.region==="jp"?Promise.resolve(null):fetch("https://sekai-world.github.io/sekai-master-db-diff/musics.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error("日服歌曲索引載入失敗");return r.json();})
+  ]);
   state.songs=songs.filter(s=>s&&s.title&&!s.isFullLength);
   state.charts=diffs;state.vocals=vocals;
+  state.jpMusicIdByBundle=new Map((jpSongs||songs).filter(s=>s?.assetbundleName).map(s=>[String(s.assetbundleName),Number(s.id)]));
   renderSongOptions();status("歌曲資料已載入 "+state.songs.length+" 首");
 }
 function renderSongOptions(){
@@ -299,7 +317,10 @@ async function prepareGame(){
   const vocal=state.vocals.find(v=>Number(v.musicId)===Number(song?.id)&&v.assetbundleName===$("#vocal").value);
   if(!song||!chart||!vocal)throw new Error("歌曲、難度或音源資料不完整");
   status("正在取得官方 SUS 譜面…");
-  const response=await fetch(CHART_API+state.region+"/"+song.id+"/"+chart.musicDifficulty,{cache:"no-cache"});
+  const chartUrl=new URL(CHART_API+state.region+"/"+song.id+"/"+chart.musicDifficulty);
+  const jpMusicId=state.jpMusicIdByBundle.get(String(song.assetbundleName||""));
+  if(jpMusicId)chartUrl.searchParams.set("jpMusicId",String(jpMusicId));
+  const response=await fetch(chartUrl,{cache:"no-cache"});
   if(!response.ok)throw new Error("譜面取得失敗 HTTP "+response.status);
   const sus=await response.text();
   if(!/#BPM[0-9A-Z]{2}:/i.test(sus))throw new Error("來源沒有回傳有效 SUS");
@@ -309,14 +330,22 @@ async function prepareGame(){
   if(!timeline.events.length)throw new Error("SUS 解析後沒有可遊玩的音符");
   const assetRegion=ASSET_REGION[state.region];
   const bundle=vocal.assetbundleName;
-  const audioUrl=`https://storage.sekai.best/sekai-${assetRegion}-assets/music/long/${bundle}/${bundle}.mp3`;
-  audio.pause();audio.src=audioUrl;audio.preload="auto";audio.load();
-  await new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(new Error("音源載入逾時")),18000);
-    audio.addEventListener("canplay",()=>{clearTimeout(timeout);resolve();},{once:true});
-    audio.addEventListener("error",()=>{clearTimeout(timeout);reject(new Error("官方音源無法載入，可能沒有 MP3 版本或 CDN 拒絕連線"));},{once:true});
-  });
-  state.song=song;state.chart=chart;state.usc=usc;state.events=timeline.events;state.slides=timeline.slides;state.bpm=timeline.bpm;
+  audio.pause();audio.removeAttribute("src");
+  let audioReady=false,lastAudioError=null;
+  for(const format of ["mp3","wav","flac"]){
+    const audioUrl=`https://storage.sekai.best/sekai-${assetRegion}-assets/music/long/${bundle}/${bundle}.${format}`;
+    try{
+      audioReady=await new Promise(resolve=>{
+        let settled=false;const finish=value=>{if(settled)return;settled=true;clearTimeout(timeout);audio.removeEventListener("canplay",onReady);audio.removeEventListener("error",onError);resolve(value);};
+        const onReady=()=>finish(true),onError=()=>finish(false),timeout=setTimeout(()=>finish(false),12000);
+        audio.addEventListener("canplay",onReady,{once:true});audio.addEventListener("error",onError,{once:true});audio.src=audioUrl;audio.preload="auto";audio.load();
+      });
+      if(audioReady)break;
+      lastAudioError=new Error(format+" 音源不可用");
+    }catch(error){lastAudioError=error;}
+  }
+  if(!audioReady)throw lastAudioError||new Error("官方音源無法載入");
+  state.song=song;state.chart=chart;state.usc=usc;state.events=timeline.events;state.slides=timeline.slides;state.bpm=timeline.bpm;state.speedChanges=timeline.speedChanges;
   state.offset=Number(usc.offset||0);
   $("#loadedTitle").textContent=song.title+" · "+chart.musicDifficulty.toUpperCase()+" Lv."+chart.playLevel;
   $("#start").disabled=false;status(`準備完成：${timeline.events.length} 個判定事件，音源已載入`);
