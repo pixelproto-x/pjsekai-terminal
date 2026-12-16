@@ -48,7 +48,7 @@ function toTimeline(usc){
         if(c.type==="attach") slide.events.push({kind:"slide-tick",time:c.time,lane:con[Math.max(0,i-1)].lane,width:1,slide,connection:c,done:false});
         if(i>0 && c.beat-con[i-1].beat>0.5){
           const a=con[i-1], b=c;
-          for(let beat=a.beat+0.5;beat<b.beat-0.01;beat+=0.5){
+          for(let beat=Math.ceil((a.beat+0.000001)/0.5)*0.5;beat<b.beat-0.01;beat+=0.5){
             const ratio=(beat-a.beat)/(b.beat-a.beat);
             const tickTime=beatToSeconds(beat,bpm)+Number(usc.offset||0);
             slide.events.push({kind:"slide-tick",time:tickTime,beat,lane:a.lane+(b.lane-a.lane)*ratio,width:(a.size??1)*2,slide,connection:null,done:false,hidden:true});
@@ -153,7 +153,7 @@ function handlePointerMove(ev){
   const p=state.pointers.get(ev.pointerId); if(!p)return;
   const now=performance.now(), dt=Math.max(1,now-p.lastAt);
   const dx=ev.clientX-p.lastX, dy=ev.clientY-p.lastY;
-  p.velocity=Math.hypot(dx,dy)/dt;
+  p.velocity=Math.hypot(dx,dy)/dt;p.lastDx=dx;p.lastDy=dy;
   p.lane=laneAt(ev.clientX);
   if(p.pendingFlick && p.velocity>.35){
     const note=p.pendingFlick, direction=note.direction;
@@ -162,11 +162,18 @@ function handlePointerMove(ev){
   }
   p.lastX=ev.clientX;p.lastY=ev.clientY;p.lastAt=now;
 }
+function flickMatches(direction,p){
+  if(!p || p.velocity<.35)return false;
+  if(direction==="left")return p.lastDx<0;
+  if(direction==="right")return p.lastDx>0;
+  if(direction==="up")return p.lastDy<0;
+  return true;
+}
 function handlePointerUp(ev){
   const p=state.pointers.get(ev.pointerId);
   if(p){
     const slide=state.activeSlides.get(ev.pointerId);
-    if(slide) slide.release={time:audio.currentTime+state.offset,lane:p.lane};
+    if(slide) slide.release={time:audio.currentTime+state.offset,lane:p.lane,flick:flickMatches(slide.end.direction,p)};
     state.pointers.delete(ev.pointerId);
   }
 }
@@ -182,7 +189,7 @@ function processEvents(now){
     if(e.done)continue;
     if(e.kind==="single"){
       if(e.trace){
-        const active=[...state.pointers.values()].some(p=>noteLaneHit(e,p.lane));
+        const active=[...state.pointers.values()].some(p=>noteLaneHit(e,p.lane)&&(!e.direction||flickMatches(e.direction,p)));
         if(Math.abs(now-e.time)<=.04 && active){e.done=true;addJudge("PERFECT",.1);}
       }
       if(now>e.time+.145){e.done=true;addJudge("MISS",e.trace ? 0.1 : 1);}
@@ -205,7 +212,8 @@ function processEvents(now){
       const slide=e.slide, release=slide.release;
       if(release){
         const delta=release.time-e.time;
-        e.done=true;addJudge(judge("slide-end",delta));
+        const flickOk=!e.direction||release.flick;
+        e.done=true;addJudge(flickOk?judge("slide-end",delta):"MISS");
       }else{e.done=true;addJudge("MISS");}
       if(slide.pointerId!==null) state.activeSlides.delete(slide.pointerId);
     }
