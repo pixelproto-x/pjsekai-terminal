@@ -5,8 +5,50 @@ const browser = await chromium.launch({
   args: ["--autoplay-policy=no-user-gesture-required"]
 });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+const chartApiPrefix = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/";
+const chartProbeUrl = chartApiPrefix + "jp/1/easy";
+const chartProbe = await fetch(chartProbeUrl, {
+  headers: { Origin: "https://pixelproto-x.github.io" },
+  signal: AbortSignal.timeout(30000)
+});
+const chartProbeText = await chartProbe.text();
+if (!chartProbe.ok || !/#BPM[0-9A-Z]{2}:/i.test(chartProbeText)) {
+  throw new Error("Direct Worker chart probe failed: HTTP " + chartProbe.status +
+    " · " + chartProbeText.slice(0, 300));
+}
+
 const pageErrors = [];
 const networkFailures = [];
+await page.route(chartApiPrefix + "**", async route => {
+  const request = route.request();
+  if (request.method() === "OPTIONS") {
+    await route.fulfill({
+      status: 204,
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET, OPTIONS",
+        "access-control-allow-headers": "*"
+      }
+    });
+    return;
+  }
+  const upstream = await fetch(request.url(), {
+    headers: { Origin: "https://pixelproto-x.github.io" },
+    signal: AbortSignal.timeout(30000)
+  });
+  const body = await upstream.text();
+  await route.fulfill({
+    status: upstream.status,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "content-type": upstream.headers.get("content-type") || "text/plain; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    body
+  });
+});
+
 page.on("pageerror", error => pageErrors.push(error.message));
 page.on("requestfailed", request => networkFailures.push(
   request.url() + " :: " + (request.failure()?.errorText || "request failed")
