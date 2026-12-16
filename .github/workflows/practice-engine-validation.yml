@@ -25,3 +25,11 @@ jobs:
           node --check practice-engine/game.mjs
       - name: Test SUS parser
         run: node --test practice-engine/sus.test.mjs
+      - name: Install Playwright browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Serve repository files
+        run: python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/practice-http.log 2>&1 &
+      - name: Test real regional chart, audio and pointer input
+        run: node practice-engine/smoke.mjs
