@@ -134,7 +134,7 @@ try {
     return audio && !audio.paused;
   }, null, { timeout: 10000 });
 
-  const mediaTime = Math.max(0, (target.timeMs + prepared.offset - 30) / 1000);
+  const mediaTime = Math.max(0, (target.timeMs + prepared.offset - 120) / 1000);
   await page.evaluate(async value => {
     const audio = document.querySelector("#audio");
     audio.currentTime = value;
@@ -142,7 +142,7 @@ try {
   }, mediaTime);
   await page.waitForFunction(({ timeMs, offset }) => {
     const audio = document.querySelector("#audio");
-    return audio.currentTime * 1000 - offset >= timeMs - 15;
+    return audio.currentTime * 1000 - offset >= timeMs - 70;
   }, { timeMs: target.timeMs, offset: prepared.offset }, { timeout: 10000 });
 
   const point = await page.locator("#stage").evaluate((canvas, note) => {
@@ -152,19 +152,28 @@ try {
       y: rect.top + rect.height * 0.84
     };
   }, target);
-  await page.mouse.click(point.x, point.y);
-  await page.waitForFunction(() => {
+  const before = await page.evaluate(() => ({
+    counts: window.__PJSK_TEST__.counts(),
+    score: window.__PJSK_TEST__.score()
+  }));
+  const successfulBefore = before.counts.PERFECT + before.counts.GREAT + before.counts.GOOD + before.counts.BAD;
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.evaluate(() => document.querySelector("#audio").pause());
+  await page.mouse.up();
+  await page.waitForFunction(previous => {
     const counts = window.__PJSK_TEST__?.counts();
-    return counts && (counts.PERFECT + counts.GREAT + counts.GOOD + counts.BAD + counts.MISS) > 0;
-  }, null, { timeout: 5000 });
+    return counts && counts.PERFECT + counts.GREAT + counts.GOOD + counts.BAD > previous;
+  }, successfulBefore, { timeout: 5000 });
 
   const result = await page.evaluate(() => ({
     counts: window.__PJSK_TEST__.counts(),
     combo: window.__PJSK_TEST__.combo(),
     score: window.__PJSK_TEST__.score()
   }));
-  if (result.combo < 1 || result.score < 1) {
-    throw new Error("Pointer input did not produce a successful judgement: " + JSON.stringify(result));
+  const successfulAfter = result.counts.PERFECT + result.counts.GREAT + result.counts.GOOD + result.counts.BAD;
+  if (successfulAfter <= successfulBefore || result.score <= before.score) {
+    throw new Error("Pointer input did not produce a successful judgement: " + JSON.stringify({ before, result }));
   }
   if (pageErrors.length) throw new Error("Browser errors: " + pageErrors.join("\n"));
   const mainPage = await browser.newPage({ viewport: { width: 1365, height: 900 } });
