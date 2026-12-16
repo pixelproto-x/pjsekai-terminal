@@ -125,6 +125,21 @@ try {
     throw new Error("Pointer input did not produce a successful judgement: " + JSON.stringify(result));
   }
   if (pageErrors.length) throw new Error("Browser errors: " + pageErrors.join("\n"));
+  const mainPage = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+  await mainPage.goto("http://127.0.0.1:4173/index.html#dojo", { waitUntil: "domcontentloaded" });
+  await mainPage.waitForSelector("#dojoBrowserEngineFrame", { timeout: 30000 });
+  const engineSrc = await mainPage.locator("#dojoBrowserEngineFrame").getAttribute("src");
+  if (!engineSrc?.includes("./practice-engine/?embed=1")) {
+    throw new Error("Dojo does not embed the local browser engine: " + engineSrc);
+  }
+  const engineFrame = mainPage.frameLocator("#dojoBrowserEngineFrame");
+  await engineFrame.locator("#stage").waitFor({ state: "visible", timeout: 30000 });
+  const embeddedClass = await engineFrame.locator("html").getAttribute("class");
+  if (!embeddedClass?.includes("embedded")) {
+    throw new Error("The embedded player did not enter compact embed mode");
+  }
+  await mainPage.close();
+
   console.log(JSON.stringify({
     status: "passed",
     song: "Tell Your World",
