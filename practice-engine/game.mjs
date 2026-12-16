@@ -278,7 +278,7 @@ function draw(now, snapshot) {
   const visibleAheadMs = 4200 * (7 / state.speed);
   const pxPerMs = (hitY - topY) / visibleAheadMs;
   drawSlideLines(nowVisual, hitY, topY, pxPerMs, width);
-  for (const note of state.document.chart.notes) {
+  for (const note of (state.document?.chart.notes || [])) {
     drawNote(note, nowVisual, hitY, topY, pxPerMs, width);
   }
   if (state.feedback && state.feedbackUntil > performance.now()) {
