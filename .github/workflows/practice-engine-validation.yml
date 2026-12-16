@@ -37,7 +37,15 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add practice-engine/engine.bundle.js
             git commit -m "Build browser PJSK gameplay engine bundle"
-            git push origin "HEAD:${BRANCH_NAME}"
+            git push origin "HEAD:${BRANCH_NAME}" || {
+              git fetch origin "${BRANCH_NAME}"
+              if git show "origin/${BRANCH_NAME}:practice-engine/engine.bundle.js" | cmp -s - practice-engine/engine.bundle.js; then
+                echo "A parallel validation run already committed the identical bundle."
+              else
+                echo "The branch moved and its browser bundle differs from this build."
+                exit 1
+              fi
+            }
           fi
       - name: Check JavaScript syntax
         run: |
