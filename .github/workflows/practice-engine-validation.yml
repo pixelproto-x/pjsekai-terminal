@@ -1,0 +1,27 @@
+name: Practice Engine Validation
+
+on:
+  push:
+    branches:
+      - feature/browser-pjsk-game-engine
+    paths:
+      - "practice-engine/**"
+      - ".github/workflows/practice-engine-validation.yml"
+  pull_request:
+    paths:
+      - "practice-engine/**"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check practice-engine/sus.mjs
+          node --check practice-engine/game.mjs
+      - name: Test SUS parser
+        run: node --test practice-engine/sus.test.mjs
