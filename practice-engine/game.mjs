@@ -119,7 +119,7 @@ function findCandidate(lane,now,kind,velocity=0){
   for(const e of state.events){
     if(e.done || !["single","slide-start"].includes(e.kind) || e.trace) continue;
     const delta=now-e.time;
-    const window=e.kind==="slide-start"?.125:.145;
+    const window=e.kind==="slide-start" ? 0.125 : 0.145;
     if(Math.abs(delta)>window || !noteLaneHit(e,lane)) continue;
       const abs=Math.abs(delta); if(abs<bestDelta){best=e;bestDelta=abs;}
   }
@@ -224,7 +224,7 @@ function scrollDistance(from,to){
 function draw(now){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   ctx.fillStyle="#0b1020";ctx.fillRect(0,0,w,h);
-  const hitY=h*.84, topY=h*.06, laneW=w/14;
+  const hitY=h*.84, topY=h*.06, laneW=w/12;
   for(let i=0;i<=12;i++){
     const x=i*laneW;ctx.strokeStyle=i===0||i===12?"#4c5b7a":"#273450";ctx.lineWidth=i===0||i===12?2:1;
     ctx.beginPath();ctx.moveTo(x,topY);ctx.lineTo(x,h*.94);ctx.stroke();
@@ -234,7 +234,7 @@ function draw(now){
   ctx.strokeStyle="#dce8ff";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,hitY);ctx.lineTo(w,hitY);ctx.stroke();
   const visibleAhead=4.2, pxPerSec=(hitY-topY)/visibleAhead*(state.speed/7);
   for(const slide of state.slides){
-    const points=slide.connections.map(c=>({x:(c.lane-0.5)*laneW,y:hitY-(c.time-now)*pxPerSec}));
+    const points=slide.connections.map(c=>({x:(c.lane+6)*laneW,y:hitY-(c.time-now)*pxPerSec}));
     if(points.length<2)continue;
     ctx.strokeStyle=slide.broken?"#526079":"#4de0b5";ctx.lineWidth=Math.max(5,laneW*.28);ctx.lineCap="round";ctx.lineJoin="round";
     ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);ctx.stroke();
