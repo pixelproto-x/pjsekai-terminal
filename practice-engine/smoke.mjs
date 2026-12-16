@@ -2,8 +2,9 @@ import { chromium } from "playwright";
 
 const browser = await chromium.launch({ headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
-const failures = [];
+const failures = [], networkFailures = [];
 page.on("pageerror", error => failures.push("pageerror: " + error.message));
+page.on("requestfailed", request => networkFailures.push(request.url() + " :: " + (request.failure()?.errorText || "request failed")));
 
 try {
   await page.goto("http://127.0.0.1:4173/practice-engine/?test=1", { waitUntil: "domcontentloaded" });
@@ -20,7 +21,9 @@ try {
   if (!vocal) throw new Error("No vocal asset bundle found for Tell Your World");
   await page.selectOption("#vocal", vocal);
   await page.click("#load");
-  await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("準備完成"), null, { timeout: 60000 });
+  await page.waitForFunction(() => { const s=document.querySelector("#status")?.textContent||""; return s.includes("準備完成") || s.includes("失敗") || s.includes("HTTP") || s.includes("無法") || s.includes("錯誤"); }, null, { timeout: 45000 });
+  const loadStatus = await page.locator("#status").textContent();
+  if (!loadStatus?.includes("準備完成")) throw new Error("Song preparation failed: " + loadStatus + "\\nNetwork failures: " + networkFailures.join("\\n"));
   const ready = await page.evaluate(() => ({
     loaded: window.__PJSK_TEST__?.loaded(),
     audioReady: window.__PJSK_TEST__?.audioReady(),
