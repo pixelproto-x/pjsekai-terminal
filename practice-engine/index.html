@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>PJSK Browser Practice Engine</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <a href="../index.html#dojo" class="back">← 返回練習室</a>
+    <div><span class="eyebrow">BROWSER RHYTHM ENGINE</span><h1>PJSK 實戰練習</h1></div>
+    <span class="engine-tag">LOCAL ENGINE</span>
+  </header>
+  <section class="setup">
+    <label>伺服器<select id="region"><option value="tw" selected>台服</option><option value="jp">日服</option><option value="en">國際服</option><option value="kr">韓服</option><option value="cn">簡中服</option></select></label>
+    <label class="search">搜尋歌曲<input id="search" type="search" placeholder="輸入歌曲名稱或作曲者" autocomplete="off"></label>
+    <label>歌曲<select id="song"></select></label>
+    <label>難度<select id="difficulty"></select></label>
+    <label>音源版本<select id="vocal"></select></label>
+    <button id="load" class="primary">載入歌曲與譜面</button>
+  </section>
+  <section class="play-head">
+    <div><span class="eyebrow">NOW LOADED</span><strong id="loadedTitle">尚未載入歌曲</strong></div>
+    <label class="speed">音符速度 <input id="speed" type="range" min="3" max="12" step=".1" value="7"><output id="speedValue">7.0</output></label>
+    <button id="start" disabled>開始遊玩</button>
+  </section>
+  <section class="stage-wrap">
+    <canvas id="stage" aria-label="音符遊玩區"></canvas>
+    <div class="lane-hint">點擊音符 · 長按並跟隨滑條 · FLICK 請滑動</div>
+  </section>
+  <section class="hud">
+    <div><small>SCORE</small><strong id="score">0</strong></div>
+    <div><small>COMBO</small><strong id="combo">0</strong></div>
+    <div><small>JUDGEMENT</small><strong id="judgement">READY</strong></div>
+  </section>
+  <p id="status" class="status" role="status" aria-live="polite">正在初始化…</p>
+  <section id="result" class="result" hidden><h2>遊玩結果</h2><p id="resultSummary"></p><button onclick="location.reload()">重新選曲</button></section>
+  <audio id="audio" preload="none"></audio>
+  <footer>獨立測試版本 · 尚未取代正式練習室。音訊與譜面取自公開遊戲資源索引。</footer>
+</main>
+<script type="module" src="./game.mjs"></script>
+</body>
+</html>
