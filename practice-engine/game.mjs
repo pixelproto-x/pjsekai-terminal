@@ -115,7 +115,7 @@ function noteLaneHit(note,lane){
 function findCandidate(lane,now,kind,velocity=0){
   let best=null,bestDelta=Infinity;
   for(const e of state.events){
-    if(e.done || !["single","slide-start"].includes(e.kind)) continue;
+    if(e.done || !["single","slide-start"].includes(e.kind) || e.trace) continue;
     const delta=now-e.time;
     const window=e.kind==="slide-start"?.125:.145;
     if(Math.abs(delta)>window || !noteLaneHit(e,lane)) continue;
@@ -183,7 +183,7 @@ function processEvents(now){
         const active=[...state.pointers.values()].some(p=>noteLaneHit(e,p.lane));
         if(Math.abs(now-e.time)<=.04 && active){e.done=true;addJudge("PERFECT",.1);}
       }
-      if(now>e.time+.145){e.done=true;addJudge("MISS",e.trace?.1:1);}
+      if(now>e.time+.145){e.done=true;addJudge("MISS",e.trace ? 0.1 : 1);}
       continue;
     }
     if(e.kind==="slide-start"){
