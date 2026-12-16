@@ -106,7 +106,7 @@ function updateHud(){
 }
 function laneAt(clientX){
   const r=canvas.getBoundingClientRect();
-  return clamp((clientX-r.left)/r.width*14+1,1,14);
+  return clamp((clientX-r.left)/r.width*12-5.5,-5.5,5.5);
 }
 function noteLaneHit(note,lane){
   const tolerance=Math.max(.8,(Number(note.width)||1)/2+.45);
@@ -119,8 +119,7 @@ function findCandidate(lane,now,kind,velocity=0){
     const delta=now-e.time;
     const window=e.kind==="slide-start"?.125:.145;
     if(Math.abs(delta)>window || !noteLaneHit(e,lane)) continue;
-    if(e.direction && Math.abs(velocity)<.32) continue;
-    const abs=Math.abs(delta); if(abs<bestDelta){best=e;bestDelta=abs;}
+      const abs=Math.abs(delta); if(abs<bestDelta){best=e;bestDelta=abs;}
   }
   return best;
 }
@@ -139,18 +138,27 @@ function handlePointerDown(ev){
   canvas.setPointerCapture?.(ev.pointerId);
   if(candidate){
     const delta=now-candidate.time;
-    const kind=candidate.kind==="slide-start"?"slide-start":candidate.trace?"trace":candidate.direction?"flick":"tap";
-    const result=judge(kind==="slide-start"?"tap":kind,delta);
-    candidate.done=true;
-    addJudge(result,candidate.trace?.1:1);
-    if(candidate.kind==="slide-start") startSlide(candidate,ev.pointerId);
+    if(candidate.direction){ pointer.pendingFlick=candidate; }
+    else {
+      const kind=candidate.kind==="slide-start"?"slide-start":candidate.trace?"trace":"tap";
+      candidate.done=true;
+      addJudge(judge(kind==="slide-start"?"tap":kind,delta),candidate.trace ? 0.1 : 1);
+      if(candidate.kind==="slide-start") startSlide(candidate,ev.pointerId);
+    }
   }
 }
 function handlePointerMove(ev){
   const p=state.pointers.get(ev.pointerId); if(!p)return;
   const now=performance.now(), dt=Math.max(1,now-p.lastAt);
-  p.velocity=Math.hypot(ev.clientX-p.lastX,ev.clientY-p.lastY)/dt;
-  p.lane=laneAt(ev.clientX); p.lastX=ev.clientX;p.lastY=ev.clientY;p.lastAt=now;
+  const dx=ev.clientX-p.lastX, dy=ev.clientY-p.lastY;
+  p.velocity=Math.hypot(dx,dy)/dt;
+  p.lane=laneAt(ev.clientX);
+  if(p.pendingFlick && p.velocity>.35){
+    const note=p.pendingFlick, direction=note.direction;
+    const valid=direction==="left"?dx<0:direction==="right"?dx>0:direction==="up"?dy<0:true;
+    if(valid){note.done=true;addJudge(judge("flick",audio.currentTime+state.offset-note.time));p.pendingFlick=null;}
+  }
+  p.lastX=ev.clientX;p.lastY=ev.clientY;p.lastAt=now;
 }
 function handlePointerUp(ev){
   const p=state.pointers.get(ev.pointerId);
@@ -195,28 +203,22 @@ function processEvents(now){
       const slide=e.slide, release=slide.release;
       if(release){
         const delta=release.time-e.time;
-        const result=judge("slide-end",delta);
-        e.done=true;addJudge(result);
-      }else{
-        const p=slide.pointerId===null?null:state.pointers.get(slide.pointerId);
-        if(p && now>=e.time-.06 && Math.abs(p.lane-e.lane)<=1.8){
-          e.done=true;addJudge("PERFECT");
-        }else{e.done=true;addJudge("MISS");}
-      }
+        e.done=true;addJudge(judge("slide-end",delta));
+      }else{e.done=true;addJudge("MISS");}
       if(slide.pointerId!==null) state.activeSlides.delete(slide.pointerId);
     }
   }
 }
 function draw(now){
-  const w=canvas.width,h=canvas.height;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
   ctx.fillStyle="#0b1020";ctx.fillRect(0,0,w,h);
   const hitY=h*.84, topY=h*.06, laneW=w/14;
-  for(let i=0;i<=14;i++){
-    const x=i*laneW;ctx.strokeStyle=i===0||i===14?"#4c5b7a":"#273450";ctx.lineWidth=i===0||i===14?2:1;
+  for(let i=0;i<=12;i++){
+    const x=i*laneW;ctx.strokeStyle=i===0||i===12?"#4c5b7a":"#273450";ctx.lineWidth=i===0||i===12?2:1;
     ctx.beginPath();ctx.moveTo(x,topY);ctx.lineTo(x,h*.94);ctx.stroke();
   }
   ctx.fillStyle="#8a9cbd";ctx.font="12px system-ui";ctx.textAlign="center";
-  for(let i=0;i<14;i++)ctx.fillText(String(i+1),i*laneW+laneW/2,h*.965);
+  for(let i=0;i<12;i++)ctx.fillText(String(i+1),i*laneW+laneW/2,h*.965);
   ctx.strokeStyle="#dce8ff";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,hitY);ctx.lineTo(w,hitY);ctx.stroke();
   const visibleAhead=4.2, pxPerSec=(hitY-topY)/visibleAhead*(state.speed/7);
   for(const slide of state.slides){
@@ -228,7 +230,7 @@ function draw(now){
   for(const e of state.events){
     if(e.done)continue;
     const dt=e.time-now;if(dt < -.18 || dt>visibleAhead)continue;
-    const x=(e.lane-.5)*laneW,y=hitY-dt*pxPerSec,r=Math.max(7,laneW*.28);
+    const x=(e.lane+6)*laneW,y=hitY-dt*pxPerSec,r=Math.max(7,laneW*.28);
     const flick=e.direction || e.kind==="flick";
     ctx.fillStyle=e.kind==="slide-end"?"#51e1b8":e.trace?"#a9e6a5":flick?"#ffd36b":e.critical?"#ff8aa8":"#f4f7ff";
     ctx.beginPath();
