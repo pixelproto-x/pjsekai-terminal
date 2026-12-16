@@ -66,7 +66,9 @@ test("SUS slide channels create a held long line that Cassiopeia can judge", () 
   assert.ok(head && tail);
   const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
   session.update(head.timeMs - 1);
-  session.tap(noteLane(head), head.timeMs, 9);
+  const startEvent = session.tap(noteLane(head), head.timeMs, 9);
+  assert.ok(startEvent, "slide head should accept a press");
+  session.update(head.timeMs + 1);
   const snapshot = session.update(tail.timeMs + 1);
   assert.equal(snapshot.fullCombo, true);
   assert.ok(snapshot.combo >= 2);
