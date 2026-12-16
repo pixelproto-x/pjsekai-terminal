@@ -36,7 +36,7 @@
 <link rel="stylesheet" href="player-workspace.css?v=20261208-player-workspace-style-audit-v2">
 <link rel="stylesheet" href="game-tools.css?v=20261206-play-history-v2">
 <link rel="stylesheet" href="community.css?v=20261205-community-v1">
-<link rel="stylesheet" href="dojo.css?v=20261215-sonolus-practice-studio-v1">
+<link rel="stylesheet" href="dojo.css?v=20261216-cassiopeia-browser-engine-v1">
 <link rel="stylesheet" href="responsive-layout.css?v=20261208-mobile-navigation-theme-parity-v2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -766,7 +766,7 @@ button{
 @media(max-width:900px){.strategy-grid{grid-template-columns:1fr}.strategy-result-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.strategy-fields,.strategy-fields.three{grid-template-columns:1fr}.strategy-result-grid{grid-template-columns:repeat(2,1fr)}.material-row{grid-template-columns:1.3fr repeat(3,1fr);gap:4px}}
 
 
-.dojo-browser-engine-frame{clip-path:polygon(1.6% 0,98.9% 0,100% 1.8%,98.5% 100%,1.2% 100%,0 98.4%,0 1.8%);background:#020617}.dojo-sonolus-frame iframe{min-width:100%;min-height:100%}@media(max-width:900px){.dojo-sonolus-frame{border-radius:16px!important}}
+.dojo-browser-engine-frame{clip-path:polygon(1.6% 0,98.9% 0,100% 1.8%,98.5% 100%,1.2% 100%,0 98.4%,0 1.8%);background:#020617}.dojo-browser-engine-frame iframe{min-width:100%;min-height:100%}@media(max-width:900px){.dojo-browser-engine-frame{border-radius:16px!important}}
 .google-account-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:190px}.google-account-wrap small{font-size:9px;color:var(--muted);max-width:220px;text-align:right;line-height:1.3}#googleAccountButton{min-height:40px}#googleAccountButton>div{max-width:100%}@media(max-width:640px){.topbar{flex-wrap:wrap}.google-account-wrap{margin-left:auto;min-width:0}.google-account-wrap small{max-width:170px}}
 
 /* Adaptive low-resource rendering: reduce expensive blur without disabling interaction motion.
@@ -1282,12 +1282,12 @@ html.low-performance .bottom-bar .tab-indicator{
           <button id="dojoApplyRange" type="button">套用 A–B 標記</button>
           <button id="dojoCopyRange" type="button" class="dojo-secondary-button">複製區段時間</button>
         </div>
-        <p id="dojoRangeStatus" class="dojo-hint" aria-live="polite">選取區段後，可將 A–B 時間帶到 Sonolus 的 Watch Mode／進度列手動定位；不會跨網域自動操作 Sonolus。</p>
+        <p id="dojoRangeStatus" class="dojo-hint" aria-live="polite">選取區段後可記錄時間範圍，供練習分析參考；目前不會自動跳轉播放位置。</p>
       </section>
 
       <section class="dojo-info-card dojo-offset-card">
         <div class="dojo-card-heading"><span class="dojo-card-icon">04</span><div><span class="dojo-eyebrow">TIMING CALIBRATION</span><h2>AP Offset 校準</h2></div></div>
-        <p>跟隨節拍聲點擊 16 次，估算個人點擊偏早或偏晚的程度。結果只儲存在本機，供你手動調整 Sonolus 的同步設定。</p>
+        <p>跟隨節拍聲點擊 16 次，估算個人點擊偏早或偏晚的程度。結果只儲存在本機，供你參考；目前不會自動改變遊戲判定時間。</p>
         <label class="dojo-bpm-field">節拍速度 BPM<input id="dojoBpm" type="number" min="40" max="240" value="120"></label>
         <button id="dojoMetronomeStart" class="dojo-primary-button" type="button">開始節拍校準</button>
         <button id="dojoTap" type="button" disabled>跟著節拍點擊</button>
