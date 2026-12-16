@@ -6,7 +6,7 @@ import {
   NoteOperateType,
   PPQ,
   VisualTimeMap,
-} from "../../cassiopeia/core/index.js";
+} from "../cassiopeia/core/index.js";
 import { susToUSC } from "./vendor/convert.js";
 import type { USCSlideNote } from "./vendor/usc.js";
 import { SekaiFormatError } from "./types.js";
