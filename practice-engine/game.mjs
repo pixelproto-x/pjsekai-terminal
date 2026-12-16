@@ -403,6 +403,11 @@ function renderDifficulties() {
   renderVocals();
 }
 
+function syncLoadButton() {
+  $("#load").disabled = !state.songs.length || !$("#song").value ||
+    !$("#difficulty").value || !$("#vocal").value;
+}
+
 function renderVocals() {
   const id = Number($("#song").value);
   const list = state.vocals.filter(vocal =>
@@ -419,6 +424,7 @@ function renderVocals() {
     escapeHtml(vocal.caption || vocal.musicVocalType) + " · " +
     escapeHtml(vocal.assetbundleName) + "</option>"
   ).join("");
+  syncLoadButton();
 }
 
 async function waitForAudio(url, format) {
@@ -534,10 +540,21 @@ function resize() {
 $("#region").addEventListener("change", () => {
   $("#load").disabled = true;
   $("#start").disabled = true;
+  state.songs = [];
+  state.charts = [];
+  state.vocals = [];
   state.session = null;
   state.document = null;
   state.visualMap = null;
-  loadCatalog().catch(error => status("歌曲資料載入失敗：" + error.message));
+  $("#song").innerHTML = "";
+  $("#difficulty").innerHTML = "";
+  $("#vocal").innerHTML = "";
+  loadCatalog()
+    .then(syncLoadButton)
+    .catch(error => {
+      status("歌曲資料載入失敗：" + error.message);
+      syncLoadButton();
+    });
 });
 $("#search").addEventListener("input", renderSongOptions);
 $("#song").addEventListener("change", renderDifficulties);
@@ -547,7 +564,7 @@ $("#load").addEventListener("click", () => {
       status("準備失敗：" + (error.message || "歌曲準備失敗"));
       $("#start").disabled = true;
     })
-    .finally(() => { $("#load").disabled = false; });
+    .finally(syncLoadButton);
 });
 $("#start").addEventListener("click", () =>
   startGame().catch(error => status("無法開始播放：" + error.message))
@@ -596,5 +613,11 @@ if (new URLSearchParams(location.search).get("test") === "1") {
 }
 
 loadCatalog()
-  .then(() => status("歌曲資料已載入 " + state.songs.length + " 首"))
-  .catch(error => status("歌曲資料載入失敗：" + error.message));
+  .then(() => {
+    syncLoadButton();
+    status("歌曲資料已載入 " + state.songs.length + " 首");
+  })
+  .catch(error => {
+    syncLoadButton();
+    status("歌曲資料載入失敗：" + error.message);
+  });
