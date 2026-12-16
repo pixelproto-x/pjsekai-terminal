@@ -61,7 +61,7 @@ try {
   await page.click("#load");
   await page.waitForFunction(() => {
     const value = document.querySelector("#status")?.textContent || "";
-    return value.includes("準備完成") || value.includes("失敗") ||
+    return value.includes("準備完成") || value.includes("準備失敗") ||
       value.includes("HTTP") || value.includes("無法") || value.includes("錯誤");
   }, null, { timeout: 120000 });
   status = await page.locator("#status").textContent();
@@ -83,7 +83,7 @@ try {
     }));
   }
 
-  const target = prepared.notes.find(note => note.timeMs > 2500 && !note.processed);
+  const target = prepared.notes.find(note => note.timeMs > Math.max(2500, -prepared.offset + 1000) && !note.processed);
   if (!target) throw new Error("No upcoming tap note was available for the pointer test");
 
   await page.click("#start");
