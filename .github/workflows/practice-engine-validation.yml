@@ -6,11 +6,17 @@ on:
       - feature/browser-pjsk-game-engine
     paths:
       - "practice-engine/**"
+      - "index.html"
+      - "dojo.js"
+      - "dojo.css"
       - ".github/workflows/practice-engine-validation.yml"
       - "!practice-engine/engine.bundle.js"
   pull_request:
     paths:
       - "practice-engine/**"
+      - "index.html"
+      - "dojo.js"
+      - "dojo.css"
       - "!practice-engine/engine.bundle.js"
 
 permissions:
