@@ -1,396 +1,600 @@
-import { susToUSC } from "./sus.mjs";
+import {
+  ChartSession,
+  convertSekaiSus,
+  VisualTimeMap,
+  NoteOperateType,
+  NoteSimulateJudgement
+} from "./engine.bundle.js";
 
-const $ = s => document.querySelector(s);
-const REGION = { jp:"sekai-master-db-diff", tw:"sekai-master-db-tc-diff", en:"sekai-master-db-en-diff", kr:"sekai-master-db-kr-diff", cn:"sekai-master-db-cn-diff" };
+const $ = selector => document.querySelector(selector);
+const REGION = {
+  jp: "sekai-master-db-diff",
+  tw: "sekai-master-db-tc-diff",
+  en: "sekai-master-db-en-diff",
+  kr: "sekai-master-db-kr-diff",
+  cn: "sekai-master-db-cn-diff"
+};
 const CHART_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/";
-const ASSET_REGION = { jp:"jp", tw:"tw", en:"en", kr:"kr", cn:"cn" };
-const DIFFS = ["easy","normal","hard","expert","master","append"];
+const ASSET_REGION = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" };
+const DIFFS = ["easy", "normal", "hard", "expert", "master", "append"];
 const audio = $("#audio");
 const canvas = $("#stage");
-const ctx = canvas.getContext("2d", { alpha:false });
-const state = {
-  region:"tw", songs:[], charts:[], vocals:[], song:null, chart:null, usc:null,
-  events:[], slides:[], bpm:[], speedChanges:[], duration:0, running:false, started:false, jpMusicIdByBundle:new Map(),
-  startAt:0, offset:0, speed:7, score:0, combo:0, maxCombo:0, counts:{PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0},
-  pointers:new Map(), activeSlides:new Map(), feedback:"", feedbackUntil:0, raf:0, lastTime:0
+const ctx = canvas.getContext("2d", { alpha: false });
+const JUDGEMENT_NAMES = {
+  [NoteSimulateJudgement.Miss]: "MISS",
+  [NoteSimulateJudgement.Bad]: "BAD",
+  [NoteSimulateJudgement.Good]: "GOOD",
+  [NoteSimulateJudgement.Great]: "GREAT",
+  [NoteSimulateJudgement.Perfect]: "PERFECT",
+  [NoteSimulateJudgement.Just]: "PERFECT"
 };
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const base36=n=>parseInt(n,36);
-function status(s){ $("#status").textContent=s; }
-function beatToSeconds(beat,bpmChanges){
-  const changes=[...bpmChanges].filter(x=>x.bpm>0).sort((a,b)=>a.beat-b.beat);
-  if(!changes.length) throw new Error("譜面缺少有效 BPM");
-  if(changes[0].beat>0) changes.unshift({beat:0,bpm:changes[0].bpm});
-  let sec=0, prevBeat=changes[0].beat, bpm=changes[0].bpm;
-  if(beat<prevBeat) return (beat-prevBeat)*60/bpm;
-  for(let i=1;i<changes.length;i++){
-    const c=changes[i]; if(c.beat>=beat) break;
-    sec+=(c.beat-prevBeat)*60/bpm; prevBeat=c.beat; bpm=c.bpm;
-  }
-  return sec+(beat-prevBeat)*60/bpm;
+const state = {
+  region: "tw",
+  songs: [],
+  charts: [],
+  vocals: [],
+  jpMusicIdByBundle: new Map(),
+  song: null,
+  chart: null,
+  document: null,
+  session: null,
+  visualMap: null,
+  noteById: new Map(),
+  running: false,
+  speed: 7,
+  counts: { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 },
+  pointers: new Map(),
+  feedback: "",
+  feedbackUntil: 0,
+  raf: 0,
+  lastSnapshot: null
+};
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const chartTime = () => audio.currentTime * 1000 - (state.document?.bgmOffsetMs || 0);
+const status = message => { $("#status").textContent = message; };
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
 }
-function toTimeline(usc){
-  const bpm=usc.objects.filter(o=>o.type==="bpm");
-  const time=o=>beatToSeconds(o.beat,bpm)+Number(usc.offset||0);
-  const events=[], slides=[];
-  for(const o of usc.objects){
-    if(o.type==="single"){
-      events.push({kind:"single",time:time(o),lane:o.lane,width:o.size*2,trace:o.trace,critical:o.critical,direction:o.direction,done:false});
-    }else if(o.type==="slide" && o.active){
-      const con=o.connections.filter(c=>c.type!=="ignore").map(c=>({...c,time:time(c)})).sort((a,b)=>a.time-b.time);
-      if(con.length<2) continue;
-      const slide={connections:con,start:con[0],end:con[con.length-1],events:[],done:false,pointerId:null,broken:false};
-      for(let i=0;i<con.length;i++){
-        const c=con[i];
-        if(c.type==="start") slide.events.push({kind:"slide-start",time:c.time,lane:c.lane,width:c.size*2,slide,connection:c,done:false});
-        if(c.type==="tick") slide.events.push({kind:"slide-tick",time:c.time,lane:c.lane,width:c.size*2,slide,connection:c,done:false});
-        if(c.type==="end") slide.events.push({kind:"slide-end",time:c.time,lane:c.lane,width:c.size*2,slide,connection:c,done:false,direction:c.direction});
-        if(c.type==="attach") slide.events.push({kind:"slide-tick",time:c.time,lane:con[Math.max(0,i-1)].lane,width:1,slide,connection:c,done:false});
-        if(i>0 && c.beat-con[i-1].beat>0.5){
-          const a=con[i-1], b=c;
-          for(let beat=Math.ceil((a.beat+0.000001)/0.5)*0.5;beat<b.beat-0.01;beat+=0.5){
-            const ratio=(beat-a.beat)/(b.beat-a.beat);
-            const tickTime=beatToSeconds(beat,bpm)+Number(usc.offset||0);
-            slide.events.push({kind:"slide-tick",time:tickTime,beat,lane:a.lane+(b.lane-a.lane)*ratio,width:(a.size??1)*2,slide,connection:null,done:false,hidden:true});
-          }
-        }
-      }
-      slide.events.sort((a,b)=>a.time-b.time);
-      slides.push(slide); events.push(...slide.events);
-    }
-  }
-  events.sort((a,b)=>a.time-b.time);
-  const speedChanges=usc.objects.filter(o=>o.type==="timeScale").map(o=>({time:time(o),scale:Number(o.timeScale)||1})).sort((a,b)=>a.time-b.time);
-  return {events,slides,bpm,speedChanges};
+
+function updateHud(snapshot = state.lastSnapshot) {
+  if (!snapshot) return;
+  $("#score").textContent = Number(snapshot.score || 0).toLocaleString();
+  $("#combo").textContent = String(snapshot.combo || 0);
+  $("#judgement").textContent = state.feedback || "READY";
+  $("#judgement").className = "judgement " + state.feedback.toLowerCase();
 }
-function classify(delta, flick=false){
-  const ms=Math.abs(delta)*1000;
-  if(ms<=41.67) return "PERFECT";
-  if(ms<=83.33) return "GREAT";
-  if(ms<=108.33) return "GOOD";
-  if(ms<=125) return "BAD";
-  return "MISS";
-}
-function judge(kind,delta){
-  const flick=kind==="flick";
-  const ms=Math.abs(delta)*1000;
-  if(kind==="trace"||kind==="slide-tick") return ms<=125?"PERFECT":"MISS";
-  if(kind==="slide-end"){
-    if(delta < -0.125 || delta > 0.1417) return "MISS";
-    if(ms<=58.33) return "PERFECT";
-    if(ms<=108.33) return "GREAT";
-    if(ms<=125) return "GOOD";
-    return "BAD";
-  }
-  if(flick){
-    if(ms<=41.67) return "PERFECT";
-    if(ms<=108.33) return "GREAT";
-    if(ms<=125) return "GOOD";
-    if(ms<=141.67) return "BAD";
-    return "MISS";
-  }
-  return classify(delta);
-}
-function addJudge(result,points=1){
-  state.counts[result]=(state.counts[result]||0)+1;
-  if(result==="MISS"||result==="BAD"||result==="GOOD") state.combo=0;
-  else { state.combo++; state.maxCombo=Math.max(state.maxCombo,state.combo); }
-  const weights={PERFECT:1,GREAT:.7,GOOD:.5,BAD:0,MISS:0};
-  state.score+=Math.round(1000*points*(weights[result]||0));
-  state.feedback=result; state.feedbackUntil=performance.now()+550;
+
+function recordJudgement(event) {
+  const name = JUDGEMENT_NAMES[event.judgement] || "MISS";
+  state.counts[name] = (state.counts[name] || 0) + 1;
+  state.feedback = name;
+  state.feedbackUntil = performance.now() + 500;
   updateHud();
 }
-function updateHud(){
-  $("#score").textContent=state.score.toLocaleString();
-  $("#combo").textContent=state.combo;
-  $("#judgement").textContent=state.feedback;
-  $("#judgement").className="judgement "+state.feedback.toLowerCase();
+
+function laneAt(clientX) {
+  const rect = canvas.getBoundingClientRect();
+  return clamp(((clientX - rect.left) / Math.max(1, rect.width)) * 24, 0, 23.999);
 }
-function laneAt(clientX){
-  const r=canvas.getBoundingClientRect();
-  return clamp((clientX-r.left)/r.width*12-5.5,-5.5,5.5);
+
+function currentSession() {
+  if (!state.session || !state.running) return null;
+  return state.session;
 }
-function noteLaneHit(note,lane){
-  const tolerance=Math.max(.8,(Number(note.width)||1)/2+.45);
-  return Math.abs(lane-note.lane)<=tolerance;
+
+function handlePointerDown(event) {
+  const session = currentSession();
+  if (!session) return;
+  const lane = laneAt(event.clientX);
+  const now = chartTime();
+  const pointer = {
+    lane,
+    x: event.clientX,
+    y: event.clientY,
+    lastX: event.clientX,
+    lastY: event.clientY,
+    lastAt: performance.now(),
+    dx: 0,
+    dy: 0,
+    velocity: 0
+  };
+  state.pointers.set(event.pointerId, pointer);
+  try { canvas.setPointerCapture(event.pointerId); } catch {}
+  session.tap(lane, now, event.pointerId);
+  state.lastSnapshot = session.updateReusable(now);
+  updateHud(state.lastSnapshot);
 }
-function findCandidate(lane,now,kind,velocity=0){
-  let best=null,bestDelta=Infinity;
-  for(const e of state.events){
-    if(e.done || !["single","slide-start"].includes(e.kind) || e.trace) continue;
-    const delta=now-e.time;
-    const window=e.kind==="slide-start" ? 0.125 : 0.145;
-    if(Math.abs(delta)>window || !noteLaneHit(e,lane)) continue;
-      const abs=Math.abs(delta); if(abs<bestDelta){best=e;bestDelta=abs;}
+
+function handlePointerMove(event) {
+  const session = currentSession();
+  const pointer = state.pointers.get(event.pointerId);
+  if (!session || !pointer) return;
+  const nowPerf = performance.now();
+  const deltaMs = Math.max(1, nowPerf - pointer.lastAt);
+  const dx = event.clientX - pointer.lastX;
+  const dy = event.clientY - pointer.lastY;
+  const lane = laneAt(event.clientX);
+  pointer.dx = dx;
+  pointer.dy = dy;
+  pointer.velocity = Math.hypot(dx, dy) / deltaMs;
+  pointer.lane = lane;
+  pointer.x = event.clientX;
+  pointer.y = event.clientY;
+  pointer.lastX = event.clientX;
+  pointer.lastY = event.clientY;
+  pointer.lastAt = nowPerf;
+
+  session.trace(lane, chartTime(), event.pointerId);
+  if (pointer.velocity >= 0.35) {
+    session.flick(lane, { dx, dy }, chartTime(), event.pointerId);
   }
-  return best;
+  state.lastSnapshot = session.updateReusable(chartTime());
+  updateHud(state.lastSnapshot);
 }
-function startSlide(event,pointerId){
-  const slide=event.slide;
-  if(slide.pointerId!==null) return;
-  slide.pointerId=pointerId;
-  state.activeSlides.set(pointerId,slide);
-}
-function handlePointerDown(ev){
-  if(!state.running) return;
-  const lane=laneAt(ev.clientX), now=audio.currentTime+state.offset;
-  const candidate=findCandidate(lane,now,"down");
-  const pointer={lane,x:ev.clientX,y:ev.clientY,lastX:ev.clientX,lastY:ev.clientY,lastAt:performance.now(),velocity:0};
-  state.pointers.set(ev.pointerId,pointer);
-  canvas.setPointerCapture?.(ev.pointerId);
-  if(candidate){
-    const delta=now-candidate.time;
-    if(candidate.direction){ pointer.pendingFlick=candidate; }
-    else {
-      const kind=candidate.kind==="slide-start"?"slide-start":candidate.trace?"trace":"tap";
-      candidate.done=true;
-      addJudge(judge(kind==="slide-start"?"tap":kind,delta),candidate.trace ? 0.1 : 1);
-      if(candidate.kind==="slide-start") startSlide(candidate,ev.pointerId);
+
+function handlePointerUp(event) {
+  const session = currentSession();
+  const pointer = state.pointers.get(event.pointerId);
+  if (session && pointer) {
+    const lane = laneAt(event.clientX);
+    if (pointer.velocity >= 0.35) {
+      session.flick(lane, { dx: pointer.dx, dy: pointer.dy }, chartTime(), event.pointerId);
     }
+    session.release(lane, chartTime(), event.pointerId);
+    session.cancel(event.pointerId);
+    state.lastSnapshot = session.updateReusable(chartTime());
+    updateHud(state.lastSnapshot);
+  } else if (session) {
+    session.cancel(event.pointerId);
   }
+  state.pointers.delete(event.pointerId);
 }
-function handlePointerMove(ev){
-  const p=state.pointers.get(ev.pointerId); if(!p)return;
-  const now=performance.now(), dt=Math.max(1,now-p.lastAt);
-  const dx=ev.clientX-p.lastX, dy=ev.clientY-p.lastY;
-  p.velocity=Math.hypot(dx,dy)/dt;p.lastDx=dx;p.lastDy=dy;
-  p.lane=laneAt(ev.clientX);
-  if(p.pendingFlick && p.velocity>.35){
-    const note=p.pendingFlick, direction=note.direction;
-    const valid=direction==="left"?dx<0:direction==="right"?dx>0:direction==="up"?dy<0:true;
-    if(valid){note.done=true;addJudge(judge("flick",audio.currentTime+state.offset-note.time));p.pendingFlick=null;}
-  }
-  p.lastX=ev.clientX;p.lastY=ev.clientY;p.lastAt=now;
+
+function noteCenterX(note, width) {
+  return ((note.pos + note.size / 2) / 24) * width;
 }
-function flickMatches(direction,p){
-  if(!p || p.velocity<.35)return false;
-  if(direction==="left")return p.lastDx<0;
-  if(direction==="right")return p.lastDx>0;
-  if(direction==="up")return p.lastDy<0;
-  return true;
-}
-function handlePointerUp(ev){
-  const p=state.pointers.get(ev.pointerId);
-  if(p){
-    const slide=state.activeSlides.get(ev.pointerId);
-    if(slide) slide.release={time:audio.currentTime+state.offset,lane:p.lane,flick:flickMatches(slide.end.direction,p)};
-    state.pointers.delete(ev.pointerId);
-  }
-}
-function laneForSlide(slide,time){
-  const cs=slide.connections;
-  let a=cs[0],b=cs[cs.length-1];
-  for(let i=1;i<cs.length;i++) if(time<=cs[i].time){a=cs[i-1];b=cs[i];break;}
-  const span=b.time-a.time, t=span>0?clamp((time-a.time)/span,0,1):0;
-  return a.lane+(b.lane-a.lane)*t;
-}
-function processEvents(now){
-  for(const e of state.events){
-    if(e.done)continue;
-    if(e.kind==="single"){
-      if(e.trace){
-        const active=[...state.pointers.values()].some(p=>noteLaneHit(e,p.lane)&&(!e.direction||flickMatches(e.direction,p)));
-        if(Math.abs(now-e.time)<=.04 && active){e.done=true;addJudge("PERFECT",.1);}
-      }
-      if(now>e.time+.145){e.done=true;addJudge("MISS",e.trace ? 0.1 : 1);}
-      continue;
-    }
-    if(e.kind==="slide-start"){
-      if(now>e.time+.145 && !e.done){e.done=true;e.slide.broken=true;addJudge("MISS");}
-      continue;
-    }
-    if(e.kind==="slide-tick"){
-      if(now>e.time+.08 && !e.done){
-        const slide=e.slide, pointerId=slide.pointerId, p=pointerId===null?null:state.pointers.get(pointerId);
-        const lane=laneForSlide(slide,e.time);
-        if(p && Math.abs(p.lane-lane)<=1.8){e.done=true;addJudge("PERFECT",.1);}
-        else {e.done=true;addJudge("MISS",.1);slide.broken=true;}
-      }
-      continue;
-    }
-    if(e.kind==="slide-end" && now>e.time+.15 && !e.done){
-      const slide=e.slide, release=slide.release;
-      if(release){
-        const delta=release.time-e.time;
-        const flickOk=!e.direction||release.flick;
-        e.done=true;addJudge(flickOk?judge("slide-end",delta):"MISS");
-      }else{e.done=true;addJudge("MISS");}
-      if(slide.pointerId!==null) state.activeSlides.delete(slide.pointerId);
-    }
-  }
-}
-function scrollDistance(from,to){
-  if(to<=from)return to-from;
-  let cursor=from,total=0,scale=1;
-  for(const change of state.speedChanges){
-    if(change.time<=from){scale=change.scale;continue;}
-    if(change.time>=to)break;
-    total+=(change.time-cursor)*scale;cursor=change.time;scale=change.scale;
-  }
-  return total+(to-cursor)*scale;
-}
-function draw(now){
-  const w=canvas.clientWidth,h=canvas.clientHeight;
-  ctx.fillStyle="#0b1020";ctx.fillRect(0,0,w,h);
-  const hitY=h*.84, topY=h*.06, laneW=w/12;
-  for(let i=0;i<=12;i++){
-    const x=i*laneW;ctx.strokeStyle=i===0||i===12?"#4c5b7a":"#273450";ctx.lineWidth=i===0||i===12?2:1;
-    ctx.beginPath();ctx.moveTo(x,topY);ctx.lineTo(x,h*.94);ctx.stroke();
-  }
-  ctx.fillStyle="#8a9cbd";ctx.font="12px system-ui";ctx.textAlign="center";
-  for(let i=0;i<12;i++)ctx.fillText(String(i+1),i*laneW+laneW/2,h*.965);
-  ctx.strokeStyle="#dce8ff";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,hitY);ctx.lineTo(w,hitY);ctx.stroke();
-  const visibleAhead=4.2, pxPerSec=(hitY-topY)/visibleAhead*(state.speed/7);
-  for(const slide of state.slides){
-    const points=slide.connections.map(c=>({x:(c.lane+6)*laneW,y:hitY-(c.time-now)*pxPerSec}));
-    if(points.length<2)continue;
-    ctx.strokeStyle=slide.broken?"#526079":"#4de0b5";ctx.lineWidth=Math.max(5,laneW*.28);ctx.lineCap="round";ctx.lineJoin="round";
-    ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);ctx.stroke();
-  }
-  for(const e of state.events){
-    if(e.done)continue;
-    const dt=e.time-now;if(dt < -.18 || dt>visibleAhead)continue;
-    const x=(e.lane+6)*laneW,y=hitY-scrollDistance(now,e.time)*pxPerSec,r=Math.max(7,laneW*.28);
-    const flick=e.direction || e.kind==="flick";
-    ctx.fillStyle=e.kind==="slide-end"?"#51e1b8":e.trace?"#a9e6a5":flick?"#ffd36b":e.critical?"#ff8aa8":"#f4f7ff";
+
+function drawSlideLines(nowVisual, hitY, topY, pxPerMs, width) {
+  const chart = state.document?.chart;
+  if (!chart) return;
+  for (const line of chart.lines) {
+    if (line.kind !== "long") continue;
+    const points = line.noteIds
+      .map(id => state.noteById.get(id))
+      .filter(note => note && note.sekai?.kind !== "attach")
+      .sort((a, b) => a.timeMs - b.timeMs);
+    if (points.length < 2) continue;
+    ctx.strokeStyle = line.critical ? "#f59bb5" : "#4de0b5";
+    ctx.globalAlpha = 0.62;
+    ctx.lineWidth = Math.max(5, width / 95);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
-    if(flick){ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();}
-    else ctx.roundRect(x-r,y-r*.55,r*2,r*1.1,7);
+    points.forEach((note, index) => {
+      const visual = state.visualMap.toScaledTimeMs(note.timeMs);
+      const x = noteCenterX(note, width);
+      const y = hitY - (visual - nowVisual) * pxPerMs;
+      if (index === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawNote(note, nowVisual, hitY, topY, pxPerMs, width) {
+  if (!note.visible || state.lastSnapshot?.noteState?.isProcessed(note.id)) return;
+  const visual = state.visualMap.toScaledTimeMs(note.timeMs);
+  const delta = visual - nowVisual;
+  const y = hitY - delta * pxPerMs;
+  if (y < topY - 28 || y > hitY + 80) return;
+
+  const left = (note.pos / 24) * width;
+  const noteWidth = Math.max(8, (note.size / 24) * width);
+  const center = left + noteWidth / 2;
+  const kind = note.sekai?.kind;
+  const flick = note.operateType === NoteOperateType.Flick ||
+    note.operateType === NoteOperateType.SlideEndFlick;
+  const trace = note.operateType === NoteOperateType.Trace ||
+    note.operateType === NoteOperateType.SlideBeginTrace ||
+    note.operateType === NoteOperateType.SlideConnectionTrace ||
+    note.operateType === NoteOperateType.SlideEndTrace;
+
+  ctx.fillStyle = note.critical ? "#ff8aa8" : flick ? "#ffd36b" : trace ? "#a9e6a5" :
+    kind?.startsWith("slide") ? "#65e3c1" : "#f4f7ff";
+
+  if (kind === "slide-tick") {
+    ctx.beginPath();
+    ctx.arc(center, y, Math.max(3, noteWidth * 0.12), 0, Math.PI * 2);
     ctx.fill();
-    if(flick){ctx.strokeStyle="#18233b";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y+r*.45);ctx.lineTo(x,y-r*.35);ctx.stroke();}
+  } else if (flick) {
+    const radius = Math.max(7, Math.min(noteWidth * 0.55, 16));
+    ctx.beginPath();
+    ctx.moveTo(center, y - radius);
+    ctx.lineTo(center + radius, y);
+    ctx.lineTo(center, y + radius);
+    ctx.lineTo(center - radius, y);
+    ctx.closePath();
+    ctx.fill();
+    const direction = note.sekai?.direction || "up";
+    ctx.strokeStyle = "#18233b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (direction === "left") {
+      ctx.moveTo(center + radius * 0.45, y);
+      ctx.lineTo(center - radius * 0.4, y);
+    } else if (direction === "right") {
+      ctx.moveTo(center - radius * 0.45, y);
+      ctx.lineTo(center + radius * 0.4, y);
+    } else {
+      ctx.moveTo(center, y + radius * 0.45);
+      ctx.lineTo(center, y - radius * 0.4);
+    }
+    ctx.stroke();
+  } else {
+    const height = trace ? 4 : Math.max(8, Math.min(18, noteWidth * 0.28));
+    ctx.beginPath();
+    ctx.roundRect(left, y - height / 2, noteWidth, height, Math.min(8, height / 2));
+    ctx.fill();
   }
-  if(state.feedbackUntil>performance.now()){
-    ctx.fillStyle="#ffffff";ctx.font="bold 24px system-ui";ctx.textAlign="center";ctx.fillText(state.feedback,w/2,h*.68);
+}
+
+function draw(now, snapshot) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height) return;
+  ctx.fillStyle = "#0b1020";
+  ctx.fillRect(0, 0, width, height);
+  const hitY = height * 0.84;
+  const topY = height * 0.06;
+  const laneWidth = width / 12;
+  for (let lane = 0; lane <= 12; lane++) {
+    const x = lane * laneWidth;
+    ctx.strokeStyle = lane === 0 || lane === 12 ? "#4c5b7a" : "#273450";
+    ctx.lineWidth = lane === 0 || lane === 12 ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(x, topY);
+    ctx.lineTo(x, height * 0.94);
+    ctx.stroke();
   }
+  ctx.fillStyle = "#8a9cbd";
+  ctx.font = "12px system-ui";
+  ctx.textAlign = "center";
+  for (let lane = 0; lane < 12; lane++) {
+    ctx.fillText(String(lane + 1), lane * laneWidth + laneWidth / 2, height * 0.965);
+  }
+  ctx.strokeStyle = "#dce8ff";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, hitY);
+  ctx.lineTo(width, hitY);
+  ctx.stroke();
+
+  const nowVisual = state.visualMap ? state.visualMap.toScaledTimeMs(now) : now;
+  const visibleAheadMs = 4200 * (7 / state.speed);
+  const pxPerMs = (hitY - topY) / visibleAheadMs;
+  drawSlideLines(nowVisual, hitY, topY, pxPerMs, width);
+  for (const note of state.document.chart.notes) {
+    drawNote(note, nowVisual, hitY, topY, pxPerMs, width);
+  }
+  if (state.feedback && state.feedbackUntil > performance.now()) {
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 26px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(state.feedback, width / 2, height * 0.68);
+  }
+  canvas.dataset.chartTimeMs = String(snapshot?.timeMs ?? now);
 }
-function frame(){
-  if(!state.running)return;
-  const now=audio.currentTime+state.offset;
-  processEvents(now);draw(now);
-  if(audio.ended){finishGame();return;}
-  state.raf=requestAnimationFrame(frame);
+
+function frame() {
+  if (!state.running || !state.session) return;
+  const now = chartTime();
+  state.lastSnapshot = state.session.updateReusable(now);
+  updateHud(state.lastSnapshot);
+  draw(now, state.lastSnapshot);
+  if (audio.ended) {
+    finishGame();
+    return;
+  }
+  state.raf = requestAnimationFrame(frame);
 }
-function finishGame(){
-  if(!state.running)return;
-  for(const e of state.events)if(!e.done){e.done=true;addJudge("MISS",(e.trace||e.kind==="slide-tick") ? 0.1 : 1);}
-  state.running=false;state.started=false;cancelAnimationFrame(state.raf);
-  $("#result").hidden=false;
-  $("#resultSummary").textContent=`分數 ${state.score.toLocaleString()} · MAX COMBO ${state.maxCombo} · PERFECT ${state.counts.PERFECT} · GREAT ${state.counts.GREAT} · GOOD ${state.counts.GOOD} · BAD ${state.counts.BAD} · MISS ${state.counts.MISS}`;
-  $("#start").disabled=false;status("演奏完成");
+
+function finishGame() {
+  if (!state.running || !state.session) return;
+  const snapshot = state.session.finish(chartTime());
+  state.lastSnapshot = snapshot;
+  updateHud(snapshot);
+  state.running = false;
+  cancelAnimationFrame(state.raf);
+  audio.pause();
+  $("#result").hidden = false;
+  $("#resultSummary").textContent =
+    "分數 " + Number(snapshot.score || 0).toLocaleString() +
+    " · MAX COMBO " + snapshot.maxCombo +
+    " · PERFECT " + state.counts.PERFECT +
+    " · GREAT " + state.counts.GREAT +
+    " · GOOD " + state.counts.GOOD +
+    " · BAD " + state.counts.BAD +
+    " · MISS " + state.counts.MISS;
+  $("#start").disabled = false;
+  status("演奏完成");
 }
-function resetGame(){
-  state.score=0;state.combo=0;state.maxCombo=0;state.counts={PERFECT:0,GREAT:0,GOOD:0,BAD:0,MISS:0};
-  state.events.forEach(e=>e.done=false);state.slides.forEach(s=>{s.done=false;s.pointerId=null;s.release=null;s.broken=false;});
-  state.pointers.clear();state.activeSlides.clear();state.feedback="";updateHud();$("#result").hidden=true;
+
+function resetGame() {
+  state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
+  state.pointers.clear();
+  state.feedback = "";
+  state.feedbackUntil = 0;
+  if (state.session) {
+    audio.currentTime = 0;
+    state.lastSnapshot = state.session.reset(-(state.document?.bgmOffsetMs || 0));
+    updateHud(state.lastSnapshot);
+  }
+  $("#result").hidden = true;
+  draw(chartTime(), state.lastSnapshot);
 }
-async function loadCatalog(){
-  state.region=$("#region").value;
-  const root="https://sekai-world.github.io/"+REGION[state.region];
+
+async function loadCatalog() {
+  state.region = $("#region").value;
+  const root = "https://sekai-world.github.io/" + REGION[state.region];
   status("正在載入歌曲與難度資料…");
-  const [songs,diffs,vocals,jpSongs]=await Promise.all([
-    ...["musics","musicDifficulties","musicVocals"].map(async name=>{
-      const r=await fetch(root+"/"+name+".json",{cache:"no-cache"});if(!r.ok)throw new Error(name+" 載入失敗 HTTP "+r.status);return r.json();
-    }),
-    state.region==="jp"?Promise.resolve(null):fetch("https://sekai-world.github.io/sekai-master-db-diff/musics.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error("日服歌曲索引載入失敗");return r.json();})
+  const request = async name => {
+    const response = await fetch(root + "/" + name + ".json", {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) throw new Error(name + " 載入失敗 HTTP " + response.status);
+    const value = await response.json();
+    if (!Array.isArray(value)) throw new Error(name + " 資料格式不正確");
+    return value;
+  };
+  const [songs, difficulties, vocals, jpSongs] = await Promise.all([
+    request("musics"),
+    request("musicDifficulties"),
+    request("musicVocals"),
+    state.region === "jp" ? Promise.resolve(null) : fetch(
+      "https://sekai-world.github.io/sekai-master-db-diff/musics.json",
+      { cache: "no-cache", signal: AbortSignal.timeout(20000) }
+    ).then(response => {
+      if (!response.ok) throw new Error("日服歌曲索引載入失敗 HTTP " + response.status);
+      return response.json();
+    })
   ]);
-  state.songs=songs.filter(s=>s&&s.title&&!s.isFullLength);
-  state.charts=diffs;state.vocals=vocals;
-  state.jpMusicIdByBundle=new Map((jpSongs||songs).filter(s=>s?.assetbundleName).map(s=>[String(s.assetbundleName),Number(s.id)]));
-  renderSongOptions();status("歌曲資料已載入 "+state.songs.length+" 首");
+  state.songs = songs.filter(song => song && song.title && !song.isFullLength);
+  state.charts = difficulties;
+  state.vocals = vocals;
+  state.jpMusicIdByBundle = new Map(
+    (jpSongs || songs).filter(song => song?.assetbundleName)
+      .map(song => [String(song.assetbundleName), Number(song.id)])
+  );
+  renderSongOptions();
+  status("歌曲資料已載入 " + state.songs.length + " 首");
 }
-function renderSongOptions(){
-  const query=$("#search").value.trim().toLocaleLowerCase();
-  const matches=state.songs.filter(s=>!query||String(s.title).toLocaleLowerCase().includes(query)||String(s.composer||"").toLocaleLowerCase().includes(query)).slice(0,150);
-  $("#song").innerHTML=matches.map(s=>`<option value="${s.id}">${escapeHtml(s.title)} · ${escapeHtml(s.composer||"")}</option>`).join("");
-  $("#song").disabled=!matches.length;
+
+function renderSongOptions() {
+  const query = $("#search").value.trim().toLocaleLowerCase();
+  const matches = state.songs.filter(song =>
+    !query ||
+    String(song.title).toLocaleLowerCase().includes(query) ||
+    String(song.composer || "").toLocaleLowerCase().includes(query)
+  ).slice(0, 300);
+  $("#song").innerHTML = matches.map(song =>
+    '<option value="' + song.id + '">' + escapeHtml(song.title) + " · " +
+    escapeHtml(song.composer || "") + "</option>"
+  ).join("");
+  $("#song").disabled = !matches.length;
   renderDifficulties();
 }
-function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function renderDifficulties(){
-  const id=Number($("#song").value);
-  const list=state.charts.filter(c=>Number(c.musicId)===id);
-  $("#difficulty").innerHTML=DIFFS.filter(d=>list.some(c=>c.musicDifficulty===d)).map(d=>{const c=list.find(x=>x.musicDifficulty===d);return `<option value="${d}">${d.toUpperCase()} · Lv.${c.playLevel}</option>`;}).join("");
+
+function renderDifficulties() {
+  const id = Number($("#song").value);
+  const list = state.charts.filter(chart => Number(chart.musicId) === id);
+  $("#difficulty").innerHTML = DIFFS.filter(difficulty =>
+    list.some(chart => chart.musicDifficulty === difficulty)
+  ).map(difficulty => {
+    const chart = list.find(item => item.musicDifficulty === difficulty);
+    return '<option value="' + difficulty + '">' + difficulty.toUpperCase() +
+      " · Lv." + chart.playLevel + "</option>";
+  }).join("");
   renderVocals();
 }
-function renderVocals(){
-  const id=Number($("#song").value);
-  const list=state.vocals.filter(v=>Number(v.musicId)===id&&v.assetbundleName);
-  const order=["original_song","sekai","virtual_singer","another_vocal","streaming_live","instrumental"];
-  list.sort((a,b)=>(order.indexOf(a.musicVocalType)<0?99:order.indexOf(a.musicVocalType))-(order.indexOf(b.musicVocalType)<0?99:order.indexOf(b.musicVocalType))||a.seq-b.seq);
-  $("#vocal").innerHTML=list.map(v=>`<option value="${escapeHtml(v.assetbundleName)}">${escapeHtml(v.caption||v.musicVocalType)} · ${escapeHtml(v.assetbundleName)}</option>`).join("");
+
+function renderVocals() {
+  const id = Number($("#song").value);
+  const list = state.vocals.filter(vocal =>
+    Number(vocal.musicId) === id && vocal.assetbundleName
+  );
+  const order = ["original_song", "sekai", "virtual_singer", "another_vocal", "streaming_live", "instrumental"];
+  list.sort((a, b) =>
+    (order.indexOf(a.musicVocalType) < 0 ? 99 : order.indexOf(a.musicVocalType)) -
+    (order.indexOf(b.musicVocalType) < 0 ? 99 : order.indexOf(b.musicVocalType)) ||
+    a.seq - b.seq
+  );
+  $("#vocal").innerHTML = list.map(vocal =>
+    '<option value="' + escapeHtml(vocal.assetbundleName) + '">' +
+    escapeHtml(vocal.caption || vocal.musicVocalType) + " · " +
+    escapeHtml(vocal.assetbundleName) + "</option>"
+  ).join("");
 }
-async function prepareGame(){
-  const song=state.songs.find(s=>Number(s.id)===Number($("#song").value));
-  const chart=state.charts.find(c=>Number(c.musicId)===Number(song?.id)&&c.musicDifficulty===$("#difficulty").value);
-  const vocal=state.vocals.find(v=>Number(v.musicId)===Number(song?.id)&&v.assetbundleName===$("#vocal").value);
-  if(!song||!chart||!vocal)throw new Error("歌曲、難度或音源資料不完整");
-  status("正在取得官方 SUS 譜面…");
-  const chartUrl=new URL(CHART_API+state.region+"/"+song.id+"/"+chart.musicDifficulty);
-  const jpMusicId=state.jpMusicIdByBundle.get(String(song.assetbundleName||""));
-  if(jpMusicId)chartUrl.searchParams.set("jpMusicId",String(jpMusicId));
-  const response=await fetch(chartUrl,{cache:"no-cache",signal:AbortSignal.timeout(20000)});
-  if(!response.ok)throw new Error("譜面取得失敗 HTTP "+response.status);
-  const sus=await response.text();
-  if(!/#BPM[0-9A-Z]{2}:/i.test(sus))throw new Error("來源沒有回傳有效 SUS");
-  status("正在解析譜面…");
-  const usc=susToUSC(sus);
-  const timeline=toTimeline(usc);
-  if(!timeline.events.length)throw new Error("SUS 解析後沒有可遊玩的音符");
-  const assetRegion=ASSET_REGION[state.region];
-  const bundle=vocal.assetbundleName;
-  audio.pause();audio.removeAttribute("src");
-  let audioReady=false,lastAudioError=null;
-  for(const format of ["mp3","wav","flac"]){
-    const audioUrl=`https://storage.sekai.best/sekai-${assetRegion}-assets/music/long/${bundle}/${bundle}.${format}`;
-    try{
-      audioReady=await new Promise(resolve=>{
-        let settled=false;const finish=value=>{if(settled)return;settled=true;clearTimeout(timeout);audio.removeEventListener("canplay",onReady);audio.removeEventListener("error",onError);resolve(value);};
-        const onReady=()=>finish(true),onError=()=>finish(false),timeout=setTimeout(()=>finish(false),12000);
-        audio.addEventListener("canplay",onReady,{once:true});audio.addEventListener("error",onError,{once:true});audio.src=audioUrl;audio.preload="auto";audio.load();
-      });
-      if(audioReady)break;
-      lastAudioError=new Error(format+" 音源不可用");
-    }catch(error){lastAudioError=error;}
+
+async function waitForAudio(url, format) {
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = ready => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      audio.removeEventListener("canplay", onReady);
+      audio.removeEventListener("error", onError);
+      resolve(ready);
+    };
+    const onReady = () => finish(true);
+    const onError = () => finish(false);
+    const timeout = setTimeout(() => finish(false), 12000);
+    audio.addEventListener("canplay", onReady, { once: true });
+    audio.addEventListener("error", onError, { once: true });
+    audio.src = url;
+    audio.preload = "auto";
+    audio.load();
+  });
+}
+
+async function prepareGame() {
+  const song = state.songs.find(item => Number(item.id) === Number($("#song").value));
+  const chart = state.charts.find(item =>
+    Number(item.musicId) === Number(song?.id) &&
+    item.musicDifficulty === $("#difficulty").value
+  );
+  const vocal = state.vocals.find(item =>
+    Number(item.musicId) === Number(song?.id) &&
+    item.assetbundleName === $("#vocal").value
+  );
+  if (!song || !chart || !vocal) throw new Error("歌曲、難度或音源資料不完整");
+
+  $("#load").disabled = true;
+  $("#start").disabled = true;
+  status("正在取得 " + state.region.toUpperCase() + " 官方 SUS 譜面…");
+  const chartUrl = new URL(CHART_API + state.region + "/" + song.id + "/" + chart.musicDifficulty);
+  const jpMusicId = state.jpMusicIdByBundle.get(String(song.assetbundleName || ""));
+  if (jpMusicId && state.region !== "jp") chartUrl.searchParams.set("jpMusicId", String(jpMusicId));
+  const response = await fetch(chartUrl, {
+    cache: "force-cache",
+    signal: AbortSignal.timeout(25000)
+  });
+  if (!response.ok) {
+    let detail = "";
+    try { detail = (await response.json()).error || ""; } catch {}
+    throw new Error("譜面取得失敗 HTTP " + response.status + (detail ? " · " + detail : ""));
   }
-  if(!audioReady)throw lastAudioError||new Error("官方音源無法載入");
-  state.song=song;state.chart=chart;state.usc=usc;state.events=timeline.events;state.slides=timeline.slides;state.bpm=timeline.bpm;state.speedChanges=timeline.speedChanges;
-  state.offset=Number(usc.offset||0);
-  $("#loadedTitle").textContent=song.title+" · "+chart.musicDifficulty.toUpperCase()+" Lv."+chart.playLevel;
-  $("#start").disabled=false;status(`準備完成：${timeline.events.length} 個判定事件，音源已載入`);
+  const sus = await response.text();
+  if (!sus || !/#BPM[0-9A-Z]{2}:/i.test(sus)) {
+    throw new Error("譜面來源沒有回傳有效 SUS");
+  }
+
+  status("使用 Project SEKAI SUS adapter 解析完整譜面…");
+  const document = convertSekaiSus(sus, { sourceUrl: chartUrl.href });
+  const playable = document.chart.notes.filter(note => note.judged);
+  if (!playable.length) throw new Error("SUS 解析後沒有可判定的音符");
+
+  const bundle = vocal.assetbundleName;
+  const assetRegion = ASSET_REGION[state.region];
+  let audioReady = false;
+  let lastAudioError = null;
+  for (const format of ["mp3", "wav", "flac"]) {
+    const url = "https://storage.sekai.best/sekai-" + assetRegion +
+      "-assets/music/long/" + bundle + "/" + bundle + "." + format;
+    audioReady = await waitForAudio(url, format);
+    if (audioReady) break;
+    lastAudioError = new Error(format + " 音源不可用");
+  }
+  if (!audioReady) throw lastAudioError || new Error("官方音源無法載入");
+
+  const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
+  session.on("judgement", recordJudgement);
+  state.song = song;
+  state.chart = chart;
+  state.document = document;
+  state.session = session;
+  state.visualMap = new VisualTimeMap(document.chart.timeScaleChanges);
+  state.noteById = new Map(document.chart.notes.map(note => [note.id, note]));
+  state.lastSnapshot = session.snapshot();
+  $("#loadedTitle").textContent =
+    song.title + " · " + chart.musicDifficulty.toUpperCase() + " Lv." + chart.playLevel;
+  $("#start").disabled = false;
+  status("準備完成：" + playable.length + " 個判定音符，官方音源已載入");
   resetGame();
 }
-async function startGame(){
-  if(!state.events.length)return;
-  resetGame();await audio.play();
-  state.running=true;state.started=true;$("#start").disabled=true;status("遊玩中");state.raf=requestAnimationFrame(frame);
+
+async function startGame() {
+  if (!state.session) return;
+  resetGame();
+  await audio.play();
+  state.running = true;
+  $("#start").disabled = true;
+  status("遊玩中 · Cassiopeia 判定核心");
+  state.raf = requestAnimationFrame(frame);
 }
-function resize(){
-  const r=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
-  canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));
-  ctx.setTransform(dpr,0,0,dpr,0,0);draw(audio.currentTime+state.offset);
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.round(rect.width * ratio));
+  canvas.height = Math.max(1, Math.round(rect.height * ratio));
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  draw(chartTime(), state.lastSnapshot);
 }
-$("#region").addEventListener("change",()=>loadCatalog().catch(e=>status(e.message)));
-$("#search").addEventListener("input",renderSongOptions);
-$("#song").addEventListener("change",renderDifficulties);
-$("#load").addEventListener("click",()=>prepareGame().catch(e=>{status(e.message);$("#start").disabled=true;}));
-$("#start").addEventListener("click",()=>startGame().catch(e=>status("無法開始播放："+e.message)));
-$("#speed").addEventListener("input",()=>{state.speed=Number($("#speed").value);$("#speedValue").textContent=state.speed.toFixed(1);});
-canvas.addEventListener("pointerdown",handlePointerDown);
-canvas.addEventListener("pointermove",handlePointerMove);
-canvas.addEventListener("pointerup",handlePointerUp);
-canvas.addEventListener("pointercancel",handlePointerUp);
-window.addEventListener("resize",resize);
-audio.addEventListener("ended",finishGame);
-state.speed=Number($("#speed").value);$("#speedValue").textContent=state.speed.toFixed(1);resize();
-if(new URLSearchParams(location.search).get("test")==="1"){
-  Object.defineProperty(window,"__PJSK_TEST__",{value:{
-    events:()=>state.events.map(e=>({kind:e.kind,time:e.time,lane:e.lane,trace:!!e.trace,direction:e.direction||null,done:e.done})),
-    counts:()=>({...state.counts}),
-    combo:()=>state.combo,
-    offset:()=>state.offset,
-    audioTime:()=>audio.currentTime,
-    audioReady:()=>audio.readyState>=3,
-    loaded:()=>!!state.usc
-  },configurable:false});
+
+$("#region").addEventListener("change", () => {
+  $("#load").disabled = true;
+  $("#start").disabled = true;
+  state.session = null;
+  state.document = null;
+  state.visualMap = null;
+  loadCatalog().catch(error => status("歌曲資料載入失敗：" + error.message));
+});
+$("#search").addEventListener("input", renderSongOptions);
+$("#song").addEventListener("change", renderDifficulties);
+$("#load").addEventListener("click", () => {
+  prepareGame()
+    .catch(error => {
+      status(error.message || "歌曲準備失敗");
+      $("#start").disabled = true;
+    })
+    .finally(() => { $("#load").disabled = false; });
+});
+$("#start").addEventListener("click", () =>
+  startGame().catch(error => status("無法開始播放：" + error.message))
+);
+$("#speed").addEventListener("input", () => {
+  state.speed = Number($("#speed").value);
+  $("#speedValue").textContent = state.speed.toFixed(1);
+  draw(chartTime(), state.lastSnapshot);
+});
+canvas.addEventListener("pointerdown", handlePointerDown);
+canvas.addEventListener("pointermove", handlePointerMove);
+canvas.addEventListener("pointerup", handlePointerUp);
+canvas.addEventListener("pointercancel", event => {
+  state.session?.cancel(event.pointerId);
+  state.pointers.delete(event.pointerId);
+});
+window.addEventListener("resize", resize);
+audio.addEventListener("ended", finishGame);
+state.speed = Number($("#speed").value);
+$("#speedValue").textContent = state.speed.toFixed(1);
+resize();
+
+if (new URLSearchParams(location.search).get("test") === "1") {
+  Object.defineProperty(window, "__PJSK_TEST__", {
+    value: {
+      loaded: () => Boolean(state.document && state.session),
+      audioReady: () => audio.readyState >= 3,
+      audioTime: () => audio.currentTime,
+      chartTime: () => chartTime(),
+      offset: () => state.document?.bgmOffsetMs ?? 0,
+      combo: () => state.lastSnapshot?.combo ?? 0,
+      score: () => state.lastSnapshot?.score ?? 0,
+      counts: () => ({ ...state.counts }),
+      notes: () => state.document?.chart.notes
+        .filter(note => note.sekai?.kind === "tap" && note.judged)
+        .map(note => ({
+          id: note.id,
+          timeMs: note.timeMs,
+          pos: note.pos,
+          size: note.size,
+          processed: state.lastSnapshot?.noteState?.isProcessed(note.id) ?? false
+        })) ?? []
+    },
+    configurable: false
+  });
 }
-loadCatalog().then(()=>{renderSongOptions();}).catch(e=>status("歌曲資料載入失敗："+e.message));
+
+loadCatalog()
+  .then(() => status("歌曲資料已載入 " + state.songs.length + " 首"))
+  .catch(error => status("歌曲資料載入失敗：" + error.message));
