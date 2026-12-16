@@ -544,7 +544,7 @@ $("#song").addEventListener("change", renderDifficulties);
 $("#load").addEventListener("click", () => {
   prepareGame()
     .catch(error => {
-      status(error.message || "歌曲準備失敗");
+      status("準備失敗：" + (error.message || "歌曲準備失敗"));
       $("#start").disabled = true;
     })
     .finally(() => { $("#load").disabled = false; });
