@@ -1,4 +1,4 @@
-import type { ChartDocument, ChartNote, ChartLine } from "../../cassiopeia/core/types.js";
+import type { ChartDocument, ChartNote, ChartLine } from "../cassiopeia/core/types.js";
 
 export interface SekaiIssue {
   readonly line: number;
