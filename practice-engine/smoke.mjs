@@ -17,6 +17,95 @@ if (!chartProbe.ok || !/#BPM[0-9A-Z]{2}:/i.test(chartProbeText)) {
     " · " + chartProbeText.slice(0, 300));
 }
 
+
+const regionalSources = {
+  jp: "sekai-master-db-diff",
+  tw: "sekai-master-db-tc-diff",
+  en: "sekai-master-db-en-diff",
+  kr: "sekai-master-db-kr-diff",
+  cn: "sekai-master-db-cn-diff"
+};
+const regionalData = {};
+await Promise.all(Object.entries(regionalSources).map(async ([region, source]) => {
+  const root = "https://sekai-world.github.io/" + source + "/";
+  const read = async name => {
+    const response = await fetch(root + name + ".json", { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error(region + " " + name + " HTTP " + response.status);
+    return response.json();
+  };
+  const [songs, difficulties, vocals] = await Promise.all([
+    read("musics"), read("musicDifficulties"), read("musicVocals")
+  ]);
+  regionalData[region] = { songs, difficulties, vocals };
+}));
+const jpIdByBundle = new Map(
+  regionalData.jp.songs.filter(song => song?.assetbundleName)
+    .map(song => [String(song.assetbundleName), Number(song.id)])
+);
+const regionalChecks = [];
+for (const region of Object.keys(regionalSources)) {
+  const data = regionalData[region];
+  let selected = null;
+  for (const song of data.songs.filter(item =>
+    item && item.assetbundleName && !item.isFullLength &&
+    (region === "jp" || jpIdByBundle.has(String(item.assetbundleName)))
+  )) {
+    const chart = data.difficulties.find(item =>
+      Number(item.musicId) === Number(song.id) && item.musicDifficulty === "easy"
+    );
+    const vocal = data.vocals.find(item =>
+      Number(item.musicId) === Number(song.id) && item.assetbundleName
+    );
+    if (chart && vocal) {
+      selected = { song, chart, vocal };
+      break;
+    }
+  }
+  if (!selected) throw new Error(region + " has no song with Easy chart and vocal asset");
+  const chartUrl = new URL(chartApiPrefix + region + "/" +
+    selected.song.id + "/" + selected.chart.musicDifficulty);
+  const jpMusicId = jpIdByBundle.get(String(selected.song.assetbundleName));
+  if (jpMusicId && region !== "jp") chartUrl.searchParams.set("jpMusicId", String(jpMusicId));
+  const chartResponse = await fetch(chartUrl, {
+    headers: { Origin: "https://pixelproto-x.github.io" },
+    signal: AbortSignal.timeout(30000)
+  });
+  const sus = await chartResponse.text();
+  if (!chartResponse.ok || !/#BPM[0-9A-Z]{2}:/i.test(sus)) {
+    throw new Error(region + " chart failed: HTTP " + chartResponse.status + " · " + sus.slice(0, 180));
+  }
+  let audioFormat = null;
+  for (const format of ["mp3", "wav", "flac"]) {
+    const audioUrl = "https://storage.sekai.best/sekai-" + region +
+      "-assets/music/long/" + selected.vocal.assetbundleName + "/" +
+      selected.vocal.assetbundleName + "." + format;
+    try {
+      const response = await fetch(audioUrl, {
+        headers: { Range: "bytes=0-1023" },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (response.ok && response.body) {
+        const reader = response.body.getReader();
+        const chunk = await reader.read();
+        await reader.cancel().catch(() => {});
+        if (chunk.value?.byteLength) {
+          audioFormat = format;
+          break;
+        }
+      } else {
+        await response.body?.cancel().catch(() => {});
+      }
+    } catch {}
+  }
+  if (!audioFormat) throw new Error(region + " official audio unavailable: " + selected.vocal.assetbundleName);
+  regionalChecks.push({
+    region,
+    song: selected.song.title,
+    audioFormat,
+    chartBytes: sus.length
+  });
+}
+
 const pageErrors = [];
 const networkFailures = [];
 await page.route(chartApiPrefix + "**", async route => {
@@ -234,7 +323,10 @@ try {
     song: "Tell Your World",
     difficulty: "easy",
     chartNotes: prepared.notes.length,
-    input: result
+    input: result,
+    multiTouch: true,
+    mobileLayout,
+    regionalChecks
   }));
 } finally {
   await browser.close();
