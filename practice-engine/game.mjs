@@ -502,19 +502,26 @@ async function prepareGame() {
   const assetRegion = ASSET_REGION[state.region];
   let audioReady = false;
   state.audioDiagnostics = [];
-  for (const format of ["mp3", "wav", "flac"]) {
-    const url = "https://storage.sekai.best/sekai-" + assetRegion +
-      "-assets/music/long/" + bundle + "/" + bundle + "." + format;
-    const result = await waitForAudio(url, format);
-    state.audioDiagnostics.push(result);
-    if (result.ready) {
-      audioReady = true;
-      break;
+  // Regional asset buckets contain region-exclusive music; shared songs can
+  // be absent there and remain in the JP bucket. Prefer the selected region,
+  // then fall back to JP for shared vocal bundles.
+  const assetRegions = [...new Set([assetRegion, ...(state.region === "jp" ? [] : ["jp"])])];
+  for (const regionCode of assetRegions) {
+    for (const format of ["mp3", "wav", "flac"]) {
+      const url = "https://storage.sekai.best/sekai-" + regionCode +
+        "-assets/music/long/" + bundle + "/" + bundle + "." + format;
+      const result = await waitForAudio(url, format);
+      state.audioDiagnostics.push({ ...result, regionCode });
+      if (result.ready) {
+        audioReady = true;
+        break;
+      }
     }
+    if (audioReady) break;
   }
   if (!audioReady) {
     const detail = state.audioDiagnostics.map(item =>
-      item.format + ": code=" + item.errorCode +
+      item.regionCode + "/" + item.format + ": code=" + item.errorCode +
       ", network=" + item.networkState +
       ", ready=" + item.readyState +
       (item.errorMessage ? ", " + item.errorMessage : "") +
