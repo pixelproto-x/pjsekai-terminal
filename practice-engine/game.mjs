@@ -76,7 +76,8 @@ const state = {
   hidden: savedSettings.hidden === true,
   loop: { a: 0, b: 0, enabled: false },
   localAudioFile: null,
-  localAudioUrl: null
+  localAudioUrl: null,
+  lastPointer: null
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -134,7 +135,8 @@ function handlePointerDown(event) {
   };
   state.pointers.set(event.pointerId, pointer);
   try { canvas.setPointerCapture(event.pointerId); } catch {}
-  session.tap(lane, now, event.pointerId);
+  const judgement = session.tap(lane, now, event.pointerId);
+  state.lastPointer = { lane, timeMs: now, noteId: judgement?.note?.id ?? null, judgement: judgement?.judgement ?? null };
   state.lastSnapshot = session.updateReusable(now);
   updateHud(state.lastSnapshot);
 }
@@ -781,6 +783,9 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       score: () => state.lastSnapshot?.score ?? 0,
       counts: () => ({ ...state.counts }),
       pointerCount: () => state.pointers.size,
+      laneAt: clientX => laneAt(clientX),
+      hasCandidate: (lane, timeMs) => state.session?.hasInputCandidate(lane, timeMs) ?? false,
+      lastPointer: () => state.lastPointer ? { ...state.lastPointer } : null,
       settings: () => ({
         mirror: state.mirror,
         sudden: state.sudden,
