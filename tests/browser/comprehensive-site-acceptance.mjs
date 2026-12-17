@@ -342,16 +342,19 @@ await record("practice-room-full-interaction", async () => {
   };
   assert.equal(analysis.lanes, 12);
   assert.ok(analysis.sections > 0);
-  await selectStyledOption(page, "#dojoSpeed", "1.5");
-  await page.locator("#dojoMirror").check();
+  const engine = page.frameLocator("#dojoBrowserEngineFrame");
+  await engine.locator("#speed").fill("1.5");
+  await engine.locator("#mirror").check();
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskDojoSettingsV1")));
   assert.equal(settings.speed, "1.5");
   assert.equal(settings.mirror, true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForSelector("#dojoFile");
-  const restoredSettings = await page.evaluate(() => ({
-    speed: document.querySelector("#dojoSpeed").value,
-    mirror: document.querySelector("#dojoMirror").checked
+  const restoredEngine = page.frameLocator("#dojoBrowserEngineFrame");
+  await restoredEngine.locator("#speed").waitFor({ state: "visible", timeout: 30000 });
+  const restoredSettings = await restoredEngine.locator("body").evaluate(body => ({
+    speed: body.querySelector("#speed").value,
+    mirror: body.querySelector("#mirror").checked
   }));
   assert.deepEqual(restoredSettings, { speed: "1.5", mirror: true });
   await page.locator("#dojoFile").setInputFiles({
