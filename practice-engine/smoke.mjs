@@ -239,6 +239,12 @@ try {
     mediaTime, { timeout: 5000 }
   );
 
+  await page.evaluate(() => {
+    const rect = document.querySelector("#stage").getBoundingClientRect();
+    const hitLineY = rect.top + rect.height * 0.84;
+    const scroller = document.scrollingElement || document.documentElement;
+    scroller.scrollTop += hitLineY - window.innerHeight * 0.72;
+  });
   const point = await page.locator("#stage").evaluate((canvas, note) => {
     const rect = canvas.getBoundingClientRect();
     return {
@@ -253,7 +259,9 @@ try {
       lane,
       timeMs,
       hasCandidate: window.__PJSK_TEST__.hasCandidate(lane, timeMs),
-      target: document.elementFromPoint(point.x, point.y)?.id || document.elementFromPoint(point.x, point.y)?.tagName,
+      target: document.elementFromPoint(point.x, point.y)?.id || document.elementFromPoint(point.x, point.y)?.tagName || null,
+      point,
+      viewport: { width: innerWidth, height: innerHeight },
       settings: window.__PJSK_TEST__.settings()
     };
   }, point);
