@@ -322,6 +322,49 @@ await record("practice-room-full-interaction", async () => {
     }
     window.AudioContext = FakeAudioContext;
   });
+  // The local acceptance server runs on 127.0.0.1, while the chart Worker intentionally
+  // allows the deployed GitHub Pages origin. Proxy Worker requests from Node using that
+  // production Origin, then relax CORS only on the local test response. The separate
+  // Practice Engine Validation job checks the real Worker's production CORS header.
+  await page.route("https://pjsekai-player-api.a0983439343.workers.dev/**", async route => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "*"
+        }
+      });
+    }
+    try {
+      const headers = { ...request.headers(), origin: "https://pixelproto-x.github.io" };
+      delete headers.host;
+      delete headers["content-length"];
+      const upstream = await fetch(request.url(), {
+        method: request.method(),
+        headers,
+        body: ["GET", "HEAD"].includes(request.method()) ? undefined : request.postDataBuffer(),
+        signal: AbortSignal.timeout(30000)
+      });
+      const responseHeaders = {};
+      for (const key of ["content-type", "cache-control", "etag"]) {
+        const value = upstream.headers.get(key);
+        if (value) responseHeaders[key] = value;
+      }
+      responseHeaders["access-control-allow-origin"] = "*";
+      responseHeaders["access-control-allow-methods"] = "GET, POST, OPTIONS";
+      responseHeaders["access-control-allow-headers"] = "*";
+      return route.fulfill({
+        status: upstream.status,
+        headers: responseHeaders,
+        body: Buffer.from(await upstream.arrayBuffer())
+      });
+    } catch (error) {
+      return route.abort("failed");
+    }
+  });
   await page.goto(base + "/#dojo", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#dojoFile");
   await page.locator("#dojoFile").setInputFiles({
