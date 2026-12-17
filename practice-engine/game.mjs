@@ -47,7 +47,8 @@ const state = {
   feedback: "",
   feedbackUntil: 0,
   raf: 0,
-  lastSnapshot: null
+  lastSnapshot: null,
+  audioDiagnostics: []
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -439,7 +440,15 @@ async function waitForAudio(url, format) {
       clearTimeout(timeout);
       audio.removeEventListener("canplay", onReady);
       audio.removeEventListener("error", onError);
-      resolve(ready);
+      resolve({
+        ready,
+        url,
+        format,
+        errorCode: audio.error?.code ?? null,
+        errorMessage: audio.error?.message || "",
+        networkState: audio.networkState,
+        readyState: audio.readyState
+      });
     };
     const onReady = () => finish(true);
     const onError = () => finish(false);
@@ -492,15 +501,27 @@ async function prepareGame() {
   const bundle = vocal.assetbundleName;
   const assetRegion = ASSET_REGION[state.region];
   let audioReady = false;
-  let lastAudioError = null;
+  state.audioDiagnostics = [];
   for (const format of ["mp3", "wav", "flac"]) {
     const url = "https://storage.sekai.best/sekai-" + assetRegion +
       "-assets/music/long/" + bundle + "/" + bundle + "." + format;
-    audioReady = await waitForAudio(url, format);
-    if (audioReady) break;
-    lastAudioError = new Error(format + " 音源不可用");
+    const result = await waitForAudio(url, format);
+    state.audioDiagnostics.push(result);
+    if (result.ready) {
+      audioReady = true;
+      break;
+    }
   }
-  if (!audioReady) throw lastAudioError || new Error("官方音源無法載入");
+  if (!audioReady) {
+    const detail = state.audioDiagnostics.map(item =>
+      item.format + ": code=" + item.errorCode +
+      ", network=" + item.networkState +
+      ", ready=" + item.readyState +
+      (item.errorMessage ? ", " + item.errorMessage : "") +
+      ", url=" + item.url
+    ).join(" | ");
+    throw new Error("官方音源無法載入（" + bundle + "）： " + detail);
+  }
 
   const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
   session.on("judgement", recordJudgement);
@@ -599,6 +620,13 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       score: () => state.lastSnapshot?.score ?? 0,
       counts: () => ({ ...state.counts }),
       pointerCount: () => state.pointers.size,
+      selected: () => ({
+        region: state.region,
+        songId: state.song?.id ?? Number($("#song").value),
+        songTitle: state.song?.title ?? "",
+        vocalBundle: $("#vocal").value
+      }),
+      audioDiagnostics: () => state.audioDiagnostics.map(item => ({ ...item })),
       notes: () => state.document?.chart.notes
         .filter(note => note.sekai?.kind === "tap" && note.judged)
         .map(note => ({
