@@ -350,6 +350,6 @@ assert.match(languageModule, /wrapper\.append\(menu\)/, "all dropdown menus rema
 assert.match(languageModule, /wrapper\.append\(menu\)/, "custom select menus stay anchored inside their trigger wrappers");
 assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
 assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
-assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:calc\(100vw - 96px\)/, "game database page expands to the available viewport width");
+assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:100%;max-width:none;min-width:0/, "game database page uses the full available width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{display:grid;grid-template-columns:repeat\(auto-fit/, "card grid adapts to the expanded database width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{[^}]*max-height:none;height:auto;overflow:visible/, "card grid uses the page scroll instead of a nested scroll area");
