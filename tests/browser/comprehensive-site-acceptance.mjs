@@ -345,7 +345,7 @@ await record("practice-room-full-interaction", async () => {
   const engine = page.frameLocator("#dojoBrowserEngineFrame");
   await engine.locator("#speed").fill("1.5");
   await engine.locator("#mirror").check();
-  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskDojoSettingsV1")));
+  const settings = await engine.locator("body").evaluate(() => JSON.parse(localStorage.getItem("pjskDojoSettingsV1") || "null"));
   assert.equal(settings.speed, "1.5");
   assert.equal(settings.mirror, true);
   await page.reload({ waitUntil: "domcontentloaded" });
