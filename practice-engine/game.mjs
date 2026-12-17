@@ -59,6 +59,8 @@ function persistPracticeSettings() {
   }
 }
 
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
 const state = {
   region: "tw",
   songs: [],
@@ -95,7 +97,6 @@ const state = {
 };
 persistPracticeSettings();
 
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const chartTime = () => audio.currentTime * 1000 - (state.document?.bgmOffsetMs || 0);
 const status = message => { $("#status").textContent = message; };
 
