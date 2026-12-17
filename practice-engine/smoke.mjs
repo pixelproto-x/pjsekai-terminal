@@ -133,6 +133,29 @@ try {
     }));
   }
 
+  await page.check("#mirror");
+  await page.check("#sudden");
+  await page.check("#hidden");
+  await page.fill("#speed", "8.5");
+  const optionState = await page.evaluate(() => window.__PJSK_TEST__.settings());
+  if (!optionState.mirror || !optionState.sudden || !optionState.hidden || optionState.speed !== 8.5) {
+    throw new Error("Mirror/Sudden/Hidden/speed controls failed: " + JSON.stringify(optionState));
+  }
+  await page.uncheck("#mirror");
+  await page.uncheck("#sudden");
+  await page.uncheck("#hidden");
+  await page.fill("#loopA", "0.5");
+  await page.fill("#loopB", "1.5");
+  await page.click("#loopToggle");
+  const loopState = await page.evaluate(() => window.__PJSK_TEST__.settings().loop);
+  if (!loopState.enabled || loopState.a !== 0.5 || loopState.b !== 1.5) {
+    throw new Error("A–B loop controls failed: " + JSON.stringify(loopState));
+  }
+  await page.click("#clearLoop");
+  if (!await page.locator("#fullscreen").isVisible() || !await page.locator("#localAudio").isVisible()) {
+    throw new Error("Fullscreen or local-audio control is missing");
+  }
+
   const target = prepared.notes.find(note => note.timeMs > Math.max(2500, -prepared.offset + 1000) && !note.processed);
   if (!target) throw new Error("No upcoming tap note was available for the pointer test");
 
