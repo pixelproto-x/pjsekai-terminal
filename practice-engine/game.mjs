@@ -634,7 +634,7 @@ $("#load").addEventListener("click", () => {
 $("#start").addEventListener("click", () =>
   startGame().catch(error => status("無法開始播放：" + error.message))
 );
-$("#speed").addEventListener("change", () => {
+$("#speed").addEventListener("input", () => {
   state.speed = clamp(Number($("#speed").value) || 7, 1, 12);
   $("#speed").value = state.speed.toFixed(1);
   $("#speedValue").textContent = state.speed.toFixed(1);
@@ -675,11 +675,11 @@ $("#hidden").addEventListener("change", () => {
 });
 $("#setLoopA").addEventListener("click", () => setLoopPoint("a"));
 $("#setLoopB").addEventListener("click", () => setLoopPoint("b"));
-$("#loopA").addEventListener("change", () => {
+$("#loopA").addEventListener("input", () => {
   state.loop.a = Math.max(0, Number($("#loopA").value) || 0);
   syncLoopControls();
 });
-$("#loopB").addEventListener("change", () => {
+$("#loopB").addEventListener("input", () => {
   state.loop.b = Math.max(0, Number($("#loopB").value) || 0);
   syncLoopControls();
 });
