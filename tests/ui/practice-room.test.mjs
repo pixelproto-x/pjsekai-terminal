@@ -8,7 +8,7 @@ test("practice room embeds the native browser engine instead of Sonolus", async 
   const engine = await readFile(new URL("../../practice-engine/game.mjs", import.meta.url), "utf8");
   const css = await readFile(new URL("../../dojo.css", import.meta.url), "utf8");
   assert.ok(html.includes('id="dojoBrowserEngineFrame"'));
-  assert.ok(html.includes('src="./practice-engine/?embed=1"'));
+  assert.match(html, /src="\.\/practice-engine\/\?embed=1(?:&amp;v=[^"]+)?"/);
   assert.ok(html.includes('allow="autoplay; fullscreen"'));
   assert.ok(engineHtml.includes('id="stage"'));
   assert.ok(engine.includes("ChartSession"));
