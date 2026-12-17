@@ -245,6 +245,12 @@ try {
     const scroller = document.scrollingElement || document.documentElement;
     scroller.scrollTop += hitLineY - window.innerHeight * 0.72;
   });
+  await page.evaluate(() => {
+    const rect = document.querySelector("#stage").getBoundingClientRect();
+    const hitLineY = rect.top + rect.height * 0.84;
+    const scroller = document.scrollingElement || document.documentElement;
+    scroller.scrollTop += hitLineY - window.innerHeight * 0.72;
+  });
   const point = await page.locator("#stage").evaluate((canvas, note) => {
     const rect = canvas.getBoundingClientRect();
     return {
