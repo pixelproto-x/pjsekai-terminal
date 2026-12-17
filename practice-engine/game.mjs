@@ -4,7 +4,7 @@ import {
   VisualTimeMap,
   NoteOperateType,
   NoteSimulateJudgement
-} from "./engine.bundle.js";
+} from "./engine.bundle.js?v=20261217-browser-engine-v3";
 
 const $ = selector => document.querySelector(selector);
 const REGION = {
