@@ -28,6 +28,28 @@ const JUDGEMENT_NAMES = {
   [NoteSimulateJudgement.Perfect]: "PERFECT",
   [NoteSimulateJudgement.Just]: "PERFECT"
 };
+const SETTINGS_KEY = "pjskDojoSettingsV1";
+function readPracticeSettings() {
+  try {
+    const value = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    return value && typeof value === "object" ? value : {};
+  } catch {
+    return {};
+  }
+}
+const savedSettings = readPracticeSettings();
+function persistPracticeSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      ...readPracticeSettings(),
+      speed: state.speed.toFixed(1),
+      mirror: state.mirror,
+      sudden: state.sudden,
+      hidden: state.hidden
+    }));
+  } catch {}
+}
+
 const state = {
   region: "tw",
   songs: [],
@@ -41,7 +63,7 @@ const state = {
   visualMap: null,
   noteById: new Map(),
   running: false,
-  speed: 7,
+  speed: clamp(Number(savedSettings.speed) || 7, 1, 12),
   counts: { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 },
   pointers: new Map(),
   feedback: "",
@@ -49,9 +71,9 @@ const state = {
   raf: 0,
   lastSnapshot: null,
   audioDiagnostics: [],
-  mirror: false,
-  sudden: false,
-  hidden: false,
+  mirror: savedSettings.mirror === true,
+  sudden: savedSettings.sudden === true,
+  hidden: savedSettings.hidden === true,
   loop: { a: 0, b: 0, enabled: false },
   localAudioFile: null,
   localAudioUrl: null
@@ -638,6 +660,7 @@ $("#speed").addEventListener("input", () => {
   state.speed = clamp(Number($("#speed").value) || 7, 1, 12);
   $("#speed").value = state.speed.toFixed(1);
   $("#speedValue").textContent = state.speed.toFixed(1);
+  persistPracticeSettings();
   draw(chartTime(), state.lastSnapshot);
 });
 
@@ -663,14 +686,17 @@ function setLoopPoint(which) {
 
 $("#mirror").addEventListener("change", () => {
   state.mirror = $("#mirror").checked;
+  persistPracticeSettings();
   draw(chartTime(), state.lastSnapshot);
 });
 $("#sudden").addEventListener("change", () => {
   state.sudden = $("#sudden").checked;
+  persistPracticeSettings();
   draw(chartTime(), state.lastSnapshot);
 });
 $("#hidden").addEventListener("change", () => {
   state.hidden = $("#hidden").checked;
+  persistPracticeSettings();
   draw(chartTime(), state.lastSnapshot);
 });
 $("#setLoopA").addEventListener("click", () => setLoopPoint("a"));
@@ -734,8 +760,12 @@ canvas.addEventListener("pointercancel", event => {
 });
 window.addEventListener("resize", resize);
 audio.addEventListener("ended", finishGame);
-state.speed = Number($("#speed").value);
+state.speed = clamp(Number(savedSettings.speed) || Number($("#speed").value) || 7, 1, 12);
+$("#speed").value = state.speed.toFixed(1);
 $("#speedValue").textContent = state.speed.toFixed(1);
+$("#mirror").checked = state.mirror;
+$("#sudden").checked = state.sudden;
+$("#hidden").checked = state.hidden;
 syncLoopControls();
 resize();
 
