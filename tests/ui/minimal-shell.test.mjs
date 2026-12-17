@@ -36,7 +36,7 @@ for (const moduleUrl of [
   "./song-lyrics.js?v=20261212-lyrics-timeout-fallback-v1",
   "./game-tools.js?v=20261213-review-fixes-v1",
   "./community.js?v=20261210-lazy-community-v1",
-  "./dojo.js?v=20261210-lazy-dojo-v1"
+  "./dojo.js?v=20261217-browser-engine-v2"
 ]) assert.ok(shell.includes(moduleUrl), moduleUrl + " is loaded by its page route");
 assert.match(html, /html\.low-performance[\s\S]*?backdrop-filter:\s*none !important/, "low-resource mode disables expensive glass blur effects");
 assert.match(shell, /tabIndicator\.style\.left = left \+ "px"/, "bottom selection bubble receives its horizontal position directly");
