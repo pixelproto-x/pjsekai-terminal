@@ -15,7 +15,7 @@ const REGION = {
   cn: "sekai-master-db-cn-diff"
 };
 const CHART_API = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/";
-const ASSET_REGION = { jp: "jp", tw: "tw", en: "en", kr: "kr", cn: "cn" };
+const ASSET_REGION = { jp: "jp", tw: "tc", en: "en", kr: "kr", cn: "cn" };
 const DIFFS = ["easy", "normal", "hard", "expert", "master", "append"];
 const audio = $("#audio");
 const canvas = $("#stage");
