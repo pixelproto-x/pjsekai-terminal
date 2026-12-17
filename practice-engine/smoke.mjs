@@ -175,6 +175,22 @@ try {
   if (successfulAfter <= successfulBefore || result.score <= before.score) {
     throw new Error("Pointer input did not produce a successful judgement: " + JSON.stringify({ before, result }));
   }
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  const touchPoints = await page.locator("#stage").evaluate(canvas => {
+    const rect = canvas.getBoundingClientRect();
+    return [
+      { x: rect.left + rect.width * 0.25, y: rect.top + rect.height * 0.8, id: 11 },
+      { x: rect.left + rect.width * 0.75, y: rect.top + rect.height * 0.8, id: 12 }
+    ];
+  });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+  await page.waitForFunction(() => window.__PJSK_TEST__?.pointerCount() === 2, null, { timeout: 3000 });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForFunction(() => window.__PJSK_TEST__?.pointerCount() === 0, null, { timeout: 3000 });
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp.detach();
+
   if (pageErrors.length) throw new Error("Browser errors: " + pageErrors.join("\n"));
   const mainPage = await browser.newPage({ viewport: { width: 1365, height: 900 } });
   await mainPage.goto("http://127.0.0.1:4173/index.html#dojo", { waitUntil: "domcontentloaded" });
@@ -190,6 +206,28 @@ try {
     throw new Error("The embedded player did not enter compact embed mode");
   }
   await mainPage.close();
+
+  const mobilePage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true
+  });
+  await mobilePage.goto("http://127.0.0.1:4173/index.html#dojo", { waitUntil: "domcontentloaded" });
+  await mobilePage.waitForSelector("#dojoBrowserEngineFrame", { timeout: 30000 });
+  const mobileFrame = mobilePage.frameLocator("#dojoBrowserEngineFrame");
+  await mobileFrame.locator("#stage").waitFor({ state: "visible", timeout: 30000 });
+  const mobileLayout = await mobileFrame.locator("body").evaluate(body => ({
+    viewportWidth: document.documentElement.clientWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    canvasWidth: body.querySelector("#stage").getBoundingClientRect().width,
+    setupWidth: body.querySelector(".setup").getBoundingClientRect().width
+  }));
+  if (mobileLayout.documentWidth > mobileLayout.viewportWidth + 2 ||
+      mobileLayout.canvasWidth > mobileLayout.viewportWidth + 2 ||
+      mobileLayout.canvasWidth < 300) {
+    throw new Error("Mobile practice layout overflow: " + JSON.stringify(mobileLayout));
+  }
+  await mobilePage.close();
 
   console.log(JSON.stringify({
     status: "passed",
