@@ -12,9 +12,14 @@ const chartProbe = await fetch(chartProbeUrl, {
   signal: AbortSignal.timeout(30000)
 });
 const chartProbeText = await chartProbe.text();
+const workerCorsOrigin = chartProbe.headers.get("access-control-allow-origin");
 if (!chartProbe.ok || !/#BPM[0-9A-Z]{2}:/i.test(chartProbeText)) {
   throw new Error("Direct Worker chart probe failed: HTTP " + chartProbe.status +
     " · " + chartProbeText.slice(0, 300));
+}
+if (workerCorsOrigin !== "*" && workerCorsOrigin !== "https://pixelproto-x.github.io") {
+  throw new Error("Production GitHub Pages origin is not allowed by chart Worker CORS: " +
+    String(workerCorsOrigin));
 }
 
 
