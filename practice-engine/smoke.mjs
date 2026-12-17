@@ -151,10 +151,58 @@ try {
   if (!loopState.enabled || loopState.a !== 0.5 || loopState.b !== 1.5) {
     throw new Error("A–B loop controls failed: " + JSON.stringify(loopState));
   }
+  await page.click("#start");
+  await page.waitForFunction(() => !document.querySelector("#audio")?.paused, null, { timeout: 10000 });
+  await page.evaluate(() => { document.querySelector("#audio").currentTime = 1.7; });
+  await page.waitForFunction(() => document.querySelector("#audio").currentTime < 1.2, null, { timeout: 5000 });
+  await page.evaluate(() => window.__PJSK_TEST__.stop());
   await page.click("#clearLoop");
+
   if (!await page.locator("#fullscreen").isVisible() || !await page.locator("#localAudio").isVisible()) {
     throw new Error("Fullscreen or local-audio control is missing");
   }
+  await page.click("#fullscreen");
+  await page.waitForFunction(() => Boolean(document.fullscreenElement), null, { timeout: 5000 });
+  await page.click("#fullscreen");
+  await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 5000 });
+
+  const sampleRate = 8000;
+  const dataBytes = sampleRate * 2 * 2;
+  const wav = Buffer.alloc(44 + dataBytes);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + dataBytes, 4);
+  wav.write("WAVE", 8);
+  wav.write("fmt ", 12);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(dataBytes, 40);
+  await page.locator("#localAudio").setInputFiles({
+    name: "practice-local.wav",
+    mimeType: "audio/wav",
+    buffer: wav
+  });
+  await page.waitForFunction(() => {
+    const value = document.querySelector("#status")?.textContent || "";
+    return value.includes("本機音源已載入") || value.includes("音源切換失敗");
+  }, null, { timeout: 30000 });
+  const localAudioState = await page.evaluate(() => ({
+    status: document.querySelector("#status")?.textContent || "",
+    ready: window.__PJSK_TEST__.audioReady()
+  }));
+  if (!localAudioState.status.includes("本機音源已載入") || !localAudioState.ready) {
+    throw new Error("Local audio did not decode: " + JSON.stringify(localAudioState));
+  }
+  await page.locator("#localAudio").setInputFiles([]);
+  await page.waitForFunction(() =>
+    (document.querySelector("#status")?.textContent || "").includes("官方音源已載入"),
+    null, { timeout: 120000 }
+  );
 
   const target = prepared.notes.find(note => note.timeMs > Math.max(2500, -prepared.offset + 1000) && !note.processed);
   if (!target) throw new Error("No upcoming tap note was available for the pointer test");
@@ -165,16 +213,16 @@ try {
     return audio && !audio.paused;
   }, null, { timeout: 10000 });
 
-  const mediaTime = Math.max(0, (target.timeMs + prepared.offset - 120) / 1000);
-  await page.evaluate(async value => {
+  const mediaTime = Math.max(0, (target.timeMs + prepared.offset - 25) / 1000);
+  await page.evaluate(value => {
     const audio = document.querySelector("#audio");
     audio.currentTime = value;
-    await audio.play();
+    audio.pause();
   }, mediaTime);
-  await page.waitForFunction(({ timeMs, offset }) => {
-    const audio = document.querySelector("#audio");
-    return audio.currentTime * 1000 - offset >= timeMs - 70;
-  }, { timeMs: target.timeMs, offset: prepared.offset }, { timeout: 10000 });
+  await page.waitForFunction(value =>
+    Math.abs(document.querySelector("#audio").currentTime - value) < 0.05,
+    mediaTime, { timeout: 5000 }
+  );
 
   const point = await page.locator("#stage").evaluate((canvas, note) => {
     const rect = canvas.getBoundingClientRect();
@@ -190,7 +238,6 @@ try {
   const successfulBefore = before.counts.PERFECT + before.counts.GREAT + before.counts.GOOD + before.counts.BAD;
   await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  await page.evaluate(() => document.querySelector("#audio").pause());
   await page.mouse.up();
   await page.waitForFunction(previous => {
     const counts = window.__PJSK_TEST__?.counts();
