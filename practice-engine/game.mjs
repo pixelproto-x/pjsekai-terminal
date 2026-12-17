@@ -598,6 +598,7 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       combo: () => state.lastSnapshot?.combo ?? 0,
       score: () => state.lastSnapshot?.score ?? 0,
       counts: () => ({ ...state.counts }),
+      pointerCount: () => state.pointers.size,
       notes: () => state.document?.chart.notes
         .filter(note => note.sekai?.kind === "tap" && note.judged)
         .map(note => ({
