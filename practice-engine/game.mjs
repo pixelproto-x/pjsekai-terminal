@@ -39,15 +39,24 @@ function readPracticeSettings() {
 }
 const savedSettings = readPracticeSettings();
 function persistPracticeSettings() {
+  const settings = {
+    ...readPracticeSettings(),
+    speed: state.speed.toFixed(1),
+    mirror: state.mirror,
+    sudden: state.sudden,
+    hidden: state.hidden,
+    loopA: Number(state.loop.a || 0).toFixed(1),
+    loopB: Number(state.loop.b || 0).toFixed(1),
+    loopEnabled: state.loop.enabled === true
+  };
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-      ...readPracticeSettings(),
-      speed: state.speed.toFixed(1),
-      mirror: state.mirror,
-      sudden: state.sudden,
-      hidden: state.hidden
-    }));
-  } catch {}
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    state.settingsStorageError = null;
+    return settings;
+  } catch (error) {
+    state.settingsStorageError = error?.message || String(error);
+    return null;
+  }
 }
 
 const state = {
@@ -74,11 +83,17 @@ const state = {
   mirror: savedSettings.mirror === true,
   sudden: savedSettings.sudden === true,
   hidden: savedSettings.hidden === true,
-  loop: { a: 0, b: 0, enabled: false },
+  loop: {
+    a: Math.max(0, Number(savedSettings.loopA) || 0),
+    b: Math.max(0, Number(savedSettings.loopB) || 0),
+    enabled: savedSettings.loopEnabled === true && Number(savedSettings.loopB) > Number(savedSettings.loopA)
+  },
   localAudioFile: null,
   localAudioUrl: null,
-  lastPointer: null
+  lastPointer: null,
+  settingsStorageError: null
 };
+persistPracticeSettings();
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const chartTime = () => audio.currentTime * 1000 - (state.document?.bgmOffsetMs || 0);
@@ -665,6 +680,7 @@ $("#speed").addEventListener("input", () => {
   persistPracticeSettings();
   draw(chartTime(), state.lastSnapshot);
 });
+$("#speed").addEventListener("change", persistPracticeSettings);
 
 function syncLoopControls() {
   const a = Number($("#loopA").value);
@@ -682,6 +698,7 @@ function setLoopPoint(which) {
   const value = Math.max(0, Number(audio.currentTime.toFixed(1)));
   $(which === "a" ? "#loopA" : "#loopB").value = value.toFixed(1);
   state.loop[which] = value;
+  persistPracticeSettings();
   syncLoopControls();
   status("已設定循環 " + which.toUpperCase() + "：" + value.toFixed(1) + " 秒");
 }
@@ -705,10 +722,12 @@ $("#setLoopA").addEventListener("click", () => setLoopPoint("a"));
 $("#setLoopB").addEventListener("click", () => setLoopPoint("b"));
 $("#loopA").addEventListener("input", () => {
   state.loop.a = Math.max(0, Number($("#loopA").value) || 0);
+  persistPracticeSettings();
   syncLoopControls();
 });
 $("#loopB").addEventListener("input", () => {
   state.loop.b = Math.max(0, Number($("#loopB").value) || 0);
+  persistPracticeSettings();
   syncLoopControls();
 });
 $("#loopToggle").addEventListener("click", () => {
@@ -723,6 +742,7 @@ $("#loopToggle").addEventListener("click", () => {
     state.loop.enabled = true;
     audio.currentTime = state.loop.a;
   }
+  persistPracticeSettings();
   syncLoopControls();
   status(state.loop.enabled ? "A–B 循環已啟用" : "A–B 循環已停用");
 });
@@ -730,6 +750,7 @@ $("#clearLoop").addEventListener("click", () => {
   state.loop = { a: 0, b: 0, enabled: false };
   $("#loopA").value = "0";
   $("#loopB").value = "";
+  persistPracticeSettings();
   syncLoopControls();
   status("已清除 A–B 循環");
 });
@@ -786,6 +807,10 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       laneAt: clientX => laneAt(clientX),
       hasCandidate: (lane, timeMs) => state.session?.hasInputCandidate(lane, timeMs) ?? false,
       lastPointer: () => state.lastPointer ? { ...state.lastPointer } : null,
+      storage: () => {
+        try { return { origin: location.origin, value: localStorage.getItem(SETTINGS_KEY), error: state.settingsStorageError }; }
+        catch (error) { return { origin: location.origin, value: null, error: error?.message || String(error) }; }
+      },
       settings: () => ({
         mirror: state.mirror,
         sudden: state.sudden,
