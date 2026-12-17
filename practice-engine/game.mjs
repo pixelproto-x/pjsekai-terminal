@@ -48,7 +48,13 @@ const state = {
   feedbackUntil: 0,
   raf: 0,
   lastSnapshot: null,
-  audioDiagnostics: []
+  audioDiagnostics: [],
+  mirror: false,
+  sudden: false,
+  hidden: false,
+  loop: { a: 0, b: 0, enabled: false },
+  localAudioFile: null,
+  localAudioUrl: null
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -79,7 +85,8 @@ function recordJudgement(event) {
 
 function laneAt(clientX) {
   const rect = canvas.getBoundingClientRect();
-  return clamp(((clientX - rect.left) / Math.max(1, rect.width)) * 24 - 0.5, 0, 23.999);
+  const lane = ((clientX - rect.left) / Math.max(1, rect.width)) * 24 - 0.5;
+  return clamp(state.mirror ? 23.999 - lane : lane, 0, 23.999);
 }
 
 function currentSession() {
@@ -156,7 +163,8 @@ function handlePointerUp(event) {
 }
 
 function noteCenterX(note, width) {
-  return ((note.pos + note.size / 2) / 24) * width;
+  const pos = state.mirror ? 24 - note.pos - note.size : note.pos;
+  return ((pos + note.size / 2) / 24) * width;
 }
 
 function drawSlideLines(nowVisual, hitY, topY, pxPerMs, width) {
@@ -194,7 +202,8 @@ function drawNote(note, nowVisual, hitY, topY, pxPerMs, width) {
   const y = hitY - delta * pxPerMs;
   if (y < topY - 28 || y > hitY + 80) return;
 
-  const left = (note.pos / 24) * width;
+  const pos = state.mirror ? 24 - note.pos - note.size : note.pos;
+  const left = (pos / 24) * width;
   const noteWidth = Math.max(8, (note.size / 24) * width);
   const center = left + noteWidth / 2;
   const kind = note.sekai?.kind;
@@ -221,7 +230,8 @@ function drawNote(note, nowVisual, hitY, topY, pxPerMs, width) {
     ctx.lineTo(center - radius, y);
     ctx.closePath();
     ctx.fill();
-    const direction = note.sekai?.direction || "up";
+    let direction = note.sekai?.direction || "up";
+    if (state.mirror) direction = direction === "left" ? "right" : direction === "right" ? "left" : direction;
     ctx.strokeStyle = "#18233b";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -278,10 +288,17 @@ function draw(now, snapshot) {
   const nowVisual = state.visualMap ? state.visualMap.toScaledTimeMs(now) : now;
   const visibleAheadMs = 4200 * (7 / state.speed);
   const pxPerMs = (hitY - topY) / visibleAheadMs;
+  const visibleTop = state.sudden ? hitY - (hitY - topY) * 0.48 : topY;
+  const visibleBottom = state.hidden ? hitY - 34 : hitY + 80;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, visibleTop, width, Math.max(0, visibleBottom - visibleTop));
+  ctx.clip();
   drawSlideLines(nowVisual, hitY, topY, pxPerMs, width);
   for (const note of (state.document?.chart.notes || [])) {
     drawNote(note, nowVisual, hitY, topY, pxPerMs, width);
   }
+  ctx.restore();
   if (state.feedback && state.feedbackUntil > performance.now()) {
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 26px system-ui";
@@ -293,6 +310,9 @@ function draw(now, snapshot) {
 
 function frame() {
   if (!state.running || !state.session) return;
+  if (state.loop.enabled && state.loop.b > state.loop.a && audio.currentTime >= state.loop.b) {
+    audio.currentTime = state.loop.a;
+  }
   const now = chartTime();
   state.lastSnapshot = state.session.updateReusable(now);
   updateHud(state.lastSnapshot);
@@ -331,8 +351,9 @@ function resetGame() {
   state.feedback = "";
   state.feedbackUntil = 0;
   if (state.session) {
-    audio.currentTime = 0;
-    state.lastSnapshot = state.session.reset(-(state.document?.bgmOffsetMs || 0));
+    const startSeconds = state.loop.enabled ? state.loop.a : 0;
+    audio.currentTime = startSeconds;
+    state.lastSnapshot = state.session.reset(startSeconds * 1000 - (state.document?.bgmOffsetMs || 0));
     updateHud(state.lastSnapshot);
   }
   $("#result").hidden = true;
@@ -502,32 +523,47 @@ async function prepareGame() {
   const assetRegion = ASSET_REGION[state.region];
   let audioReady = false;
   state.audioDiagnostics = [];
-  // Regional asset buckets contain region-exclusive music; shared songs can
-  // be absent there and remain in the JP bucket. Prefer the selected region,
-  // then fall back to JP for shared vocal bundles.
-  const assetRegions = [...new Set([assetRegion, ...(state.region === "jp" ? [] : ["jp"])])];
-  for (const regionCode of assetRegions) {
-    for (const format of ["mp3", "wav", "flac"]) {
-      const url = "https://storage.sekai.best/sekai-" + regionCode +
-        "-assets/music/long/" + bundle + "/" + bundle + "." + format;
-      const result = await waitForAudio(url, format);
-      state.audioDiagnostics.push({ ...result, regionCode });
-      if (result.ready) {
-        audioReady = true;
-        break;
-      }
-    }
-    if (audioReady) break;
+  if (state.localAudioUrl) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    URL.revokeObjectURL(state.localAudioUrl);
+    state.localAudioUrl = null;
   }
-  if (!audioReady) {
-    const detail = state.audioDiagnostics.map(item =>
-      item.regionCode + "/" + item.format + ": code=" + item.errorCode +
-      ", network=" + item.networkState +
-      ", ready=" + item.readyState +
-      (item.errorMessage ? ", " + item.errorMessage : "") +
-      ", url=" + item.url
-    ).join(" | ");
-    throw new Error("官方音源無法載入（" + bundle + "）： " + detail);
+  if (state.localAudioFile) {
+    state.localAudioUrl = URL.createObjectURL(state.localAudioFile);
+    const result = await waitForAudio(state.localAudioUrl, "local");
+    state.audioDiagnostics.push({ ...result, regionCode: "local" });
+    audioReady = result.ready;
+    if (!audioReady) throw new Error("本機音源無法解碼，請換一個瀏覽器支援的音訊檔案");
+  } else {
+    // Regional asset buckets contain region-exclusive music; shared songs can
+    // be absent there and remain in the JP bucket. Prefer the selected region,
+    // then fall back to JP for shared vocal bundles.
+    const assetRegions = [...new Set([assetRegion, ...(state.region === "jp" ? [] : ["jp"])])];
+    for (const regionCode of assetRegions) {
+      for (const format of ["mp3", "wav", "flac"]) {
+        const url = "https://storage.sekai.best/sekai-" + regionCode +
+          "-assets/music/long/" + bundle + "/" + bundle + "." + format;
+        const result = await waitForAudio(url, format);
+        state.audioDiagnostics.push({ ...result, regionCode });
+        if (result.ready) {
+          audioReady = true;
+          break;
+        }
+      }
+      if (audioReady) break;
+    }
+    if (!audioReady) {
+      const detail = state.audioDiagnostics.map(item =>
+        item.regionCode + "/" + item.format + ": code=" + item.errorCode +
+        ", network=" + item.networkState +
+        ", ready=" + item.readyState +
+        (item.errorMessage ? ", " + item.errorMessage : "") +
+        ", url=" + item.url
+      ).join(" | ");
+      throw new Error("官方音源無法載入（" + bundle + "）： " + detail);
+    }
   }
 
   const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
@@ -542,7 +578,7 @@ async function prepareGame() {
   $("#loadedTitle").textContent =
     song.title + " · " + chart.musicDifficulty.toUpperCase() + " Lv." + chart.playLevel;
   $("#start").disabled = false;
-  status("準備完成：" + playable.length + " 個判定音符，官方音源已載入");
+  status("準備完成：" + playable.length + " 個判定音符，" + (state.localAudioFile ? "本機音源" : "官方音源") + "已載入");
   resetGame();
 }
 
@@ -597,10 +633,96 @@ $("#load").addEventListener("click", () => {
 $("#start").addEventListener("click", () =>
   startGame().catch(error => status("無法開始播放：" + error.message))
 );
-$("#speed").addEventListener("input", () => {
-  state.speed = Number($("#speed").value);
+$("#speed").addEventListener("change", () => {
+  state.speed = clamp(Number($("#speed").value) || 7, 1, 12);
+  $("#speed").value = state.speed.toFixed(1);
   $("#speedValue").textContent = state.speed.toFixed(1);
   draw(chartTime(), state.lastSnapshot);
+});
+
+function syncLoopControls() {
+  const a = Number($("#loopA").value);
+  const b = Number($("#loopB").value);
+  const valid = Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a;
+  $("#loopToggle").disabled = !state.session || (!state.loop.enabled && !valid);
+  $("#loopToggle").textContent = state.loop.enabled ? "停用循環" : "啟用循環";
+}
+
+function setLoopPoint(which) {
+  if (!state.session || !Number.isFinite(audio.currentTime)) {
+    status("請先載入歌曲與音源，再設定循環點。");
+    return;
+  }
+  const value = Math.max(0, Number(audio.currentTime.toFixed(1)));
+  $(which === "a" ? "#loopA" : "#loopB").value = value.toFixed(1);
+  state.loop[which] = value;
+  syncLoopControls();
+  status("已設定循環 " + which.toUpperCase() + "：" + value.toFixed(1) + " 秒");
+}
+
+$("#mirror").addEventListener("change", () => {
+  state.mirror = $("#mirror").checked;
+  draw(chartTime(), state.lastSnapshot);
+});
+$("#sudden").addEventListener("change", () => {
+  state.sudden = $("#sudden").checked;
+  draw(chartTime(), state.lastSnapshot);
+});
+$("#hidden").addEventListener("change", () => {
+  state.hidden = $("#hidden").checked;
+  draw(chartTime(), state.lastSnapshot);
+});
+$("#setLoopA").addEventListener("click", () => setLoopPoint("a"));
+$("#setLoopB").addEventListener("click", () => setLoopPoint("b"));
+$("#loopA").addEventListener("change", () => {
+  state.loop.a = Math.max(0, Number($("#loopA").value) || 0);
+  syncLoopControls();
+});
+$("#loopB").addEventListener("change", () => {
+  state.loop.b = Math.max(0, Number($("#loopB").value) || 0);
+  syncLoopControls();
+});
+$("#loopToggle").addEventListener("click", () => {
+  if (state.loop.enabled) state.loop.enabled = false;
+  else {
+    state.loop.a = Math.max(0, Number($("#loopA").value) || 0);
+    state.loop.b = Math.max(0, Number($("#loopB").value) || 0);
+    if (state.loop.b <= state.loop.a) {
+      status("循環 B 必須大於循環 A。");
+      return;
+    }
+    state.loop.enabled = true;
+    audio.currentTime = state.loop.a;
+  }
+  syncLoopControls();
+  status(state.loop.enabled ? "A–B 循環已啟用" : "A–B 循環已停用");
+});
+$("#clearLoop").addEventListener("click", () => {
+  state.loop = { a: 0, b: 0, enabled: false };
+  $("#loopA").value = "0";
+  $("#loopB").value = "";
+  syncLoopControls();
+  status("已清除 A–B 循環");
+});
+$("#localAudio").addEventListener("change", () => {
+  state.localAudioFile = $("#localAudio").files?.[0] || null;
+  if (state.session) {
+    prepareGame().catch(error => status("音源切換失敗：" + error.message)).finally(syncLoadButton);
+  } else {
+    status(state.localAudioFile ? "已選取本機音源，載入歌曲時會使用它。" : "已清除本機音源，將使用官方音源。");
+  }
+});
+$("#fullscreen").addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $(".stage-wrap").requestFullscreen();
+  } catch (error) {
+    status("此瀏覽器或內嵌視窗不允許全螢幕：" + error.message);
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  $("#fullscreen").textContent = document.fullscreenElement ? "退出全螢幕" : "全螢幕";
+  resize();
 });
 canvas.addEventListener("pointerdown", handlePointerDown);
 canvas.addEventListener("pointermove", handlePointerMove);
@@ -613,6 +735,7 @@ window.addEventListener("resize", resize);
 audio.addEventListener("ended", finishGame);
 state.speed = Number($("#speed").value);
 $("#speedValue").textContent = state.speed.toFixed(1);
+syncLoopControls();
 resize();
 
 if (new URLSearchParams(location.search).get("test") === "1") {
@@ -627,6 +750,19 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       score: () => state.lastSnapshot?.score ?? 0,
       counts: () => ({ ...state.counts }),
       pointerCount: () => state.pointers.size,
+      settings: () => ({
+        mirror: state.mirror,
+        sudden: state.sudden,
+        hidden: state.hidden,
+        speed: state.speed,
+        loop: { ...state.loop },
+        localAudio: Boolean(state.localAudioFile)
+      }),
+      stop: () => {
+        state.running = false;
+        cancelAnimationFrame(state.raf);
+        audio.pause();
+      },
       selected: () => ({
         region: state.region,
         songId: state.song?.id ?? Number($("#song").value),
