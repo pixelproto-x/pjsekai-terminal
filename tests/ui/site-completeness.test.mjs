@@ -14,6 +14,8 @@ const songs = await read("../../songs.js");
 const songsMobile = await read("../../songs-mobile.js");
 const gameTools = await read("../../game-tools.js");
 const dojo = await read("../../dojo.js");
+const practiceHtml = await read("../../practice-engine/index.html");
+const practice = await read("../../practice-engine/game.mjs");
 const language = await read("../../language.js");
 const worker = await read("../../workers/player-api/wrangler.toml");
 const roadmap = await read("../../docs/REFACTOR_ROADMAP.md");
@@ -26,7 +28,7 @@ test("all seven current pages and navigation entries are present", () => {
   for (const script of ["app-shell.js", "player-lookup.js", "player-workspace.js", "songs.js", "account-sync.js", "language.js"]) {
     assert.ok(html.includes(script), script + " is loaded globally");
   }
-  for (const source of ["./game-tools.js?v=20261213-review-fixes-v1", "./dojo.js?v=20261210-lazy-dojo-v1"]) {
+  for (const source of ["./game-tools.js?v=20261213-review-fixes-v1", "./dojo.js?v=20261217-browser-engine-v2"]) {
     assert.ok(app.includes(source), source + " is loaded only on its page");
   }
   assert.match(app, /function go\(route/);
@@ -120,12 +122,18 @@ test("free architecture does not require paid Cloudflare products", () => {
 });
 
 
-test("practice room provides local chart analysis, section looping and offset calibration", () => {
-  for (const key of ["dojoFile", "dojoCanvas", "dojoSpeed", "dojoMirror", "dojoStart", "dojoEnd", "dojoMetronomeStart", "dojoTap"]) {
+test("practice room provides native gameplay, chart analysis, modifiers and calibration", () => {
+  for (const key of ["dojoBrowserEngineFrame", "dojoFile", "dojoNoteCount", "dojoDuration", "dojoAverageNps", "dojoPeakNps", "dojoLaneHeatmap", "dojoSections", "dojoStart", "dojoEnd", "dojoMetronomeStart", "dojoTap"]) {
     assert.ok(html.includes('id="' + key + '"'), key + " exists");
   }
-  for (const key of ["normalizeNotes", "analyze", "togglePlayback", "lanePosition", "scheduleBeat", "pjskApOffsetV1"]) {
+  for (const key of ["normalizeNotes", "analyze", "updateRangeStatus", "scheduleBeat", "pjskApOffsetV1"]) {
     assert.ok(dojo.includes(key), key + " is implemented");
+  }
+  for (const key of ["mirror", "sudden", "hidden", "loopA", "loopB", "localAudio", "fullscreen"]) {
+    assert.ok(practiceHtml.includes('id="' + key + '"'), key + " exists in the browser player");
+  }
+  for (const key of ["ChartSession", "convertSekaiSus", "handlePointerDown", "handlePointerMove", "handlePointerUp", "state.loop", "state.localAudioFile"]) {
+    assert.ok(practice.includes(key), key + " is implemented in the native engine");
   }
 });
 
