@@ -231,6 +231,20 @@ try {
       y: rect.top + rect.height * 0.84
     };
   }, target);
+  const pointerCheck = await page.evaluate(point => {
+    const lane = window.__PJSK_TEST__.laneAt(point.x);
+    const timeMs = window.__PJSK_TEST__.chartTime();
+    return {
+      lane,
+      timeMs,
+      hasCandidate: window.__PJSK_TEST__.hasCandidate(lane, timeMs),
+      target: document.elementFromPoint(point.x, point.y)?.id || document.elementFromPoint(point.x, point.y)?.tagName,
+      settings: window.__PJSK_TEST__.settings()
+    };
+  }, point);
+  if (!pointerCheck.hasCandidate || pointerCheck.target !== "stage") {
+    throw new Error("Pointer did not target a live note: " + JSON.stringify({ target, pointerCheck }));
+  }
   const before = await page.evaluate(() => ({
     counts: window.__PJSK_TEST__.counts(),
     score: window.__PJSK_TEST__.score()
@@ -242,7 +256,16 @@ try {
   await page.waitForFunction(previous => {
     const counts = window.__PJSK_TEST__?.counts();
     return counts && counts.PERFECT + counts.GREAT + counts.GOOD + counts.BAD > previous;
-  }, successfulBefore, { timeout: 5000 });
+  }, successfulBefore, { timeout: 5000 }).catch(async error => {
+    const debug = await page.evaluate(() => ({
+      counts: window.__PJSK_TEST__?.counts(),
+      lastPointer: window.__PJSK_TEST__?.lastPointer(),
+      chartTime: window.__PJSK_TEST__?.chartTime(),
+      audioTime: window.__PJSK_TEST__?.audioTime(),
+      settings: window.__PJSK_TEST__?.settings()
+    }));
+    throw new Error("Pointer judgement did not register: " + error.message + " " + JSON.stringify(debug));
+  });
 
   const result = await page.evaluate(() => ({
     counts: window.__PJSK_TEST__.counts(),
