@@ -19,8 +19,10 @@ if (!chartProbe.ok || !/#BPM[0-9A-Z]{2}:/i.test(chartProbeText)) {
 
 
 const pageErrors = [];
+const consoleErrors = [];
 const networkFailures = [];
 const audioResponses = [];
+page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
 page.on("response", response => {
   if (response.url().includes("storage.sekai.best/sekai-") &&
       response.url().includes("/music/long/")) {
@@ -67,10 +69,18 @@ try {
     waitUntil: "domcontentloaded"
   });
   await page.waitForSelector("#region");
-  await page.waitForFunction(() => {
-    const status = document.querySelector("#status")?.textContent || "";
-    return status.includes("歌曲資料已載入") || status.includes("歌曲資料載入失敗");
-  }, null, { timeout: 90000 });
+  try {
+    await page.waitForFunction(() => {
+      const status = document.querySelector("#status")?.textContent || "";
+      return status.includes("歌曲資料已載入") || status.includes("歌曲資料載入失敗");
+    }, null, { timeout: 30000 });
+  } catch (error) {
+    const initialStatus = await page.locator("#status").textContent().catch(() => "status element missing");
+    throw new Error("Initial catalogue did not settle: " + initialStatus +
+      "\\nPage errors: " + pageErrors.join("\\n") +
+      "\\nConsole errors: " + consoleErrors.join("\\n") +
+      "\\nNetwork failures: " + networkFailures.join("\\n"));
+  }
 
   let status = await page.locator("#status").textContent();
   if (!status?.includes("歌曲資料已載入")) {
