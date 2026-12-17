@@ -575,6 +575,7 @@ async function prepareGame() {
   state.visualMap = new VisualTimeMap(document.chart.timeScaleChanges);
   state.noteById = new Map(document.chart.notes.map(note => [note.id, note]));
   state.lastSnapshot = session.snapshot();
+  syncLoopControls();
   $("#loadedTitle").textContent =
     song.title + " · " + chart.musicDifficulty.toUpperCase() + " Lv." + chart.playLevel;
   $("#start").disabled = false;
