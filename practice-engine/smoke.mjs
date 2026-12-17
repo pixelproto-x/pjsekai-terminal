@@ -20,6 +20,13 @@ if (!chartProbe.ok || !/#BPM[0-9A-Z]{2}:/i.test(chartProbeText)) {
 
 const pageErrors = [];
 const networkFailures = [];
+const audioResponses = [];
+page.on("response", response => {
+  if (response.url().includes("storage.sekai.best/sekai-") &&
+      response.url().includes("/music/long/")) {
+    audioResponses.push({ url: response.url(), status: response.status() });
+  }
+});
 await page.route(chartApiPrefix + "**", async route => {
   const request = route.request();
   if (request.method() === "OPTIONS") {
@@ -226,7 +233,15 @@ try {
     }, null, { timeout: 90000 });
     const result = await page.locator("#status").textContent();
     if (!result?.startsWith("準備完成")) {
-      throw new Error(region + " chart/audio preparation failed: " + result);
+      const diagnostics = await page.evaluate(() => ({
+        selected: window.__PJSK_TEST__?.selected(),
+        audio: window.__PJSK_TEST__?.audioDiagnostics()
+      }));
+      throw new Error(region + " chart/audio preparation failed: " + result +
+        "\nSelected: " + JSON.stringify(diagnostics.selected) +
+        "\nAudio attempts: " + JSON.stringify(diagnostics.audio) +
+        "\nAudio responses: " + JSON.stringify(audioResponses) +
+        "\nNetwork failures: " + networkFailures.join("\n"));
     }
     regionalChecks.push({
       region,
