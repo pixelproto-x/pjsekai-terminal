@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("embedded");</script>
+<title>PJSK Browser Practice Engine</title>
+<link rel="stylesheet" href="./style.css?v=20261217-browser-engine-v3">
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <a href="../index.html#dojo" class="back">← 返回練習室</a>
+    <div><span class="eyebrow">BROWSER RHYTHM ENGINE</span><h1>PJSK 實戰練習</h1></div>
+    <span class="engine-tag">LOCAL ENGINE</span>
+  </header>
+  <section class="setup">
+    <label>伺服器<select id="region"><option value="tw" selected>台服</option><option value="jp">日服</option><option value="en">國際服</option><option value="kr">韓服</option><option value="cn">簡中服</option></select></label>
+    <label class="search">搜尋歌曲<input id="search" type="search" placeholder="輸入歌曲名稱或作曲者" autocomplete="off"></label>
+    <label>歌曲<select id="song"></select></label>
+    <label>難度<select id="difficulty"></select></label>
+    <label>音源版本<select id="vocal"></select></label>
+    <button id="load" class="primary" disabled>載入歌曲與譜面</button>
+  </section>
+  <section class="play-head">
+    <div><span class="eyebrow">NOW LOADED</span><strong id="loadedTitle">尚未載入歌曲</strong></div>
+    <label class="speed">音符速度 <input id="speed" type="number" min="1" max="12" step=".1" value="7"><output id="speedValue">7.0</output></label>
+    <button id="start" disabled>開始遊玩</button>
+  </section>
+  <section class="practice-options" aria-label="練習選項">
+    <div class="toggles">
+      <label><input id="mirror" type="checkbox"> Mirror 鏡像</label>
+      <label><input id="sudden" type="checkbox"> Sudden 突現</label>
+      <label><input id="hidden" type="checkbox"> Hidden 隱藏</label>
+    </div>
+    <div class="loop-tools">
+      <strong>A–B 循環</strong>
+      <label>A <input id="loopA" type="number" min="0" step="0.1" value="0"></label>
+      <button id="setLoopA" type="button">設為 A</button>
+      <label>B <input id="loopB" type="number" min="0" step="0.1" placeholder="秒"></label>
+      <button id="setLoopB" type="button">設為 B</button>
+      <button id="loopToggle" type="button" disabled>啟用循環</button>
+      <button id="clearLoop" type="button">清除</button>
+    </div>
+    <label class="local-audio">本機音源 <input id="localAudio" type="file" accept="audio/*"></label>
+  </section>
+  <section class="stage-wrap">
+    <canvas id="stage" aria-label="音符遊玩區"></canvas>
+    <button id="fullscreen" type="button" aria-label="切換全螢幕">全螢幕</button>
+    <div class="lane-hint">點擊音符 · 長按並跟隨滑條 · FLICK 請滑動</div>
+  </section>
+  <section class="hud">
+    <div><small>SCORE</small><strong id="score">0</strong></div>
+    <div><small>COMBO</small><strong id="combo">0</strong></div>
+    <div><small>JUDGEMENT</small><strong id="judgement">READY</strong></div>
+  </section>
+  <p id="status" class="status" role="status" aria-live="polite">正在初始化…</p>
+  <section id="result" class="result" hidden><h2>遊玩結果</h2><p id="resultSummary"></p><button onclick="location.reload()">重新選曲</button></section>
+  <audio id="audio" preload="none"></audio>
+  <footer>本站原生練習引擎 · 譜面與音源依所選伺服器載入。</footer>
+</main>
+<script type="module" src="./game.mjs?v=20261217-browser-engine-v3"></script>
+</body>
+</html>

@@ -25,7 +25,8 @@ for (const theme of ["virtual-singer","leo-need","more-more-jump","vivid-bad-squ
 assert.match(html, /sekai-themes\.css/, "six-unit theme stylesheet is linked");
 assert.doesNotMatch(themes, /colorfulstage\.com|pjsekai\.sega\.jp/, "unit themes use original CSS artwork rather than embedded downloadable wallpaper assets");
 assert.match(html, /class="bottom-bar"/, "bottom navigation remains");
-assert.match(html, /grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/, "bottom navigation has one grid column for each of its eight visible tabs");
+assert.equal([...html.matchAll(/<button class="tab(?: active)?"/g)].length, 7, "bottom navigation keeps all seven visible tabs");
+assert.match(css, /\.bottom-bar\s*\{/, "bottom navigation base styling remains in the anniversary stylesheet");
 assert.match(shell, /function syncTabIndicator\(\)/, "bottom selection bubble is positioned from the active tab");
 assert.match(shell, /lowResourceSignals/, "low-resource devices are detected for adaptive rendering");
 assert.match(shell, /pjsekai:pagechange/, "page navigation notifies lazy-loaded features");
@@ -36,7 +37,7 @@ for (const moduleUrl of [
   "./song-lyrics.js?v=20261212-lyrics-timeout-fallback-v1",
   "./game-tools.js?v=20261213-review-fixes-v1",
   "./community.js?v=20261210-lazy-community-v1",
-  "./dojo.js?v=20261210-lazy-dojo-v1"
+  "./dojo.js?v=20261217-browser-engine-v2"
 ]) assert.ok(shell.includes(moduleUrl), moduleUrl + " is loaded by its page route");
 assert.match(html, /html\.low-performance[\s\S]*?backdrop-filter:\s*none !important/, "low-resource mode disables expensive glass blur effects");
 assert.match(shell, /tabIndicator\.style\.left = left \+ "px"/, "bottom selection bubble receives its horizontal position directly");
@@ -349,6 +350,6 @@ assert.match(languageModule, /wrapper\.append\(menu\)/, "all dropdown menus rema
 assert.match(languageModule, /wrapper\.append\(menu\)/, "custom select menus stay anchored inside their trigger wrappers");
 assert.ok(gameToolsJs.includes("https://storage.sekai.best/sekai-jp-assets/character/member/"), "card artwork uses the Sekai asset mirror path");
 assert.match(gameToolsJs, /fallbackTried/, "card artwork falls back to the thumbnail when the full image is unavailable");
-assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:calc\(100vw - 96px\)/, "game database page expands to the available viewport width");
+assert.match(gameToolsCss, /\.page\[data-page="game-tools"\]\.active\{width:100%;max-width:none;min-width:0/, "game database page uses the full available width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{display:grid;grid-template-columns:repeat\(auto-fit/, "card grid adapts to the expanded database width");
 assert.match(gameToolsCss, /#gameToolsRoot \.gt-cards\{[^}]*max-height:none;height:auto;overflow:visible/, "card grid uses the page scroll instead of a nested scroll area");

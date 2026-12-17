@@ -322,6 +322,49 @@ await record("practice-room-full-interaction", async () => {
     }
     window.AudioContext = FakeAudioContext;
   });
+  // The local acceptance server runs on 127.0.0.1, while the chart Worker intentionally
+  // allows the deployed GitHub Pages origin. Proxy Worker requests from Node using that
+  // production Origin, then relax CORS only on the local test response. The separate
+  // Practice Engine Validation job checks the real Worker's production CORS header.
+  await page.route("https://pjsekai-player-api.a0983439343.workers.dev/**", async route => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-headers": "*"
+        }
+      });
+    }
+    try {
+      const headers = { ...request.headers(), origin: "https://pixelproto-x.github.io" };
+      delete headers.host;
+      delete headers["content-length"];
+      const upstream = await fetch(request.url(), {
+        method: request.method(),
+        headers,
+        body: ["GET", "HEAD"].includes(request.method()) ? undefined : request.postDataBuffer(),
+        signal: AbortSignal.timeout(30000)
+      });
+      const responseHeaders = {};
+      for (const key of ["content-type", "cache-control", "etag"]) {
+        const value = upstream.headers.get(key);
+        if (value) responseHeaders[key] = value;
+      }
+      responseHeaders["access-control-allow-origin"] = "*";
+      responseHeaders["access-control-allow-methods"] = "GET, POST, OPTIONS";
+      responseHeaders["access-control-allow-headers"] = "*";
+      return route.fulfill({
+        status: upstream.status,
+        headers: responseHeaders,
+        body: Buffer.from(await upstream.arrayBuffer())
+      });
+    } catch (error) {
+      return route.abort("failed");
+    }
+  });
   await page.goto(base + "/#dojo", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#dojoFile");
   await page.locator("#dojoFile").setInputFiles({
@@ -342,16 +385,20 @@ await record("practice-room-full-interaction", async () => {
   };
   assert.equal(analysis.lanes, 12);
   assert.ok(analysis.sections > 0);
-  await selectStyledOption(page, "#dojoSpeed", "1.5");
-  await page.locator("#dojoMirror").check();
-  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem("pjskDojoSettingsV1")));
+  const engine = page.frameLocator("#dojoBrowserEngineFrame");
+  await engine.locator("#speed").fill("1.5");
+  await engine.locator("#mirror").check();
+  const settings = await engine.locator("body").evaluate(() => JSON.parse(localStorage.getItem("pjskDojoSettingsV1") || "null"));
+  assert.ok(settings, "practice engine persists settings in its own storage");
   assert.equal(settings.speed, "1.5");
   assert.equal(settings.mirror, true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForSelector("#dojoFile");
-  const restoredSettings = await page.evaluate(() => ({
-    speed: document.querySelector("#dojoSpeed").value,
-    mirror: document.querySelector("#dojoMirror").checked
+  const restoredEngine = page.frameLocator("#dojoBrowserEngineFrame");
+  await restoredEngine.locator("#speed").waitFor({ state: "visible", timeout: 30000 });
+  const restoredSettings = await restoredEngine.locator("body").evaluate(body => ({
+    speed: body.querySelector("#speed").value,
+    mirror: body.querySelector("#mirror").checked
   }));
   assert.deepEqual(restoredSettings, { speed: "1.5", mirror: true });
   await page.locator("#dojoFile").setInputFiles({
@@ -367,13 +414,47 @@ await record("practice-room-full-interaction", async () => {
   await page.locator("#dojoStart").fill("1");
   await page.locator("#dojoEnd").fill("0.5");
   await page.locator("#dojoApplyRange").click();
-  const invalidRange = await page.locator("#dojoStatus").innerText();
-  assert.match(invalidRange, /結束時間必須大於開始時間/);
+  const invalidRange = await page.locator("#dojoRangeStatus").innerText();
+  assert.match(invalidRange, /區段 B 必須大於區段 A/);
   await page.locator("#dojoSections .dojo-section").first().click();
-  await page.locator("#dojoPlay").click();
-  await page.waitForFunction(() => document.querySelector("#dojoPlay")?.textContent === "暫停練習").catch(error => { throw new Error("playback start: " + error.message); });
-  await page.locator("#dojoPlay").click();
-  await page.locator("#dojoStop").click();
+  const liveEngine = page.frameLocator("#dojoBrowserEngineFrame");
+  await page.waitForFunction(() => {
+    const frame = document.querySelector("#dojoBrowserEngineFrame");
+    const value = frame?.contentDocument?.querySelector("#status")?.textContent || "";
+    return value.startsWith("歌曲資料已載入") || value.includes("歌曲資料載入失敗");
+  }, null, { timeout: 90000 });
+  const songValues = await liveEngine.locator("#song option").evaluateAll(options =>
+    options.map(option => option.value).filter(Boolean)
+  );
+  let playableSong = false;
+  for (const value of songValues) {
+    await liveEngine.locator("#song").selectOption(value);
+    const choices = await liveEngine.locator("#difficulty option").count();
+    const vocals = await liveEngine.locator("#vocal option").count();
+    if (choices > 0 && vocals > 0) {
+      playableSong = true;
+      break;
+    }
+  }
+  assert.ok(playableSong, "embedded practice engine exposes a playable song");
+  await liveEngine.locator("#load").click();
+  await page.waitForFunction(() => {
+    const frame = document.querySelector("#dojoBrowserEngineFrame");
+    const value = frame?.contentDocument?.querySelector("#status")?.textContent || "";
+    return value.startsWith("準備完成") || value.startsWith("準備失敗：");
+  }, null, { timeout: 90000 });
+  const enginePreparation = await liveEngine.locator("#status").innerText();
+  assert.match(enginePreparation, /準備完成/);
+  await liveEngine.locator("#start").click();
+  await page.waitForFunction(() => {
+    const frame = document.querySelector("#dojoBrowserEngineFrame");
+    return frame?.contentDocument?.querySelector("#audio")?.paused === false;
+  }, null, { timeout: 10000 });
+  await liveEngine.locator("#start").click();
+  await page.waitForFunction(() => {
+    const frame = document.querySelector("#dojoBrowserEngineFrame");
+    return frame?.contentDocument?.querySelector("#audio")?.paused === true;
+  }, null, { timeout: 10000 });
   await page.locator("#dojoMetronomeStart").click();
   await page.waitForFunction(() => document.querySelector("#dojoTap")?.disabled === false).catch(error => { throw new Error("metronome enables tap: " + error.message); });
   await page.waitForFunction(() => window.__beepCount >= 1, null, { timeout: 3000 }).catch(error => { throw new Error("first metronome beep: " + error.message); });
@@ -410,7 +491,7 @@ await record("practice-room-full-interaction", async () => {
   const countdown = await page.locator("#epStaminaCountdown").innerText();
   assert.match(countdown, /已到達設定的自然回復時間/);
   await page.close();
-  return { analysis, settings, restoredSettings, invalidRange, offset, beeps, epModes, ep, countdown };
+  return { analysis, settings, restoredSettings, invalidRange, enginePreparation, offset, beeps, epModes, ep, countdown };
 });
 
 await record("language-auto-detection-and-manual-switch", async () => {

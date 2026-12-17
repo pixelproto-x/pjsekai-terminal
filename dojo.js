@@ -87,7 +87,7 @@ function updateRangeStatus() {
   const output=$("#dojoRangeStatus");
   if(!output)return;
   if(start<0||end<=start){output.textContent="區段 B 必須大於區段 A。";return;}
-  output.textContent="已標記 A "+start.toFixed(1)+" 秒 → B "+end.toFixed(1)+" 秒。可在 Sonolus Watch Mode 依此時間定位。";
+  output.textContent="已標記 A "+start.toFixed(1)+" 秒 → B "+end.toFixed(1)+" 秒。此區段僅供分析參考，目前不會自動跳轉播放位置。";
 }
 $("#dojoSections")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-start]");if(!button)return;
@@ -109,8 +109,8 @@ $("#dojoCopyRange")?.addEventListener("click",async()=>{
   try{await navigator.clipboard.writeText(text);$("#dojoRangeStatus").textContent="已複製："+text;}
   catch{$("#dojoRangeStatus").textContent=text+"（此瀏覽器不允許自動複製，請手動選取。）";}
 });
-$("#dojoReloadSonolus")?.addEventListener("click",()=>{
-  const frame=$("#dojoSonolusFrame");if(frame)frame.src=frame.src;
+$("#dojoReloadBrowserEngine")?.addEventListener("click",()=>{
+  const frame=$("#dojoBrowserEngineFrame");if(frame)frame.src=frame.src;
 });
 
 function scheduleBeat(time) {
@@ -164,7 +164,7 @@ function renderSavedOffset(){
 }
 $("#dojoUseOffset")?.addEventListener("click",()=>{
   const saved=read(OFFSET_KEY,null);
-  $("#dojoOffsetResult").textContent=saved?"上次結果："+Number(saved.medianMs).toFixed(1)+" ms（"+new Date(saved.measuredAt).toLocaleString()+"）。請手動套用到 Sonolus。":"尚未完成節拍校準。";
+  $("#dojoOffsetResult").textContent=saved?"上次結果："+Number(saved.medianMs).toFixed(1)+" ms（"+new Date(saved.measuredAt).toLocaleString()+"）。校準結果僅供參考，不會自動改變判定時間。":"尚未完成節拍校準。";
 });
 renderSavedOffset();
 

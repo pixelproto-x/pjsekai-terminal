@@ -36,7 +36,7 @@
 <link rel="stylesheet" href="player-workspace.css?v=20261208-player-workspace-style-audit-v2">
 <link rel="stylesheet" href="game-tools.css?v=20261206-play-history-v2">
 <link rel="stylesheet" href="community.css?v=20261205-community-v1">
-<link rel="stylesheet" href="dojo.css?v=20261215-sonolus-practice-studio-v1">
+<link rel="stylesheet" href="dojo.css?v=20261216-cassiopeia-browser-engine-v1">
 <link rel="stylesheet" href="responsive-layout.css?v=20261208-mobile-navigation-theme-parity-v2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -766,7 +766,7 @@ button{
 @media(max-width:900px){.strategy-grid{grid-template-columns:1fr}.strategy-result-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.strategy-fields,.strategy-fields.three{grid-template-columns:1fr}.strategy-result-grid{grid-template-columns:repeat(2,1fr)}.material-row{grid-template-columns:1.3fr repeat(3,1fr);gap:4px}}
 
 
-.dojo-sonolus-frame{clip-path:polygon(1.6% 0,98.9% 0,100% 1.8%,98.5% 100%,1.2% 100%,0 98.4%,0 1.8%);background:#020617}.dojo-sonolus-frame iframe{min-width:100%;min-height:100%}@media(max-width:900px){.dojo-sonolus-frame{border-radius:16px!important}}
+.dojo-browser-engine-frame{clip-path:polygon(1.6% 0,98.9% 0,100% 1.8%,98.5% 100%,1.2% 100%,0 98.4%,0 1.8%);background:#020617}.dojo-browser-engine-frame iframe{min-width:100%;min-height:100%}@media(max-width:900px){.dojo-browser-engine-frame{border-radius:16px!important}}
 .google-account-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:190px}.google-account-wrap small{font-size:9px;color:var(--muted);max-width:220px;text-align:right;line-height:1.3}#googleAccountButton{min-height:40px}#googleAccountButton>div{max-width:100%}@media(max-width:640px){.topbar{flex-wrap:wrap}.google-account-wrap{margin-left:auto;min-width:0}.google-account-wrap small{max-width:170px}}
 
 /* Adaptive low-resource rendering: reduce expensive blur without disabling interaction motion.
@@ -1211,56 +1211,52 @@ html.low-performance .bottom-bar .tab-indicator{
   <section class="page" data-page="dojo">
     <div class="page-head">
       <div>
-        <div class="sekai-chip">SONOLUS PRACTICE STUDIO</div>
+        <div class="sekai-chip">BROWSER RHYTHM PRACTICE</div>
         <h1 class="page-title">練習室</h1>
-        <p class="page-subtitle">以 Sonolus 作為實戰引擎，搭配譜面分析、區段標記與個人節奏校準。</p>
+        <p class="page-subtitle">直接在本站遊玩 Project SEKAI 五服歌曲，搭配譜面分析與個人節奏校準。</p>
       </div>
       <button class="back-btn" data-go="home" type="button">回到首頁</button>
     </div>
 
     <div class="dojo-workspace">
-      <section class="dojo-stage-card" aria-label="Sonolus 實戰練習區">
+      <section class="dojo-stage-card" aria-label="瀏覽器原生 Project SEKAI 練習區">
         <div class="dojo-stage-heading">
           <div>
-            <span class="dojo-eyebrow">LIVE PRACTICE ENGINE</span>
-            <h2>實戰練習場</h2>
-            <p>直接使用 Sonolus Web 遊玩支援的譜面與引擎，不使用本站自製音符播放引擎。</p>
+            <span class="dojo-eyebrow">BROWSER NATIVE ENGINE</span>
+            <h2>Project SEKAI 實戰練習場</h2>
+            <p>直接在本站載入五服歌曲、對應 SUS 譜面與官方音源，不再跳轉外部遊戲網站。</p>
           </div>
-          <span class="dojo-live-state"><i></i> SONOLUS WEB</span>
+          <span class="dojo-live-state"><i></i> BROWSER ENGINE</span>
         </div>
-        <div class="dojo-sonolus-frame">
-          <iframe id="dojoSonolusFrame" src="https://sonolus.com/web/" title="Sonolus Web 實戰練習" allow="autoplay; fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <div class="dojo-browser-engine-frame">
+          <iframe id="dojoBrowserEngineFrame" src="./practice-engine/?embed=1&amp;v=20261217-browser-engine-v3" title="Project SEKAI 瀏覽器練習引擎" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
           <div class="dojo-frame-fallback">
             <strong>如果練習畫面沒有載入</strong>
-            <span>部分瀏覽器或網站安全政策可能限制外部網頁嵌入，可改用獨立頁面開啟。</span>
-            <a href="https://sonolus.com/web/" target="_blank" rel="noopener noreferrer">在新分頁開啟 Sonolus Web ↗</a>
+            <span>可直接開啟獨立練習頁面。</span>
+            <a href="./practice-engine/" target="_blank" rel="noopener noreferrer">在新分頁開啟練習室 ↗</a>
           </div>
         </div>
         <div class="dojo-stage-actions">
-          <span>實際譜面、判定與遊玩設定由 Sonolus 引擎負責。</span>
-          <button id="dojoReloadSonolus" type="button">重新載入練習場</button>
+          <span>判定、連擊與分數由 Cassiopeia 核心處理；譜面與音源依所選伺服器載入。</span>
+          <button id="dojoReloadBrowserEngine" type="button">重新載入練習場</button>
         </div>
       </section>
 
       <aside class="dojo-side-stack">
         <section class="dojo-info-card dojo-setup-card">
-          <div class="dojo-card-heading"><span class="dojo-card-icon">01</span><div><span class="dojo-eyebrow">SETUP GUIDE</span><h2>練習設定</h2></div></div>
-          <div class="dojo-difficulty-list" aria-label="支援難度">
-            <span>Easy</span><span>Normal</span><span>Hard</span><span>Expert</span><span>Master</span><span>Append</span>
-          </div>
+          <div class="dojo-card-heading"><span class="dojo-card-icon">01</span><div><span class="dojo-eyebrow">ENGINE FEATURES</span><h2>支援內容</h2></div></div>
           <div class="dojo-setting-list">
-            <div><strong>Note Speed</strong><span>1.0–12.0 · 每次 0.1</span></div>
-            <div><strong>視覺模式</strong><span>Mirror / Sudden / Hidden</span></div>
-            <div><strong>練習區段</strong><span>A–B Section Loop</span></div>
-            <div><strong>同步校準</strong><span>AP Offset / Audio-Visual Offset</span></div>
+            <div><strong>伺服器</strong><span>日服／台服／國際服／韓服／簡中服</span></div>
+            <div><strong>音符種類</strong><span>TAP／FLICK／TRACE／SLIDE</span></div>
+            <div><strong>操作方式</strong><span>滑鼠、觸控與多點觸控</span></div>
+            <div><strong>遊玩結果</strong><span>分數、連擊與判定統計</span></div>
           </div>
-          <p class="dojo-hint">這些是練習目標設定。實際遊戲選項請在 Sonolus 關卡的 Configuration／引擎設定內調整；本站不會假裝能跨網域直接控制 iframe。</p>
+          <p class="dojo-hint">選擇伺服器、歌曲、難度與音源，載入後即可遊玩。播放器支援 Mirror、Sudden、Hidden、A–B 循環、本機音源與全螢幕。</p>
         </section>
-
         <section class="dojo-info-card dojo-server-card">
-          <div class="dojo-card-heading"><span class="dojo-card-icon">02</span><div><span class="dojo-eyebrow">SERVER ACCESS</span><h2>備用開啟方式</h2></div></div>
-          <p>若主要 Web 入口無法在目前瀏覽器嵌入，可嘗試另一個 Sonolus Web 入口。</p>
-          <a class="dojo-server-link" href="https://sonolus.sevenc7c.com" target="_blank" rel="noopener noreferrer">開啟備用 Sonolus Web ↗</a>
+          <div class="dojo-card-heading"><span class="dojo-card-icon">02</span><div><span class="dojo-eyebrow">PLAY GUIDE</span><h2>操作方式</h2></div></div>
+          <p>點擊 TAP；長按並跟隨 SLIDE；對 FLICK 滑動；TRACE 與長按路徑會依觸控位置判定。手機可使用多指同時操作。</p>
+          <a class="dojo-server-link" href="./practice-engine/" target="_blank" rel="noopener noreferrer">獨立開啟練習室 ↗</a>
         </section>
       </aside>
     </div>
@@ -1286,12 +1282,12 @@ html.low-performance .bottom-bar .tab-indicator{
           <button id="dojoApplyRange" type="button">套用 A–B 標記</button>
           <button id="dojoCopyRange" type="button" class="dojo-secondary-button">複製區段時間</button>
         </div>
-        <p id="dojoRangeStatus" class="dojo-hint" aria-live="polite">選取區段後，可將 A–B 時間帶到 Sonolus 的 Watch Mode／進度列手動定位；不會跨網域自動操作 Sonolus。</p>
+        <p id="dojoRangeStatus" class="dojo-hint" aria-live="polite">選取區段後可記錄時間範圍，供練習分析參考；目前不會自動跳轉播放位置。</p>
       </section>
 
       <section class="dojo-info-card dojo-offset-card">
         <div class="dojo-card-heading"><span class="dojo-card-icon">04</span><div><span class="dojo-eyebrow">TIMING CALIBRATION</span><h2>AP Offset 校準</h2></div></div>
-        <p>跟隨節拍聲點擊 16 次，估算個人點擊偏早或偏晚的程度。結果只儲存在本機，供你手動調整 Sonolus 的同步設定。</p>
+        <p>跟隨節拍聲點擊 16 次，估算個人點擊偏早或偏晚的程度。結果只儲存在本機，供你參考；目前不會自動改變遊戲判定時間。</p>
         <label class="dojo-bpm-field">節拍速度 BPM<input id="dojoBpm" type="number" min="40" max="240" value="120"></label>
         <button id="dojoMetronomeStart" class="dojo-primary-button" type="button">開始節拍校準</button>
         <button id="dojoTap" type="button" disabled>跟著節拍點擊</button>
