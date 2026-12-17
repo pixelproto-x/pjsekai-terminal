@@ -151,6 +151,11 @@ try {
   if (!optionState.mirror || !optionState.sudden || !optionState.hidden || optionState.speed !== 8.5) {
     throw new Error("Mirror/Sudden/Hidden/speed controls failed: " + JSON.stringify(optionState));
   }
+  const storedSettings = await page.evaluate(() => window.__PJSK_TEST__.storage());
+  const storedValue = storedSettings.value ? JSON.parse(storedSettings.value) : null;
+  if (!storedValue || storedValue.speed !== "8.5" || storedValue.mirror !== true) {
+    throw new Error("Practice settings did not persist: " + JSON.stringify({ storedSettings, storedValue }));
+  }
   await page.uncheck("#mirror");
   await page.uncheck("#sudden");
   await page.uncheck("#hidden");
