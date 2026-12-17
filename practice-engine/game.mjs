@@ -74,6 +74,7 @@ const state = {
   visualMap: null,
   noteById: new Map(),
   running: false,
+  paused: false,
   speed: clamp(Number(savedSettings.speed) || 7, 1, 12),
   counts: { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 },
   pointers: new Map(),
@@ -370,6 +371,7 @@ function finishGame() {
   state.lastSnapshot = snapshot;
   updateHud(snapshot);
   state.running = false;
+  state.paused = false;
   cancelAnimationFrame(state.raf);
   audio.pause();
   $("#result").hidden = false;
@@ -382,10 +384,13 @@ function finishGame() {
     " · BAD " + state.counts.BAD +
     " · MISS " + state.counts.MISS;
   $("#start").disabled = false;
+  $("#start").textContent = "重新遊玩";
   status("演奏完成");
 }
 
 function resetGame() {
+  state.paused = false;
+  $("#start").textContent = "開始遊玩";
   state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
   state.pointers.clear();
   state.feedback = "";
@@ -619,16 +624,29 @@ async function prepareGame() {
   $("#loadedTitle").textContent =
     song.title + " · " + chart.musicDifficulty.toUpperCase() + " Lv." + chart.playLevel;
   $("#start").disabled = false;
+  $("#start").textContent = "開始遊玩";
   status("準備完成：" + playable.length + " 個判定音符，" + (state.localAudioFile ? "本機音源" : "官方音源") + "已載入");
   resetGame();
 }
 
 async function startGame() {
   if (!state.session) return;
-  resetGame();
+  if (state.running) {
+    state.running = false;
+    state.paused = true;
+    cancelAnimationFrame(state.raf);
+    audio.pause();
+    $("#start").disabled = false;
+    $("#start").textContent = "繼續遊玩";
+    status("已暫停");
+    return;
+  }
+  if (!state.paused) resetGame();
   await audio.play();
   state.running = true;
-  $("#start").disabled = true;
+  state.paused = false;
+  $("#start").disabled = false;
+  $("#start").textContent = "暫停遊玩";
   status("遊玩中 · Cassiopeia 判定核心");
   state.raf = requestAnimationFrame(frame);
 }
