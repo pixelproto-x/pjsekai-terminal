@@ -371,8 +371,8 @@ await record("practice-room-full-interaction", async () => {
   await page.locator("#dojoStart").fill("1");
   await page.locator("#dojoEnd").fill("0.5");
   await page.locator("#dojoApplyRange").click();
-  const invalidRange = await page.locator("#dojoStatus").innerText();
-  assert.match(invalidRange, /結束時間必須大於開始時間/);
+  const invalidRange = await page.locator("#dojoRangeStatus").innerText();
+  assert.match(invalidRange, /區段 B 必須大於區段 A/);
   await page.locator("#dojoSections .dojo-section").first().click();
   await page.locator("#dojoPlay").click();
   await page.waitForFunction(() => document.querySelector("#dojoPlay")?.textContent === "暫停練習").catch(error => { throw new Error("playback start: " + error.message); });
