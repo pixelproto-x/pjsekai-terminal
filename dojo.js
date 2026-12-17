@@ -87,7 +87,7 @@ function updateRangeStatus() {
   const output=$("#dojoRangeStatus");
   if(!output)return;
   if(start<0||end<=start){output.textContent="區段 B 必須大於區段 A。";return;}
-  output.textContent="已標記 A "+start.toFixed(1)+" 秒 → B "+end.toFixed(1)+" 秒。可在 播放器時間目前不會自動跳轉 依此時間定位。";
+  output.textContent="已標記 A "+start.toFixed(1)+" 秒 → B "+end.toFixed(1)+" 秒。此區段僅供分析參考，目前不會自動跳轉播放位置。";
 }
 $("#dojoSections")?.addEventListener("click",event=>{
   const button=event.target.closest("[data-start]");if(!button)return;
