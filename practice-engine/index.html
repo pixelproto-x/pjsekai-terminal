@@ -25,8 +25,26 @@
   </section>
   <section class="play-head">
     <div><span class="eyebrow">NOW LOADED</span><strong id="loadedTitle">尚未載入歌曲</strong></div>
-    <label class="speed">音符速度 <input id="speed" type="range" min="1" max="12" step=".1" value="7"><output id="speedValue">7.0</output></label>
+    <label class="speed">音符速度 <input id="speed" type="number" min="1" max="12" step=".1" value="7"><output id="speedValue">7.0</output></label>
     <button id="start" disabled>開始遊玩</button>
+    <button id="fullscreen" type="button">全螢幕</button>
+  </section>
+  <section class="practice-options" aria-label="練習選項">
+    <div class="toggles">
+      <label><input id="mirror" type="checkbox"> Mirror 鏡像</label>
+      <label><input id="sudden" type="checkbox"> Sudden 突現</label>
+      <label><input id="hidden" type="checkbox"> Hidden 隱藏</label>
+    </div>
+    <div class="loop-tools">
+      <strong>A–B 循環</strong>
+      <label>A <input id="loopA" type="number" min="0" step="0.1" value="0"></label>
+      <button id="setLoopA" type="button">設為 A</button>
+      <label>B <input id="loopB" type="number" min="0" step="0.1" placeholder="秒"></label>
+      <button id="setLoopB" type="button">設為 B</button>
+      <button id="loopToggle" type="button" disabled>啟用循環</button>
+      <button id="clearLoop" type="button">清除</button>
+    </div>
+    <label class="local-audio">本機音源 <input id="localAudio" type="file" accept="audio/*"></label>
   </section>
   <section class="stage-wrap">
     <canvas id="stage" aria-label="音符遊玩區"></canvas>
