@@ -228,23 +228,18 @@ try {
     return audio && !audio.paused;
   }, null, { timeout: 10000 });
 
-  const mediaTime = Math.max(0, (target.timeMs + prepared.offset - 25) / 1000);
-  await page.evaluate(value => {
+  const mediaTime = Math.max(0, (target.timeMs + prepared.offset - 40) / 1000);
+  await page.evaluate(async value => {
     const audio = document.querySelector("#audio");
+    audio.playbackRate = 0.1;
     audio.currentTime = value;
-    audio.pause();
+    if (audio.paused) await audio.play();
   }, mediaTime);
-  await page.waitForFunction(value =>
-    Math.abs(document.querySelector("#audio").currentTime - value) < 0.05,
-    mediaTime, { timeout: 5000 }
+  await page.waitForFunction(({ timeMs, offset }) =>
+    document.querySelector("#audio").currentTime * 1000 - offset >= timeMs - 35,
+    { timeMs: target.timeMs, offset: prepared.offset }, { timeout: 5000 }
   );
 
-  await page.evaluate(() => {
-    const rect = document.querySelector("#stage").getBoundingClientRect();
-    const hitLineY = rect.top + rect.height * 0.84;
-    const scroller = document.scrollingElement || document.documentElement;
-    scroller.scrollTop += hitLineY - window.innerHeight * 0.72;
-  });
   await page.evaluate(() => {
     const rect = document.querySelector("#stage").getBoundingClientRect();
     const hitLineY = rect.top + rect.height * 0.84;
@@ -320,6 +315,7 @@ try {
   await page.waitForFunction(() => window.__PJSK_TEST__?.pointerCount() === 0, null, { timeout: 3000 });
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await cdp.detach();
+  await page.evaluate(() => window.__PJSK_TEST__.stop());
 
   const regionalChecks = [];
   for (const region of ["tw", "en", "kr", "cn", "jp"]) {
