@@ -275,7 +275,7 @@ try {
   // Verify the live publishedAt -> sdvx.in ordinal mapping and real image layers,
   // independently of the mocked fallback exercised above.
   const livePage = await context.newPage();
-  const liveCatalogueResponse = await livePage.request.get("https://sekai-master-db-diff.github.io/sekai-master-db-diff/musics.json");
+  const liveCatalogueResponse = await livePage.request.get("https://sekai-world.github.io/sekai-master-db-diff/musics.json");
   assert.equal(liveCatalogueResponse.status(), 200, "live JP music catalogue must be reachable");
   const liveMusics = await liveCatalogueResponse.json();
   const orderedLiveMusics = liveMusics.map((music, originalIndex) => ({ music, originalIndex }));
