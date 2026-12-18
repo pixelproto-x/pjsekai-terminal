@@ -266,9 +266,9 @@ try {
   assert.equal(sdvxDiagnostic.width, 400);
   assert.equal(sdvxDiagnostic.height, 600);
   assert.deepEqual(sdvxDiagnostic.assets, [
-    "/prsk/bg/0001bg.png",
-    "/prsk/obj/data0001exp.png",
-    "/prsk/bg/0001bar.png"
+    "/prsk/bg/0001bg.webp",
+    "/prsk/obj/data0001exp.webp",
+    "/prsk/bg/0001bar.webp"
   ], "sdvx.in fallback must request the exact four-digit song ID and selected difficulty");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
 
@@ -286,9 +286,9 @@ try {
     return String(left ?? "").localeCompare(String(right ?? "")) || a.originalIndex - b.originalIndex;
   });
   const imageUrls = [
-    "https://sdvx.in/prsk/bg/0071bg.png",
-    "https://sdvx.in/prsk/obj/data0071mst.png",
-    "https://sdvx.in/prsk/bg/0071bar.png"
+    "https://sdvx.in/prsk/bg/0071bg.webp",
+    "https://sdvx.in/prsk/obj/data0071mst.webp",
+    "https://sdvx.in/prsk/bg/0071bar.webp"
   ];
   const imageProbes = await Promise.all(imageUrls.map(async url => {
     const plain = await livePage.request.get(url);
@@ -333,6 +333,15 @@ try {
     viewer: viewerDiagnostic
   };
   assert.equal(liveSdvx.song, "霽れを待つ", "the 71st publishedAt-ordered JP song must match sdvx.in viewer ID 0071");
+  assert.ok(liveSdvx.imageProbes.every(probe => probe.plainStatus === 200 && probe.plainType?.includes("image/webp")),
+    "sdvx.in direct chart layer URLs must return real WebP images, not HTML error pages");
+  const chartLayers = liveSdvx.viewer.images.filter(image =>
+    image.src.includes("/prsk/bg/0071bg.webp") ||
+    image.src.includes("/prsk/bg/0071bar.webp") ||
+    image.src.includes("/prsk/obj/data0071mst.webp"));
+  assert.equal(chartLayers.length, 3, "the live viewer must load all three expected WebP chart layers");
+  assert.ok(chartLayers.every(image => image.complete && image.width === 4240 && image.height === 1584),
+    "all live chart layers must decode at 4240×1584");
   console.log("LIVE SDVX SOURCE CHECK", JSON.stringify(liveSdvx));
   await viewerPage.close();
   await livePage.close();
