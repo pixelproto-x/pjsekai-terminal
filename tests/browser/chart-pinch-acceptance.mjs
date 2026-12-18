@@ -239,7 +239,12 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.querySelector(".song-chart-modal")?.hidden === true);
   forceSdvxFallback = true;
-  await page.selectOption("#songRegion", "jp");
+  await page.evaluate(() => {
+    const region = document.querySelector("#songRegion");
+    region.value = "jp";
+    region.dispatchEvent(new Event("input", { bubbles: true }));
+    region.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
   await page.locator('#songList [data-action="chart"]').first().click();
   await page.waitForFunction(() => {
