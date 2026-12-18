@@ -275,18 +275,17 @@ try {
   // Verify the live publishedAt -> sdvx.in ordinal mapping and real image layers,
   // independently of the mocked fallback exercised above.
   const livePage = await context.newPage();
+  const liveCatalogueResponse = await livePage.request.get("https://sekai-master-db-diff.github.io/sekai-master-db-diff/musics.json");
+  assert.equal(liveCatalogueResponse.status(), 200, "live JP music catalogue must be reachable");
+  const liveMusics = await liveCatalogueResponse.json();
+  const orderedLiveMusics = liveMusics.map((music, originalIndex) => ({ music, originalIndex }));
+  orderedLiveMusics.sort((a, b) => {
+    const left = a.music?.publishedAt;
+    const right = b.music?.publishedAt;
+    if (typeof left === "number" && typeof right === "number" && left !== right) return left - right;
+    return String(left ?? "").localeCompare(String(right ?? "")) || a.originalIndex - b.originalIndex;
+  });
   const liveSdvx = await livePage.evaluate(async () => {
-    const response = await fetch("https://sekai-master-db-diff.github.io/sekai-master-db-diff/musics.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("Live JP music catalogue HTTP " + response.status);
-    const musics = await response.json();
-    const ordered = musics.map((music, originalIndex) => ({ music, originalIndex }));
-    ordered.sort((a, b) => {
-      const left = a.music?.publishedAt;
-      const right = b.music?.publishedAt;
-      if (typeof left === "number" && typeof right === "number" && left !== right) return left - right;
-      return String(left ?? "").localeCompare(String(right ?? "")) || a.originalIndex - b.originalIndex;
-    });
-    const ordinalSong = ordered[70]?.music;
     const urls = [
       "https://sdvx.in/prsk/bg/0071bg.png",
       "https://sdvx.in/prsk/obj/data0071mst.png",
@@ -298,8 +297,10 @@ try {
       image.onerror = () => reject(new Error("Live sdvx.in image failed: " + url));
       image.src = url;
     })));
-    return { song: ordinalSong?.title, songId: ordinalSong?.id, images };
+    return { images };
   });
+  liveSdvx.song = orderedLiveMusics[70]?.music?.title;
+  liveSdvx.songId = orderedLiveMusics[70]?.music?.id;
   assert.equal(liveSdvx.song, "霽れを待つ", "the 71st publishedAt-ordered JP song must match sdvx.in viewer ID 0071");
   assert.ok(liveSdvx.images.every(image => image.width > 0 && image.height > 0), "all live sdvx.in chart layers must load");
   assert.equal(new Set(liveSdvx.images.map(image => image.width + "x" + image.height)).size, 1, "live sdvx.in image layers must have matching dimensions");
