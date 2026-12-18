@@ -234,6 +234,92 @@ async function fetchChartSvg(musicId, difficulty) {
   return svgText;
 }
 
+const SDVX_MUSIC_LIST_URL = "https://sekai-master-db-diff.github.io/sekai-master-db-diff/musics.json";
+const SDVX_DIFFICULTY_CODES = {
+  easy: "ez", normal: "nm", hard: "hd", expert: "exp", master: "mst", append: "apd"
+};
+let sdvxMusicOrdinalPromise = null;
+
+// This is the same publishedAt-order mapping used by established PJSK chart-preview
+// tooling: sort the JP master music list, then use the 1-based position as sdvx.in's ID.
+async function getSdvxMusicOrdinal(jpMusicId) {
+  if (!sdvxMusicOrdinalPromise) {
+    sdvxMusicOrdinalPromise = fetch(SDVX_MUSIC_LIST_URL, {
+      cache: "force-cache",
+      signal: createTimeoutSignal(20000)
+    }).then(response => {
+      if (!response.ok) throw new Error("sdvx.in 歌曲對照資料載入失敗（HTTP " + response.status + "）");
+      return response.json();
+    }).then(musics => {
+      if (!Array.isArray(musics) || !musics.length) throw new Error("日服歌曲清單格式不正確");
+      const ordered = musics.map((music, originalIndex) => ({ music, originalIndex }));
+      ordered.sort((a, b) => {
+        const left = Number(a.music?.publishedAt);
+        const right = Number(b.music?.publishedAt);
+        if (Number.isFinite(left) && Number.isFinite(right) && left !== right) return left - right;
+        return a.originalIndex - b.originalIndex;
+      });
+      const byMusicId = new Map();
+      ordered.forEach(({ music }, index) => {
+        const id = Number(music?.id);
+        if (Number.isSafeInteger(id) && id > 0) byMusicId.set(id, index + 1);
+      });
+      return byMusicId;
+    }).catch(error => {
+      sdvxMusicOrdinalPromise = null;
+      throw error;
+    });
+  }
+  const ordinalByMusicId = await sdvxMusicOrdinalPromise;
+  const ordinal = ordinalByMusicId.get(Number(jpMusicId));
+  if (!Number.isSafeInteger(ordinal) || ordinal <= 0) {
+    throw new Error("找不到這首歌對應的 sdvx.in 譜面編號");
+  }
+  return ordinal;
+}
+
+async function mountSdvxChart(jpMusicId, difficulty, target, requestId) {
+  const difficultyCode = SDVX_DIFFICULTY_CODES[difficulty];
+  if (!difficultyCode) throw new Error("sdvx.in 不支援這個譜面難度");
+  const ordinal = await getSdvxMusicOrdinal(jpMusicId);
+  if (requestId !== chartRenderRequest) return false;
+  const fileId = String(ordinal).padStart(3, "0");
+  const base = "https://sdvx.in/prsk/";
+  const urls = [
+    base + "bg/" + fileId + "bg.png",
+    base + "obj/data" + fileId + difficultyCode + ".png",
+    base + "bg/" + fileId + "bar.png"
+  ];
+  const layers = await Promise.all(urls.map(url => new Promise((resolve, reject) => {
+    const image = new Image();
+    image.alt = "";
+    image.draggable = false;
+    image.decoding = "async";
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("sdvx.in 沒有提供這首歌的 " + difficultyNames[difficulty] + " 譜面圖"));
+    image.src = url;
+  })));
+  if (requestId !== chartRenderRequest) return false;
+  const width = layers[0].naturalWidth;
+  const height = layers[0].naturalHeight;
+  if (!width || !height || layers.some(image => image.naturalWidth !== width || image.naturalHeight !== height)) {
+    throw new Error("sdvx.in 譜面圖層尺寸不一致，無法正確合成");
+  }
+  const stack = document.createElement("div");
+  stack.className = "song-chart-image song-chart-sdvx-stack";
+  stack.dataset.chartWidth = String(width);
+  stack.dataset.chartHeight = String(height);
+  stack.dataset.chartRenderMode = "sdvx-in-raster-fallback";
+  stack.style.cssText = "position:absolute;left:0;top:0;width:" + width + "px;height:" + height + "px;transform-origin:0 0;will-change:transform;overflow:hidden;background:#fff;";
+  layers.forEach(image => {
+    image.style.cssText = "position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:fill;pointer-events:none;";
+    stack.append(image);
+  });
+  target.replaceChildren(stack);
+  console.info("[PJSK chart]", { renderer: "sdvx.in raster fallback", musicId: jpMusicId, ordinal, difficulty });
+  return true;
+}
+
 const chartViewportState = {
   scale: 1, fitScale: 1, minScale: 0.08, maxScale: 6,
   x: 0, y: 0, pointers: new Map(), pinchDistance: 0, pinchScale: 1,
@@ -579,9 +665,15 @@ async function openChartViewer(song, chart) {
       if (requestId !== chartRenderRequest) return;
       if (!jpMusicId) throw susError;
       loading.textContent = "本服 SUS 譜面或音符素材無法使用，正在嘗試日服 SVG 備援…";
-      const fallbackSvg = await fetchChartSvg(jpMusicId, difficulty);
-      if (requestId !== chartRenderRequest) return;
-      mounted = await mountChartSvg(fallbackSvg, content, requestId, "moesekai-svg-fallback");
+      try {
+        const fallbackSvg = await fetchChartSvg(jpMusicId, difficulty);
+        if (requestId !== chartRenderRequest) return;
+        mounted = await mountChartSvg(fallbackSvg, content, requestId, "moesekai-svg-fallback");
+      } catch (svgFallbackError) {
+        if (requestId !== chartRenderRequest) return;
+        loading.textContent = "日服 SVG 備援無法使用，正在改用 sdvx.in 譜面資料…";
+        mounted = await mountSdvxChart(jpMusicId, difficulty, content, requestId);
+      }
       if (!mounted || requestId !== chartRenderRequest) return;
     }
     content.hidden = false;
