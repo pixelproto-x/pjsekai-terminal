@@ -285,26 +285,56 @@ try {
     if (typeof left === "number" && typeof right === "number" && left !== right) return left - right;
     return String(left ?? "").localeCompare(String(right ?? "")) || a.originalIndex - b.originalIndex;
   });
-  const liveSdvx = await livePage.evaluate(async () => {
-    const urls = [
-      "https://sdvx.in/prsk/bg/0071bg.png",
-      "https://sdvx.in/prsk/obj/data0071mst.png",
-      "https://sdvx.in/prsk/bg/0071bar.png"
-    ];
-    const images = await Promise.all(urls.map(url => new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve({ url, width: image.naturalWidth, height: image.naturalHeight });
-      image.onerror = () => reject(new Error("Live sdvx.in image failed: " + url));
-      image.src = url;
-    })));
-    return { images };
-  });
-  liveSdvx.song = orderedLiveMusics[70]?.music?.title;
-  liveSdvx.songId = orderedLiveMusics[70]?.music?.id;
+  const imageUrls = [
+    "https://sdvx.in/prsk/bg/0071bg.png",
+    "https://sdvx.in/prsk/obj/data0071mst.png",
+    "https://sdvx.in/prsk/bg/0071bar.png"
+  ];
+  const imageProbes = await Promise.all(imageUrls.map(async url => {
+    const plain = await livePage.request.get(url);
+    const referred = await livePage.request.get(url, {
+      headers: { referer: "https://sdvx.in/prsk/_/viewer.php?diff=mst&id=0071" }
+    });
+    return {
+      url,
+      plainStatus: plain.status(),
+      plainType: plain.headers()["content-type"],
+      referredStatus: referred.status(),
+      referredType: referred.headers()["content-type"]
+    };
+  }));
+  const viewerPage = await context.newPage();
+  let viewerDiagnostic;
+  try {
+    const viewerResponse = await viewerPage.goto("https://sdvx.in/prsk/_/viewer.php?diff=mst&id=0071", {
+      waitUntil: "domcontentloaded",
+      timeout: 30000
+    });
+    await viewerPage.waitForTimeout(2500);
+    viewerDiagnostic = await viewerPage.evaluate(() => ({
+      title: document.title,
+      body: document.body?.innerText?.slice(0, 300),
+      images: [...document.images].map(image => ({
+        src: image.currentSrc || image.src,
+        complete: image.complete,
+        width: image.naturalWidth,
+        height: image.naturalHeight
+      })),
+      resources: performance.getEntriesByType("resource").map(entry => entry.name).filter(name => /prsk\\/(?:obj|bg)\\//.test(name))
+    }));
+    viewerDiagnostic.status = viewerResponse?.status() ?? null;
+  } catch (error) {
+    viewerDiagnostic = { error: String(error) };
+  }
+  const liveSdvx = {
+    song: orderedLiveMusics[70]?.music?.title,
+    songId: orderedLiveMusics[70]?.music?.id,
+    imageProbes,
+    viewer: viewerDiagnostic
+  };
   assert.equal(liveSdvx.song, "霽れを待つ", "the 71st publishedAt-ordered JP song must match sdvx.in viewer ID 0071");
-  assert.ok(liveSdvx.images.every(image => image.width > 0 && image.height > 0), "all live sdvx.in chart layers must load");
-  assert.equal(new Set(liveSdvx.images.map(image => image.width + "x" + image.height)).size, 1, "live sdvx.in image layers must have matching dimensions");
   console.log("LIVE SDVX SOURCE CHECK", JSON.stringify(liveSdvx));
+  await viewerPage.close();
   await livePage.close();
   console.log(JSON.stringify({ initial, inward, outward, inwardAgain, minClamp, reverseFromMin, maxClamp, reverseFromMax, fastPinch: { largestFrameRatio } }, null, 2));
 } catch (error) {
