@@ -15,10 +15,8 @@ const pageErrors = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 const failures = [];
 try {
-  await page.route("**/musics.json", route =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ id: 1, title: "Pinch Acceptance", composer: "test", publishedAt: Date.now() - 1000 }]) }));
   await page.route("**/musicDifficulties.json", route =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 1, musicDifficulty: "expert", playLevel: 30 }]) }));
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ musicId: 97, musicDifficulty: "expert", playLevel: 30 }]) }));
   const sus = [
     '#TITLE "Pinch Acceptance"',
     '#ARTIST "test"',
@@ -46,12 +44,6 @@ try {
     : route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
   await page.route("**/api/chart-svg/**", route =>
     route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "fixture: SVG unavailable" }) }));
-  await page.route("https://sdvx.in/prsk/**", route =>
-    route.fulfill({
-      status: 200,
-      contentType: "image/svg+xml",
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600"><rect width="400" height="600" fill="#fff"/></svg>'
-    }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -62,6 +54,15 @@ try {
   await page.waitForTimeout(5000);
   const diagnostic = await page.evaluate(() => ({ status: document.querySelector("#songDataStatus")?.textContent, active: document.querySelector(".page.active")?.dataset.page, scripts: [...document.scripts].map(s => s.src).filter(Boolean), region: document.querySelector("#songRegion")?.value }));
   console.log("PAGE DIAGNOSTIC", JSON.stringify({ diagnostic, pageErrors }));
+  await page.evaluate(() => {
+    const region = document.querySelector("#songRegion");
+    region.value = "jp";
+    region.dispatchEvent(new Event("input", { bubbles: true }));
+    region.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.waitForFunction(() => document.querySelector("#songDataStatus")?.textContent.includes("日服"), null, { timeout: 30000 });
+  await page.locator("#songSearch").fill("霽れを待つ");
+  await page.waitForTimeout(800);
   await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
   await page.locator('#songList [data-action="chart"]').first().click();
   await page.waitForFunction(() => {
@@ -239,19 +240,12 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.querySelector(".song-chart-modal")?.hidden === true);
   forceSdvxFallback = true;
-  await page.evaluate(() => {
-    const region = document.querySelector("#songRegion");
-    region.value = "jp";
-    region.dispatchEvent(new Event("input", { bubbles: true }));
-    region.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
   await page.locator('#songList [data-action="chart"]').first().click();
   await page.waitForFunction(() => {
     const stack = document.querySelector("#songChartContent .song-chart-sdvx-stack");
     const loading = document.querySelector("#songChartLoading");
     return Boolean(stack && loading?.hidden && stack.querySelectorAll("img").length === 3 &&
-      [...stack.querySelectorAll("img")].every(image => image.complete && image.naturalWidth === 400 && image.naturalHeight === 600));
+      [...stack.querySelectorAll("img")].every(image => image.complete && image.naturalWidth === 4240 && image.naturalHeight === 1584));
   }, null, { timeout: 30000 });
   const sdvxDiagnostic = await page.evaluate(() => {
     const stack = document.querySelector("#songChartContent .song-chart-sdvx-stack");
@@ -263,13 +257,13 @@ try {
     };
   });
   assert.equal(sdvxDiagnostic.mode, "sdvx-in-raster-fallback");
-  assert.equal(sdvxDiagnostic.width, 400);
-  assert.equal(sdvxDiagnostic.height, 600);
+  assert.equal(sdvxDiagnostic.width, 4240);
+  assert.equal(sdvxDiagnostic.height, 1584);
   assert.deepEqual(sdvxDiagnostic.assets, [
-    "/prsk/bg/0001bg.webp",
-    "/prsk/obj/data0001exp.webp",
-    "/prsk/bg/0001bar.webp"
-  ], "sdvx.in fallback must request the exact four-digit song ID and selected difficulty");
+    "/prsk/bg/0071bg.webp",
+    "/prsk/obj/data0071exp.webp",
+    "/prsk/bg/0071bar.webp"
+  ], "live sdvx.in fallback must request the mapped four-digit song ID, WebP layers, and selected difficulty");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
 
   // Verify the live publishedAt -> sdvx.in ordinal mapping and real image layers,
