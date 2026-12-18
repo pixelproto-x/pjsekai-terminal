@@ -237,7 +237,7 @@ try {
 
   // Verify the last-resort sdvx.in image stack and its four-digit asset IDs.
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => document.querySelector("#songChartModal")?.hidden !== false || document.querySelector(".song-chart-modal")?.hidden === true);
+  await page.waitForFunction(() => document.querySelector(".song-chart-modal")?.hidden === true);
   forceSdvxFallback = true;
   await page.selectOption("#songRegion", "jp");
   await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
