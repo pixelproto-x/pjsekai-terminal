@@ -254,10 +254,13 @@ async function getSdvxMusicOrdinal(jpMusicId) {
       if (!Array.isArray(musics) || !musics.length) throw new Error("日服歌曲清單格式不正確");
       const ordered = musics.map((music, originalIndex) => ({ music, originalIndex }));
       ordered.sort((a, b) => {
-        const left = Number(a.music?.publishedAt);
-        const right = Number(b.music?.publishedAt);
-        if (Number.isFinite(left) && Number.isFinite(right) && left !== right) return left - right;
-        return a.originalIndex - b.originalIndex;
+        const left = a.music?.publishedAt;
+        const right = b.music?.publishedAt;
+        if (typeof left === "number" && typeof right === "number" && left !== right) return left - right;
+        const leftText = String(left ?? "");
+        const rightText = String(right ?? "");
+        const compared = leftText.localeCompare(rightText);
+        return compared || a.originalIndex - b.originalIndex;
       });
       const byMusicId = new Map();
       ordered.forEach(({ music }, index) => {
@@ -283,7 +286,7 @@ async function mountSdvxChart(jpMusicId, difficulty, target, requestId) {
   if (!difficultyCode) throw new Error("sdvx.in 不支援這個譜面難度");
   const ordinal = await getSdvxMusicOrdinal(jpMusicId);
   if (requestId !== chartRenderRequest) return false;
-  const fileId = String(ordinal).padStart(3, "0");
+  const fileId = String(ordinal).padStart(4, "0");
   const base = "https://sdvx.in/prsk/";
   const urls = [
     base + "bg/" + fileId + "bg.png",
