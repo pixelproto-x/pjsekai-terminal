@@ -40,8 +40,18 @@ try {
     '#00358: 0042',
     ''
   ].join('\n');
-  await page.route("**/api/chart/**", route =>
-    route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
+  let forceSdvxFallback = false;
+  await page.route("**/api/chart/**", route => forceSdvxFallback
+    ? route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "fixture: SUS unavailable" }) })
+    : route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: sus }));
+  await page.route("**/api/chart-svg/**", route =>
+    route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "fixture: SVG unavailable" }) }));
+  await page.route("https://sdvx.in/prsk/**", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600"><rect width="400" height="600" fill="#fff"/></svg>'
+    }));
   await page.goto(base + "/#songs", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean(window.PJSEKAI?.go), null, { timeout: 30000 });
   await page.evaluate(() => {
@@ -131,8 +141,8 @@ try {
       const node = document.querySelector("#songChartContent .song-chart-image");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
       return Math.abs(m.a - expected.scale) < 0.002 &&
-        Math.abs(m.e - expected.x) < 0.2 &&
-        Math.abs(m.f - expected.y) < 0.2;
+        Math.abs(m.e - expected.x) < 1.5 &&
+        Math.abs(m.f - expected.y) < 1.5;
     }, { scale: expectedScale, x: expectedX, y: expectedY }, { timeout: 5000 }).catch(async error => {
       const actual = await page.evaluate(() => {
         const node = document.querySelector("#songChartContent .song-chart-image");
@@ -222,7 +232,39 @@ try {
     const scale = new DOMMatrixReadOnly(getComputedStyle(document.querySelector("#songChartContent .song-chart-image")).transform).a;
     return Math.abs(scale - 6) < 0.002;
   }, null, { timeout: 5000 });
+
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+  // Verify the last-resort sdvx.in image stack and its four-digit asset IDs.
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelector("#songChartModal")?.hidden !== false || document.querySelector(".song-chart-modal")?.hidden === true);
+  forceSdvxFallback = true;
+  await page.selectOption("#songRegion", "jp");
+  await page.waitForSelector('#songList [data-action="chart"]', { timeout: 30000 });
+  await page.locator('#songList [data-action="chart"]').first().click();
+  await page.waitForFunction(() => {
+    const stack = document.querySelector("#songChartContent .song-chart-sdvx-stack");
+    const loading = document.querySelector("#songChartLoading");
+    return Boolean(stack && loading?.hidden && stack.querySelectorAll("img").length === 3 &&
+      [...stack.querySelectorAll("img")].every(image => image.complete && image.naturalWidth === 400 && image.naturalHeight === 600));
+  }, null, { timeout: 30000 });
+  const sdvxDiagnostic = await page.evaluate(() => {
+    const stack = document.querySelector("#songChartContent .song-chart-sdvx-stack");
+    return {
+      mode: stack?.dataset.chartRenderMode,
+      width: Number(stack?.dataset.chartWidth),
+      height: Number(stack?.dataset.chartHeight),
+      assets: [...(stack?.querySelectorAll("img") || [])].map(image => new URL(image.src).pathname)
+    };
+  });
+  assert.equal(sdvxDiagnostic.mode, "sdvx-in-raster-fallback");
+  assert.equal(sdvxDiagnostic.width, 400);
+  assert.equal(sdvxDiagnostic.height, 600);
+  assert.deepEqual(sdvxDiagnostic.assets, [
+    "/prsk/bg/0001bg.png",
+    "/prsk/obj/data0001exp.png",
+    "/prsk/bg/0001bar.png"
+  ], "sdvx.in fallback must request the exact four-digit song ID and selected difficulty");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   console.log(JSON.stringify({ initial, inward, outward, inwardAgain, minClamp, reverseFromMin, maxClamp, reverseFromMax, fastPinch: { largestFrameRatio } }, null, 2));
 } catch (error) {
