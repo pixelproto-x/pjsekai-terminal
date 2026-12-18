@@ -271,6 +271,40 @@ try {
     "/prsk/bg/0001bar.png"
   ], "sdvx.in fallback must request the exact four-digit song ID and selected difficulty");
   assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
+
+  // Verify the live publishedAt -> sdvx.in ordinal mapping and real image layers,
+  // independently of the mocked fallback exercised above.
+  const livePage = await context.newPage();
+  const liveSdvx = await livePage.evaluate(async () => {
+    const response = await fetch("https://sekai-master-db-diff.github.io/sekai-master-db-diff/musics.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Live JP music catalogue HTTP " + response.status);
+    const musics = await response.json();
+    const ordered = musics.map((music, originalIndex) => ({ music, originalIndex }));
+    ordered.sort((a, b) => {
+      const left = a.music?.publishedAt;
+      const right = b.music?.publishedAt;
+      if (typeof left === "number" && typeof right === "number" && left !== right) return left - right;
+      return String(left ?? "").localeCompare(String(right ?? "")) || a.originalIndex - b.originalIndex;
+    });
+    const ordinalSong = ordered[70]?.music;
+    const urls = [
+      "https://sdvx.in/prsk/bg/0071bg.png",
+      "https://sdvx.in/prsk/obj/data0071mst.png",
+      "https://sdvx.in/prsk/bg/0071bar.png"
+    ];
+    const images = await Promise.all(urls.map(url => new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve({ url, width: image.naturalWidth, height: image.naturalHeight });
+      image.onerror = () => reject(new Error("Live sdvx.in image failed: " + url));
+      image.src = url;
+    })));
+    return { song: ordinalSong?.title, songId: ordinalSong?.id, images };
+  });
+  assert.equal(liveSdvx.song, "霽れを待つ", "the 71st publishedAt-ordered JP song must match sdvx.in viewer ID 0071");
+  assert.ok(liveSdvx.images.every(image => image.width > 0 && image.height > 0), "all live sdvx.in chart layers must load");
+  assert.equal(new Set(liveSdvx.images.map(image => image.width + "x" + image.height)).size, 1, "live sdvx.in image layers must have matching dimensions");
+  console.log("LIVE SDVX SOURCE CHECK", JSON.stringify(liveSdvx));
+  await livePage.close();
   console.log(JSON.stringify({ initial, inward, outward, inwardAgain, minClamp, reverseFromMin, maxClamp, reverseFromMax, fastPinch: { largestFrameRatio } }, null, 2));
 } catch (error) {
   failures.push(error.stack || String(error));
