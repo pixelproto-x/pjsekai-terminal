@@ -289,9 +289,9 @@ async function mountSdvxChart(jpMusicId, difficulty, target, requestId) {
   const fileId = String(ordinal).padStart(4, "0");
   const base = "https://sdvx.in/prsk/";
   const urls = [
-    base + "bg/" + fileId + "bg.png",
-    base + "obj/data" + fileId + difficultyCode + ".png",
-    base + "bg/" + fileId + "bar.png"
+    base + "bg/" + fileId + "bg.webp",
+    base + "obj/data" + fileId + difficultyCode + ".webp",
+    base + "bg/" + fileId + "bar.webp"
   ];
   const layers = await Promise.all(urls.map(url => new Promise((resolve, reject) => {
     const image = new Image();
