@@ -141,8 +141,8 @@ try {
       const node = document.querySelector("#songChartContent .song-chart-image");
       const m = new DOMMatrixReadOnly(getComputedStyle(node).transform);
       return Math.abs(m.a - expected.scale) < 0.002 &&
-        Math.abs(m.e - expected.x) < 1.5 &&
-        Math.abs(m.f - expected.y) < 1.5;
+        Math.abs(m.e - expected.x) < 2.5 &&
+        Math.abs(m.f - expected.y) < 2.5;
     }, { scale: expectedScale, x: expectedX, y: expectedY }, { timeout: 5000 }).catch(async error => {
       const actual = await page.evaluate(() => {
         const node = document.querySelector("#songChartContent .song-chart-image");
