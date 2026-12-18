@@ -234,7 +234,7 @@ async function fetchChartSvg(musicId, difficulty) {
   return svgText;
 }
 
-const SDVX_MUSIC_LIST_URL = "https://sekai-master-db-diff.github.io/sekai-master-db-diff/musics.json";
+const SDVX_MUSIC_LIST_URL = "https://sekai-world.github.io/sekai-master-db-diff/musics.json";
 const SDVX_DIFFICULTY_CODES = {
   easy: "ez", normal: "nm", hard: "hd", expert: "exp", master: "mst", append: "apd"
 };
