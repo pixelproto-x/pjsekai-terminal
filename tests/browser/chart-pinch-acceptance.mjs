@@ -320,7 +320,7 @@ try {
         width: image.naturalWidth,
         height: image.naturalHeight
       })),
-      resources: performance.getEntriesByType("resource").map(entry => entry.name).filter(name => /prsk\\/(?:obj|bg)\\//.test(name))
+      resources: performance.getEntriesByType("resource").map(entry => entry.name).filter(name => name.includes("/prsk/obj/") || name.includes("/prsk/bg/"))
     }));
     viewerDiagnostic.status = viewerResponse?.status() ?? null;
   } catch (error) {
