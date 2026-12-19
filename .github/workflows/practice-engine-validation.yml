@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/browser-pjsk-game-engine
+      - main
     paths:
       - "practice-engine/**"
       - "index.html"
