@@ -58,7 +58,7 @@ test("directional SUS flicks require flick input, not an ordinary tap", () => {
 });
 
 test("directional flicks reject the opposite horizontal swipe", () => {
-  const document = convertSekaiSus(header + "#00018: 11\\n#00058: 11\\n");
+  const document = convertSekaiSus(header + "#00018: 11\n#00058: 11\n");
   const note = document.chart.notes.find(item => item.sekai?.kind === "flick");
   assert.ok(note);
   note.direction = NoteDirection.Left;
