@@ -70,7 +70,7 @@ page.on("requestfailed", request => networkFailures.push(
 ));
 
 try {
-  await page.goto("http://127.0.0.1:4173/practice-engine/?test=1", {
+  await page.goto("http://127.0.0.1:4173/practice-engine/?test=1&legacy=1", {
     waitUntil: "domcontentloaded"
   });
   await page.waitForSelector("#region");
