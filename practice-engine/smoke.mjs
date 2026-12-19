@@ -135,14 +135,12 @@ try {
   }
 
   // Verify the embedded, ready-made Moesekai MikuMikuWorld-style renderer with a real chart.
-  const previewResourceResponses = [];
-  page.on("response", response => {
-    if (response.url().includes("storage.pjsk.moe") &&
-        (response.url().includes("/music/music_score/") ||
-         response.url().includes("/music/long/"))) {
-      previewResourceResponses.push({ url: response.url(), status: response.status() });
-    }
-  });
+  const chartAssetResponsePromise = page.waitForResponse(response =>
+    response.url().includes("storage.pjsk.moe") &&
+    response.url().includes("/music/music_score/"), { timeout: 120000 });
+  const bgmAssetResponsePromise = page.waitForResponse(response =>
+    response.url().includes("storage.pjsk.moe") &&
+    response.url().includes("/music/long/"), { timeout: 120000 });
   const previewFrameNavigation = page.waitForEvent("framenavigated", {
     predicate: frame => frame.url().includes("pjsk.moe/zh-tw/chart-preview/"),
     timeout: 120000
@@ -165,16 +163,15 @@ try {
     const frame = document.querySelector("#mmwPreview");
     return frame && frame.contentWindow;
   }, null, { timeout: 10000 });
-  await page.waitForTimeout(1500);
-  const chartResponse = previewResourceResponses.find(item =>
-    item.url.includes("/music/music_score/") && item.status === 200
-  );
-  const bgmResponse = previewResourceResponses.find(item =>
-    item.url.includes("/music/long/") && item.status === 200
-  );
-  if (!chartResponse || !bgmResponse) {
-    throw new Error("Moesekai preview did not fetch its real SUS and BGM assets: " +
-      JSON.stringify(previewResourceResponses));
+  const [chartResponse, bgmResponse] = await Promise.all([
+    chartAssetResponsePromise,
+    bgmAssetResponsePromise
+  ]);
+  if (chartResponse.status() !== 200 || bgmResponse.status() !== 200) {
+    throw new Error("Moesekai preview asset requests failed: " + JSON.stringify({
+      chart: { url: chartResponse.url(), status: chartResponse.status() },
+      bgm: { url: bgmResponse.url(), status: bgmResponse.status() }
+    }));
   }
   await page.click("#mmwToggle");
   if (!await page.locator("#stage").isVisible()) {
