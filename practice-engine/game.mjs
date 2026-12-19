@@ -119,16 +119,20 @@ function buildMoesekaiPreviewUrl() {
   if (!song || !chart || !vocal?.assetbundleName) return "";
 
   const chartRegion = ASSET_REGION[state.region] || "jp";
-  const audioRegion = state.audioDiagnostics.find(item =>
+  const officialAudio = state.audioDiagnostics.find(item =>
     item.ready && item.regionCode !== "local"
-  )?.regionCode || chartRegion;
+  );
+  const audioRegion = officialAudio?.regionCode || chartRegion;
+  const audioFormat = ["mp3", "wav", "flac"].includes(officialAudio?.format)
+    ? officialAudio.format
+    : "mp3";
   const assetBase = region => MOESEKAI_ASSET_ORIGIN + "/sekai-" + region + "-assets";
   const musicId = String(song.id).padStart(4, "0");
   const susUrl = assetBase(chartRegion) +
     "/music/music_score/" + musicId + "_01/" + chart.musicDifficulty + ".txt";
   const bundle = vocal.assetbundleName;
   const bgmUrl = assetBase(audioRegion) +
-    "/music/long/" + bundle + "/" + bundle + ".mp3";
+    "/music/long/" + bundle + "/" + bundle + "." + audioFormat;
   const coverBundle = song.assetbundleName;
   const coverUrl = coverBundle
     ? assetBase(chartRegion) + "/music/jacket/" + coverBundle + "/" + coverBundle + ".webp"
@@ -159,10 +163,18 @@ function setMmwPreviewOpen(open) {
   mmwFrame.hidden = !open;
   $("#laneHint").hidden = open;
   $("#mmwToggle").textContent = open ? "返回實戰操作畫面" : "開啟 PJSK 3D 譜面";
-  if (!open) return;
+  if (!open) {
+    mmwFrame.src = "about:blank";
+    return;
+  }
 
   const previewUrl = buildMoesekaiPreviewUrl();
   if (!previewUrl) {
+    state.mmwPreviewOpen = false;
+    canvas.hidden = false;
+    mmwFrame.hidden = true;
+    $("#laneHint").hidden = false;
+    $("#mmwToggle").textContent = "開啟 PJSK 3D 譜面";
     status("無法建立 3D 預覽網址：歌曲或音源資料不完整。");
     return;
   }
