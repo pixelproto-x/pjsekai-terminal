@@ -126,9 +126,18 @@ function recordJudgement(event) {
   updateHud();
 }
 
-function laneAt(clientX) {
+function laneAt(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
-  const lane = ((clientX - rect.left) / Math.max(1, rect.width)) * 24 - 0.5;
+  const height = Math.max(1, rect.height);
+  const y = clientY == null ? rect.top + height * 0.84 : clientY;
+  const localY = clamp((y - rect.top) / height, 0, 1);
+  const topY = 0.06;
+  const hitY = 0.84;
+  const depth = clamp((localY - topY) / (hitY - topY), 0, 1);
+  const perspective = 0.72 + 0.28 * depth;
+  const center = rect.left + rect.width / 2;
+  const playableWidth = rect.width * perspective;
+  const lane = ((clientX - (center - playableWidth / 2)) / Math.max(1, playableWidth)) * 24 - 0.5;
   return clamp(state.mirror ? 23.999 - lane : lane, 0, 23.999);
 }
 
@@ -144,7 +153,7 @@ function currentSession() {
 function handlePointerDown(event) {
   const session = currentSession();
   if (!session) return;
-  const lane = laneAt(event.clientX);
+  const lane = laneAt(event.clientX, event.clientY);
   const now = chartTime();
   const pointer = {
     lane,
@@ -210,9 +219,20 @@ function handlePointerUp(event) {
   state.pointers.delete(event.pointerId);
 }
 
-function noteCenterX(note, width) {
+function perspectiveAtY(y, height, topY, hitY) {
+  const depth = clamp((y - topY) / Math.max(1, hitY - topY), 0, 1);
+  return 0.72 + 0.28 * depth;
+}
+
+function projectLaneX(laneX, y, width, height, topY, hitY) {
+  const scale = perspectiveAtY(y, height, topY, hitY);
+  return width / 2 + (laneX - width / 2) * scale;
+}
+
+function noteCenterX(note, width, y, height, topY, hitY) {
   const pos = state.mirror ? 24 - note.pos - note.size : note.pos;
-  return ((pos + note.size / 2) / 24) * width;
+  const center = ((pos + note.size / 2) / 24) * width;
+  return projectLaneX(center, y, width, height, topY, hitY);
 }
 
 function drawSlideLines(nowVisual, hitY, topY, pxPerMs, width) {
@@ -228,8 +248,8 @@ function drawSlideLines(nowVisual, hitY, topY, pxPerMs, width) {
     ctx.beginPath();
     points.forEach((note, index) => {
       const visual = state.visualMap.toScaledTimeMs(note.timeMs);
-      const x = noteCenterX(note, width);
       const y = hitY - (visual - nowVisual) * pxPerMs;
+      const x = noteCenterX(note, width, y, canvas.clientHeight, topY, hitY);
       if (index === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
@@ -246,8 +266,11 @@ function drawNote(note, nowVisual, hitY, topY, pxPerMs, width) {
   if (y < topY - 28 || y > hitY + 80) return;
 
   const pos = state.mirror ? 24 - note.pos - note.size : note.pos;
-  const left = (pos / 24) * width;
-  const noteWidth = Math.max(8, (note.size / 24) * width);
+  const perspective = perspectiveAtY(y, canvas.clientHeight, topY, hitY);
+  const leftAtJudgement = (pos / 24) * width;
+  const widthAtJudgement = (note.size / 24) * width;
+  const left = projectLaneX(leftAtJudgement, y, width, canvas.clientHeight, topY, hitY);
+  const noteWidth = Math.max(6, widthAtJudgement * perspective);
   const center = left + noteWidth / 2;
   const kind = note.sekai?.kind;
   const flick = note.operateType === NoteOperateType.Flick ||
@@ -305,21 +328,46 @@ function draw(now, snapshot) {
   ctx.fillRect(0, 0, width, height);
   const hitY = height * 0.84;
   const topY = height * 0.06;
-  const laneWidth = width / 12;
+  const topScale = 0.72;
+  const topLeft = width * (1 - topScale) / 2;
+  const topRight = width - topLeft;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(topLeft, topY);
+  ctx.lineTo(topRight, topY);
+  ctx.lineTo(width, hitY);
+  ctx.lineTo(0, hitY);
+  ctx.closePath();
+  const fieldGradient = ctx.createLinearGradient(0, topY, 0, hitY);
+  fieldGradient.addColorStop(0, "#111a2d");
+  fieldGradient.addColorStop(1, "#0b1020");
+  ctx.fillStyle = fieldGradient;
+  ctx.fill();
+  ctx.clip();
   for (let lane = 0; lane <= 12; lane++) {
-    const x = lane * laneWidth;
-    ctx.strokeStyle = lane === 0 || lane === 12 ? "#4c5b7a" : "#273450";
+    const bottomX = lane * width / 12;
+    const topX = topLeft + lane * (topRight - topLeft) / 12;
+    ctx.strokeStyle = lane === 0 || lane === 12 ? "#7185aa" : "#34435f";
     ctx.lineWidth = lane === 0 || lane === 12 ? 2 : 1;
     ctx.beginPath();
-    ctx.moveTo(x, topY);
-    ctx.lineTo(x, height * 0.94);
+    ctx.moveTo(topX, topY);
+    ctx.lineTo(bottomX, hitY);
     ctx.stroke();
   }
+  ctx.restore();
+  ctx.strokeStyle = "#7185aa";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(topLeft, topY);
+  ctx.lineTo(0, hitY);
+  ctx.moveTo(topRight, topY);
+  ctx.lineTo(width, hitY);
+  ctx.stroke();
   ctx.fillStyle = "#8a9cbd";
   ctx.font = "12px system-ui";
   ctx.textAlign = "center";
   for (let lane = 0; lane < 12; lane++) {
-    ctx.fillText(String(lane + 1), lane * laneWidth + laneWidth / 2, height * 0.965);
+    ctx.fillText(String(lane + 1), lane * (width / 12) + (width / 12) / 2, height * 0.965);
   }
   ctx.strokeStyle = "#dce8ff";
   ctx.lineWidth = 4;
@@ -346,7 +394,11 @@ function draw(now, snapshot) {
   const firstVisible = low;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, visibleTop, width, Math.max(0, visibleBottom - visibleTop));
+  ctx.moveTo(projectLaneX(0, visibleTop, width, height, topY, hitY), visibleTop);
+  ctx.lineTo(projectLaneX(width, visibleTop, width, height, topY, hitY), visibleTop);
+  ctx.lineTo(width, Math.min(visibleBottom, hitY + 80));
+  ctx.lineTo(0, Math.min(visibleBottom, hitY + 80));
+  ctx.closePath();
   ctx.clip();
   drawSlideLines(nowVisual, hitY, topY, pxPerMs, width);
   let lastVisible = firstVisible;
@@ -868,7 +920,7 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       score: () => state.lastSnapshot?.score ?? 0,
       counts: () => ({ ...state.counts }),
       pointerCount: () => state.pointers.size,
-      laneAt: clientX => laneAt(clientX),
+      laneAt: (clientX, clientY) => laneAt(clientX, clientY),
       hasCandidate: (lane, timeMs) => state.session?.hasInputCandidate(lane, timeMs) ?? false,
       lastPointer: () => state.lastPointer ? { ...state.lastPointer } : null,
       storage: () => {
