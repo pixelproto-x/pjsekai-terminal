@@ -478,7 +478,7 @@ try {
     throw new Error("Dojo does not embed the local browser engine: " + engineSrc);
   }
   const engineFrame = mainPage.frameLocator("#dojoBrowserEngineFrame");
-  await engineFrame.locator("#stage").waitFor({ state: "visible", timeout: 30000 });
+  await engineFrame.locator("#haneokaStage").waitFor({ state: "visible", timeout: 30000 });
   const embeddedClass = await engineFrame.locator("html").getAttribute("class");
   if (!embeddedClass?.includes("embedded")) {
     throw new Error("The embedded player did not enter compact embed mode");
@@ -493,16 +493,16 @@ try {
   await mobilePage.goto("http://127.0.0.1:4173/index.html#dojo", { waitUntil: "domcontentloaded" });
   await mobilePage.waitForSelector("#dojoBrowserEngineFrame", { timeout: 30000 });
   const mobileFrame = mobilePage.frameLocator("#dojoBrowserEngineFrame");
-  await mobileFrame.locator("#stage").waitFor({ state: "visible", timeout: 30000 });
+  await mobileFrame.locator("#haneokaStage").waitFor({ state: "visible", timeout: 30000 });
   const mobileLayout = await mobileFrame.locator("body").evaluate(body => ({
     viewportWidth: document.documentElement.clientWidth,
     documentWidth: document.documentElement.scrollWidth,
-    canvasWidth: body.querySelector("#stage").getBoundingClientRect().width,
+    stageWidth: body.querySelector("#haneokaStage").getBoundingClientRect().width,
     setupWidth: body.querySelector(".setup").getBoundingClientRect().width
   }));
   if (mobileLayout.documentWidth > mobileLayout.viewportWidth + 2 ||
-      mobileLayout.canvasWidth > mobileLayout.viewportWidth + 2 ||
-      mobileLayout.canvasWidth < 300) {
+      mobileLayout.stageWidth > mobileLayout.viewportWidth + 2 ||
+      mobileLayout.stageWidth < 300) {
     throw new Error("Mobile practice layout overflow: " + JSON.stringify(mobileLayout));
   }
   await mobilePage.close();
