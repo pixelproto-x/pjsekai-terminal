@@ -350,6 +350,27 @@ try {
   }
   await page.evaluate(() => window.__PJSK_TEST__.stop());
 
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() =>
+    (document.querySelector("#status")?.textContent || "").startsWith("歌曲資料已載入"),
+    null, { timeout: 90000 }
+  );
+  const restoredSettings = await page.evaluate(() => ({
+    speed: document.querySelector("#speed").value,
+    mirror: document.querySelector("#mirror").checked,
+    sudden: document.querySelector("#sudden").checked,
+    hidden: document.querySelector("#hidden").checked,
+    loopA: document.querySelector("#loopA").value,
+    loopB: document.querySelector("#loopB").value,
+    loopEnabled: window.__PJSK_TEST__.settings().loop.enabled
+  }));
+  if (restoredSettings.speed !== "8.5" ||
+      restoredSettings.loopA !== "0.5" ||
+      restoredSettings.loopB !== "1.5" ||
+      !restoredSettings.loopEnabled) {
+    throw new Error("Practice settings did not restore after reload: " + JSON.stringify(restoredSettings));
+  }
+
   const regionalChecks = [];
   for (const region of ["tw", "en", "kr", "cn", "jp"]) {
     await page.selectOption("#region", region);
