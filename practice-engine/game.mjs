@@ -960,7 +960,7 @@ async function prepareGame() {
     song.title + " · " + chart.musicDifficulty.toUpperCase() + " Lv." + chart.playLevel;
   $("#start").disabled = false;
   $("#start").textContent = "開始遊玩";
-  status("準備完成：" + playable.length + " 個判定音符，" + (state.localAudioFile ? "本機音源" : "官方音源") + "已載入");
+  status((legacyTestMode ? "準備完成" : "3D 實戰舞台已載入 · 準備完成") + "：" + playable.length + " 個判定音符，" + (state.localAudioFile ? "本機音源" : "官方音源") + "已載入");
   resetGame();
 }
 
