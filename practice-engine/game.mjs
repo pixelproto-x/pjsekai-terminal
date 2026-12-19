@@ -848,6 +848,8 @@ audio.addEventListener("ended", finishGame);
 state.speed = clamp(Number(savedSettings.speed) || Number($("#speed").value) || 7, 1, 12);
 $("#speed").value = state.speed.toFixed(1);
 $("#speedValue").textContent = state.speed.toFixed(1);
+$("#loopA").value = state.loop.a.toFixed(1);
+$("#loopB").value = state.loop.b > 0 ? state.loop.b.toFixed(1) : "";
 $("#mirror").checked = state.mirror;
 $("#sudden").checked = state.sudden;
 $("#hidden").checked = state.hidden;
