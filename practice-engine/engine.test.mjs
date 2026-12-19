@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ChartSession,
   convertSekaiSus,
+  NoteDirection,
   NoteSimulateJudgement
 } from "./engine.bundle.js";
 
@@ -54,6 +55,19 @@ test("directional SUS flicks require flick input, not an ordinary tap", () => {
   assert.equal(result, null);
   session.flick(noteLane(note), { dx: 0, dy: -1 }, note.timeMs, 8);
   assert.equal(result?.judgement, NoteSimulateJudgement.Perfect);
+});
+
+test("directional flicks reject the opposite horizontal swipe", () => {
+  const document = convertSekaiSus(header + "#00018: 11\n#00058: 11\n");
+  const note = document.chart.notes.find(item => item.sekai?.kind === "flick");
+  assert.ok(note);
+  note.direction = NoteDirection.Left;
+  const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
+  session.update(0);
+  const wrongWay = session.flick(noteLane(note), { dx: 1, dy: 0 }, note.timeMs, 10);
+  assert.equal(wrongWay, null, "a rightward swipe must not activate a left-directed flick");
+  const correctWay = session.flick(noteLane(note), { dx: -1, dy: 0 }, note.timeMs, 10);
+  assert.equal(correctWay?.judgement, NoteSimulateJudgement.Perfect);
 });
 
 test("SUS slide channels create a held long line that Cassiopeia can judge", () => {

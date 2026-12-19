@@ -519,6 +519,18 @@ function nativeJudgementAreaOffsetX(type, noteLaneWidth, assistLevel = DEFAULT_A
 function isFlick(note) {
   return note.operateType === 40 /* Flick */ || note.operateType === 41 /* SlideBeginFlick */ || note.operateType === 42 /* SlideEndFlick */ || note.operateType === 102 /* GuideBeginFlick */;
 }
+function flickDirectionMatches(note, vector) {
+  if (note.direction === 0 /* Normal */) return true;
+  const dx = Number.isFinite(vector.dx) ? vector.dx : 0;
+  const dy = Number.isFinite(vector.dy) ? vector.dy : 0;
+  if (Math.hypot(dx, dy) === 0) return false;
+  const angle = Math.atan2(-dy, dx);
+  const targetAngle = note.direction === 1 /* Left */ ? Math.PI / 2 + 1 : Math.PI / 2 - 1;
+  const difference = Math.abs(
+    ((angle - targetAngle + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI
+  );
+  return difference <= Math.PI / 2;
+}
 function isRelease(note) {
   return note.operateType === 22 /* SlideEnd */;
 }
@@ -758,9 +770,14 @@ var ChartSession = class {
     this.unbindPointer(pointer);
     return this.consume(lane, timeMs, (note) => isRelease(note) || isTrace(note), pointerId, true);
   }
-  flick(lane, _vector, timeMs = this.timeMs, pointerId) {
+  flick(lane, vector, timeMs = this.timeMs, pointerId) {
     this.rememberPointer(this.pointerToken(pointerId), lane);
-    return this.consume(lane, timeMs, isFlick, pointerId);
+    return this.consume(
+      lane,
+      timeMs,
+      (note) => isFlick(note) && flickDirectionMatches(note, vector),
+      pointerId
+    );
   }
   trace(lane, timeMs = this.timeMs, pointerId) {
     this.rememberPointer(this.pointerToken(pointerId), lane);

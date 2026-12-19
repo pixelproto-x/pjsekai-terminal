@@ -129,6 +129,10 @@ function laneAt(clientX) {
   return clamp(state.mirror ? 23.999 - lane : lane, 0, 23.999);
 }
 
+function flickVector(dx, dy) {
+  return { dx: state.mirror ? -dx : dx, dy };
+}
+
 function currentSession() {
   if (!state.session || !state.running) return null;
   return state.session;
@@ -179,7 +183,7 @@ function handlePointerMove(event) {
 
   session.trace(lane, chartTime(), event.pointerId);
   if (pointer.velocity >= 0.35) {
-    session.flick(lane, { dx, dy }, chartTime(), event.pointerId);
+    session.flick(lane, flickVector(dx, dy), chartTime(), event.pointerId);
   }
   state.lastSnapshot = session.updateReusable(chartTime());
   updateHud(state.lastSnapshot);
@@ -191,7 +195,7 @@ function handlePointerUp(event) {
   if (session && pointer) {
     const lane = laneAt(event.clientX);
     if (pointer.velocity >= 0.35) {
-      session.flick(lane, { dx: pointer.dx, dy: pointer.dy }, chartTime(), event.pointerId);
+      session.flick(lane, flickVector(pointer.dx, pointer.dy), chartTime(), event.pointerId);
     }
     session.release(lane, chartTime(), event.pointerId);
     session.cancel(event.pointerId);

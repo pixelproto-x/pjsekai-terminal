@@ -4,6 +4,7 @@ import {
   FeverState,
   JudgementAreaOffsetType,
   JudgeTiming,
+  NoteDirection,
   NoteJudgementType,
   NoteOperateType,
   NoteSimulateJudgement,
@@ -125,6 +126,28 @@ function isFlick(note: ChartNote): boolean {
     note.operateType === NoteOperateType.SlideEndFlick ||
     note.operateType === NoteOperateType.GuideBeginFlick
   );
+}
+
+/**
+ * Project SEKAI directional flick policy from the native engine:
+ * UP_OMNI accepts any vector; UP_LEFT / UP_RIGHT accept a 90-degree cone
+ * around their native target angle. Browser Y coordinates point downward,
+ * so the input vector is converted to the native upward-positive angle space.
+ */
+function flickDirectionMatches(note: ChartNote, vector: InputVector): boolean {
+  if (note.direction === NoteDirection.Normal) return true;
+  const dx = Number.isFinite(vector.dx) ? vector.dx : 0;
+  const dy = Number.isFinite(vector.dy) ? vector.dy : 0;
+  if (Math.hypot(dx, dy) === 0) return false;
+  const angle = Math.atan2(-dy, dx);
+  const targetAngle = note.direction === NoteDirection.Left
+    ? Math.PI / 2 + 1
+    : Math.PI / 2 - 1;
+  const difference = Math.abs(
+    ((angle - targetAngle + Math.PI) % (Math.PI * 2) + Math.PI * 2) %
+      (Math.PI * 2) - Math.PI,
+  );
+  return difference <= Math.PI / 2;
 }
 
 function isRelease(note: ChartNote): boolean {
@@ -409,11 +432,14 @@ export class ChartSession {
     return this.consume(lane, timeMs, (note) => isRelease(note) || isTrace(note), pointerId, true);
   }
 
-  flick(lane: number, _vector: InputVector, timeMs = this.timeMs, pointerId?: number): JudgementEvent | null {
+  flick(lane: number, vector: InputVector, timeMs = this.timeMs, pointerId?: number): JudgementEvent | null {
     this.rememberPointer(this.pointerToken(pointerId), lane);
-    // Native FlickUpdater records the vector but accepts by scalar lane and
-    // timing only. Chart direction remains available to the renderer.
-    return this.consume(lane, timeMs, isFlick, pointerId);
+    return this.consume(
+      lane,
+      timeMs,
+      note => isFlick(note) && flickDirectionMatches(note, vector),
+      pointerId,
+    );
   }
 
   trace(lane: number, timeMs = this.timeMs, pointerId?: number): JudgementEvent | null {
