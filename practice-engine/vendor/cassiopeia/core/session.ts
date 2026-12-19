@@ -285,7 +285,7 @@ export class ChartSession {
       (maximum, note) => Math.max(maximum, maximumLateWindow(note.judgementType, this.assistLevel)),
       0,
     );
-    this.ceiling = this.scoringComboPolicy === "strict-prior-note-time" ? perfectCeilingAtNoteTimes(this.playableNotes) : perfectCeiling(this.playableNotes.map((note) => note.operateType));
+    this.ceiling = this.scoringComboPolicy === "strict-prior-note-time" ? perfectCeilingAtNoteTimes(this.playableNotes) : perfectCeiling(this.playableNotes);
     this.presentationTimeline = new SessionTimeline(chart.timeline, { skill: event => this.emit("skill", event), fever: event => this.emit("fever", event), callChange: event => this.emit("callChange", event) });
     this.reusableSnapshot = {
       timeMs: 0,
@@ -816,6 +816,7 @@ export class ChartSession {
       this.scoringGroupCombo = this.combo;
     }
     const previousScore = this.score;
+    const previousCombo = this.combo;
     this.pendingLastTiming.delete(note.id);
     this.processed.add(note.id);
     this.advanceUpdateCursor();
@@ -830,8 +831,8 @@ export class ChartSession {
       this.allPerfect = false;
       this.fullCombo = false;
     }
-    this.life = Math.max(0, this.life - lifeDamage(judgement));
-    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : this.combo);
+    this.life = Math.max(0, this.life - lifeDamage(judgement, note.operateType, note.critical));
+    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : previousCombo, note.critical);
     const score = normalizeScore(this.contributionSum, this.ceiling, this.life);
     this.score = score;
     const event: JudgementEvent = {

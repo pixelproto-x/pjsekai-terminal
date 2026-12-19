@@ -4,7 +4,11 @@ import {
   ChartSession,
   convertSekaiSus,
   NoteDirection,
-  NoteSimulateJudgement
+  NoteOperateType,
+  NoteSimulateJudgement,
+  judgementFactor,
+  noteWeight,
+  comboBonus
 } from "./engine.bundle.js";
 
 const header = `#TITLE "Cassiopeia adapter test"
@@ -41,6 +45,45 @@ test("Cassiopeia judges a converted tap with its native timing policy", () => {
   assert.equal(result.judgement, NoteSimulateJudgement.Perfect);
   assert.equal(snapshot.combo, 1);
   assert.equal(snapshot.processed, 1);
+});
+
+test("PJSK scoring uses official judgement and note-weight ratios", () => {
+  assert.equal(judgementFactor(NoteSimulateJudgement.Perfect), 1);
+  assert.equal(judgementFactor(NoteSimulateJudgement.Great), 0.7);
+  assert.equal(judgementFactor(NoteSimulateJudgement.Good), 0.5);
+  assert.equal(judgementFactor(NoteSimulateJudgement.Bad), 0);
+  assert.equal(noteWeight(NoteOperateType.Normal, false), 1);
+  assert.equal(noteWeight(NoteOperateType.Normal, true), 2);
+  assert.equal(noteWeight(NoteOperateType.Flick, true), 3);
+  assert.equal(noteWeight(NoteOperateType.Trace, false), 0.1);
+  assert.equal(noteWeight(NoteOperateType.Trace, true), 0.2);
+});
+
+test("PJSK combo bonus increases once per 100 completed combos and caps at 10%", () => {
+  assert.equal(comboBonus(0), 0);
+  assert.equal(comboBonus(99), 0);
+  assert.equal(comboBonus(100), 0.01);
+  assert.equal(comboBonus(199), 0.01);
+  assert.equal(comboBonus(200), 0.02);
+  assert.equal(comboBonus(1000), 0.1);
+  assert.equal(comboBonus(2000), 0.1);
+});
+
+test("GOOD breaks combo while GREAT keeps it", () => {
+  const document = convertSekaiSus(header + "#00018: 11\n");
+  const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
+  assert.ok(note);
+  const greatSession = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
+  greatSession.update(0);
+  greatSession.tap(noteLane(note), note.timeMs + 70, 20);
+  assert.equal(greatSession.snapshot().combo, 1);
+  assert.equal(greatSession.snapshot().fullCombo, true);
+
+  const goodSession = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
+  goodSession.update(0);
+  goodSession.tap(noteLane(note), note.timeMs + 90, 21);
+  assert.equal(goodSession.snapshot().combo, 0);
+  assert.equal(goodSession.snapshot().fullCombo, false);
 });
 
 test("directional SUS flicks require flick input, not an ordinary tap", () => {

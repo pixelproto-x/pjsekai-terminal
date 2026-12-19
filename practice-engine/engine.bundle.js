@@ -72,6 +72,80 @@ var NoteSimulateJudgement = /* @__PURE__ */ ((NoteSimulateJudgement2) => {
   return NoteSimulateJudgement2;
 })(NoteSimulateJudgement || {});
 
+// practice-engine/vendor/cassiopeia/core/scoring.ts
+var TEN_PERCENT_TYPES = /* @__PURE__ */ new Set([
+  21 /* SlideConnection */,
+  60 /* Trace */,
+  61 /* SlideBeginTrace */,
+  62 /* SlideEndTrace */,
+  63 /* SlideConnectionTrace */,
+  104 /* GuideBeginTrace */,
+  105 /* GuideEndTrace */,
+  120 /* Combo */
+]);
+var FLICK_TYPES = /* @__PURE__ */ new Set([
+  40 /* Flick */,
+  41 /* SlideBeginFlick */,
+  42 /* SlideEndFlick */,
+  102 /* GuideBeginFlick */
+]);
+function perfectCeilingAtNoteTimes(notes) {
+  let total = 0, count = 0, prior = 0, time = Number.NaN, groupWeightTenths = 0;
+  for (const note of notes) {
+    if (note.timeMs !== time) {
+      total += groupWeightTenths * (1 + comboBonus(prior)) / 10;
+      time = note.timeMs;
+      prior = count;
+      groupWeightTenths = 0;
+    }
+    groupWeightTenths += Math.round(noteWeight(note.operateType, note.critical) * 10);
+    count++;
+  }
+  return total + groupWeightTenths * (1 + comboBonus(prior)) / 10;
+}
+var LIFE_BASE = 1e3;
+function judgementFactor(judgement) {
+  if (judgement === 6 /* Just */ || judgement === 5 /* Perfect */) return 1;
+  if (judgement === 4 /* Great */) return 0.7;
+  if (judgement === 3 /* Good */) return 0.5;
+  return 0;
+}
+function noteWeight(type, critical = false) {
+  if (TEN_PERCENT_TYPES.has(type)) return critical ? 0.2 : 0.1;
+  if (!critical) return 1;
+  return FLICK_TYPES.has(type) ? 3 : 2;
+}
+function comboBonus(previousCombo) {
+  return Math.min(Math.max(0, Math.floor(previousCombo / 100)), 10) * 0.01;
+}
+function contribution(judgement, type, previousCombo, critical = false) {
+  return judgementFactor(judgement) * noteWeight(type, critical) * (1 + comboBonus(previousCombo));
+}
+function perfectCeiling(notes) {
+  return notes.reduce((sum, value, index) => {
+    const note = typeof value === "number" ? { operateType: value, critical: false } : value;
+    return sum + noteWeight(note.operateType, note.critical) * (1 + comboBonus(index));
+  }, 0);
+}
+function normalizeScore(contributionSum, ceiling, life) {
+  if (ceiling <= 0) return 0;
+  void life;
+  return Math.round(1e6 * contributionSum / ceiling);
+}
+function lifeDamage(judgement, type, critical = false) {
+  if (judgement === 2 /* Bad */) return 50;
+  if (judgement === 1 /* Miss */) {
+    return type !== void 0 && TEN_PERCENT_TYPES.has(type) && !critical ? 40 : 80;
+  }
+  return 0;
+}
+function incrementsCombo(judgement) {
+  return judgement >= 4 /* Great */ && judgement <= 6 /* Just */;
+}
+function breaksCombo(judgement) {
+  return judgement === 3 /* Good */ || judgement === 2 /* Bad */ || judgement === 1 /* Miss */;
+}
+
 // practice-engine/vendor/cassiopeia/core/automatic.ts
 function resolveAutomaticJudgement(policy, type, observedTimeMs) {
   const time = Math.floor(observedTimeMs) * 1e3;
@@ -424,73 +498,6 @@ function maximumEarlyWindow(noteType, assistLevel = DEFAULT_ASSIST_LEVEL) {
   return Math.max(0, ...(getAssistTimingTable(assistLevel)[noteType] ?? []).map((item) => item.before));
 }
 
-// practice-engine/vendor/cassiopeia/core/scoring.ts
-var TEN_PERCENT_TYPES = /* @__PURE__ */ new Set([
-  21 /* SlideConnection */,
-  60 /* Trace */,
-  61 /* SlideBeginTrace */,
-  62 /* SlideEndTrace */,
-  63 /* SlideConnectionTrace */,
-  104 /* GuideBeginTrace */,
-  105 /* GuideEndTrace */,
-  120 /* Combo */
-]);
-function perfectCeilingAtNoteTimes(notes) {
-  let total = 0, count = 0, prior = 0, time = Number.NaN, groupWeightTenths = 0;
-  for (const note of notes) {
-    if (note.timeMs !== time) {
-      total += groupWeightTenths * (1 + comboBonus(prior)) / 10;
-      time = note.timeMs;
-      prior = count;
-      groupWeightTenths = 0;
-    }
-    groupWeightTenths += TEN_PERCENT_TYPES.has(note.operateType) ? 1 : 10;
-    count++;
-  }
-  return total + groupWeightTenths * (1 + comboBonus(prior)) / 10;
-}
-var LIFE_BASE = 1e3;
-function judgementFactor(judgement) {
-  if (judgement === 6 /* Just */) return 2.3;
-  if (judgement === 5 /* Perfect */) return 1;
-  if (judgement === 4 /* Great */) return 0.8;
-  if (judgement === 3 /* Good */) return 0.5;
-  return 0;
-}
-function noteWeight(type) {
-  return TEN_PERCENT_TYPES.has(type) ? 0.1 : 1;
-}
-function comboBonus(combo) {
-  const first = Math.max(0, Math.min(Math.floor(combo / 10), 10));
-  const second = Math.max(0, Math.min(Math.floor((combo - 100) / 10), 40));
-  return Math.min(first * 0.01 + second * 5e-3, 0.3);
-}
-function contribution(judgement, type, combo) {
-  return judgementFactor(judgement) * noteWeight(type) * (1 + comboBonus(combo));
-}
-function perfectCeiling(types) {
-  return types.reduce(
-    (sum, type, index) => sum + noteWeight(type) * (1 + comboBonus(index + 1)),
-    0
-  );
-}
-function normalizeScore(contributionSum, ceiling, life) {
-  if (ceiling <= 0) return 0;
-  void life;
-  return Math.round(1e6 * contributionSum / ceiling);
-}
-function lifeDamage(judgement) {
-  if (judgement === 2 /* Bad */) return 50;
-  if (judgement === 1 /* Miss */) return 100;
-  return 0;
-}
-function incrementsCombo(judgement) {
-  return judgement >= 3 /* Good */ && judgement <= 6 /* Just */;
-}
-function breaksCombo(judgement) {
-  return judgement === 2 /* Bad */ || judgement === 1 /* Miss */;
-}
-
 // practice-engine/vendor/cassiopeia/core/session.ts
 var DEFAULT_POINTER = Symbol("default-pointer");
 var EMPTY_LINE_IDS = Object.freeze([]);
@@ -602,7 +609,7 @@ var ChartSession = class {
       (maximum, note) => Math.max(maximum, maximumLateWindow2(note.judgementType, this.assistLevel)),
       0
     );
-    this.ceiling = this.scoringComboPolicy === "strict-prior-note-time" ? perfectCeilingAtNoteTimes(this.playableNotes) : perfectCeiling(this.playableNotes.map((note) => note.operateType));
+    this.ceiling = this.scoringComboPolicy === "strict-prior-note-time" ? perfectCeilingAtNoteTimes(this.playableNotes) : perfectCeiling(this.playableNotes);
     this.presentationTimeline = new SessionTimeline(chart.timeline, { skill: (event) => this.emit("skill", event), fever: (event) => this.emit("fever", event), callChange: (event) => this.emit("callChange", event) });
     this.reusableSnapshot = {
       timeMs: 0,
@@ -1090,6 +1097,7 @@ var ChartSession = class {
       this.scoringGroupCombo = this.combo;
     }
     const previousScore = this.score;
+    const previousCombo = this.combo;
     this.pendingLastTiming.delete(note.id);
     this.processed.add(note.id);
     this.advanceUpdateCursor();
@@ -1103,8 +1111,8 @@ var ChartSession = class {
       this.allPerfect = false;
       this.fullCombo = false;
     }
-    this.life = Math.max(0, this.life - lifeDamage(judgement));
-    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : this.combo);
+    this.life = Math.max(0, this.life - lifeDamage(judgement, note.operateType, note.critical));
+    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : previousCombo, note.critical);
     const score = normalizeScore(this.contributionSum, this.ceiling, this.life);
     this.score = score;
     const event = {
@@ -2063,7 +2071,15 @@ export {
   NoteOperateType,
   NoteSimulateJudgement,
   VisualTimeMap,
+  breaksCombo,
+  comboBonus,
+  contribution,
   convertSekaiSus,
+  incrementsCombo,
   inspectSekaiSus,
+  judgementFactor,
+  lifeDamage,
+  noteWeight,
+  perfectCeiling,
   sekaiEase
 };
