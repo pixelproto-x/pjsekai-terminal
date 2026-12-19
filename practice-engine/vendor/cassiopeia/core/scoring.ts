@@ -10,15 +10,23 @@ const TEN_PERCENT_TYPES = new Set<NoteOperateType>([
   NoteOperateType.GuideEndTrace,
   NoteOperateType.Combo,
 ]);
+const FLICK_TYPES = new Set<NoteOperateType>([
+  NoteOperateType.Flick,
+  NoteOperateType.SlideBeginFlick,
+  NoteOperateType.SlideEndFlick,
+  NoteOperateType.GuideBeginFlick,
+]);
 
 export type ScoringComboPolicy = "sequential" | "strict-prior-note-time";
+export interface ScoringNote {
+  readonly timeMs?: number;
+  readonly operateType: NoteOperateType;
+  readonly critical?: boolean;
+}
 
 /** Canonical-time-sorted notes; members of one time group share its prior combo. */
 export function perfectCeilingAtNoteTimes(
-  notes: ReadonlyArray<{
-    readonly timeMs: number;
-    readonly operateType: NoteOperateType;
-  }>,
+  notes: ReadonlyArray<ScoringNote & { readonly timeMs: number }>,
 ): number {
   let total = 0,
     count = 0,
@@ -32,7 +40,7 @@ export function perfectCeilingAtNoteTimes(
       prior = count;
       groupWeightTenths = 0;
     }
-    groupWeightTenths += TEN_PERCENT_TYPES.has(note.operateType) ? 1 : 10;
+    groupWeightTenths += Math.round(noteWeight(note.operateType, note.critical) * 10);
     count++;
   }
   return total + (groupWeightTenths * (1 + comboBonus(prior))) / 10;
@@ -42,39 +50,38 @@ export const LIFE_BASE = 1000;
 export const LIFE_DANGER = 300;
 
 export function judgementFactor(judgement: NoteSimulateJudgement): number {
-  if (judgement === NoteSimulateJudgement.Just) return 2.3;
-  if (judgement === NoteSimulateJudgement.Perfect) return 1;
-  if (judgement === NoteSimulateJudgement.Great) return 0.8;
+  if (judgement === NoteSimulateJudgement.Just || judgement === NoteSimulateJudgement.Perfect) return 1;
+  if (judgement === NoteSimulateJudgement.Great) return 0.7;
   if (judgement === NoteSimulateJudgement.Good) return 0.5;
   return 0;
 }
 
-export function noteWeight(type: NoteOperateType): number {
-  return TEN_PERCENT_TYPES.has(type) ? 0.1 : 1;
+/** PJSK note weights: normal 1, critical 2, critical flick 3, ticks/traces 0.1/0.2. */
+export function noteWeight(type: NoteOperateType, critical = false): number {
+  if (TEN_PERCENT_TYPES.has(type)) return critical ? 0.2 : 0.1;
+  if (!critical) return 1;
+  return FLICK_TYPES.has(type) ? 3 : 2;
 }
 
-/** MasterLiveComboScoreBonus: 1% per 10 to 100, then 0.5% per 10 to 500. */
-export function comboBonus(combo: number): number {
-  const first = Math.max(0, Math.min(Math.floor(combo / 10), 10));
-  const second = Math.max(0, Math.min(Math.floor((combo - 100) / 10), 40));
-  return Math.min(first * 0.01 + second * 0.005, 0.3);
+/** PJSK combo bonus: +1% per 100 completed combos, capped at +10%. */
+export function comboBonus(previousCombo: number): number {
+  return Math.min(Math.max(0, Math.floor(previousCombo / 100)), 10) * 0.01;
 }
 
 export function contribution(
   judgement: NoteSimulateJudgement,
   type: NoteOperateType,
-  combo: number,
+  previousCombo: number,
+  critical = false,
 ): number {
-  return (
-    judgementFactor(judgement) * noteWeight(type) * (1 + comboBonus(combo))
-  );
+  return judgementFactor(judgement) * noteWeight(type, critical) * (1 + comboBonus(previousCombo));
 }
 
-export function perfectCeiling(types: NoteOperateType[]): number {
-  return types.reduce(
-    (sum, type, index) => sum + noteWeight(type) * (1 + comboBonus(index + 1)),
-    0,
-  );
+export function perfectCeiling(notes: ReadonlyArray<NoteOperateType | ScoringNote>): number {
+  return notes.reduce((sum, value, index) => {
+    const note = typeof value === "number" ? { operateType: value, critical: false } : value;
+    return sum + noteWeight(note.operateType, note.critical) * (1 + comboBonus(index));
+  }, 0);
 }
 
 export function normalizeScore(
@@ -83,34 +90,37 @@ export function normalizeScore(
   life: number,
 ): number {
   if (ceiling <= 0) return 0;
-  // Life reaching zero never rewrites score that has already been earned.
+  // This is a normalized practice score; official score also needs team power,
+  // difficulty multiplier, skill effects and live FEVER state.
   void life;
   return Math.round((1_000_000 * contributionSum) / ceiling);
 }
 
-export function lifeDamage(judgement: NoteSimulateJudgement): number {
+export function lifeDamage(
+  judgement: NoteSimulateJudgement,
+  type?: NoteOperateType,
+  critical = false,
+): number {
   if (judgement === NoteSimulateJudgement.Bad) return 50;
-  if (judgement === NoteSimulateJudgement.Miss) return 100;
+  if (judgement === NoteSimulateJudgement.Miss) {
+    return type !== undefined && TEN_PERCENT_TYPES.has(type) && !critical ? 40 : 80;
+  }
   return 0;
 }
 
-/** Judgements which consume a combo step. Wait and Pass leave the counter untouched. */
+/** PJSK combo continues on GREAT/PERFECT; GOOD, BAD and MISS break it. */
 export function incrementsCombo(judgement: NoteSimulateJudgement): boolean {
-  return (
-    judgement >= NoteSimulateJudgement.Good &&
-    judgement <= NoteSimulateJudgement.Just
-  );
+  return judgement >= NoteSimulateJudgement.Great && judgement <= NoteSimulateJudgement.Just;
 }
 
-/** Only Bad and Miss break full combo and reset the visible counter. */
 export function breaksCombo(judgement: NoteSimulateJudgement): boolean {
   return (
+    judgement === NoteSimulateJudgement.Good ||
     judgement === NoteSimulateJudgement.Bad ||
     judgement === NoteSimulateJudgement.Miss
   );
 }
 
-/** Whether the current counter survives this result, including ignored results. */
 export function preservesCombo(judgement: NoteSimulateJudgement): boolean {
   return (
     judgement === NoteSimulateJudgement.Wait ||
