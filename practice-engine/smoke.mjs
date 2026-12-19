@@ -348,6 +348,9 @@ try {
     throw new Error("A–B loop pass did not reset gameplay and HUD statistics together: " +
       JSON.stringify({ before: loopResetBefore, after: loopResetAfter }));
   }
+  await page.fill("#loopA", "0.5");
+  await page.fill("#loopB", "1.5");
+  await page.click("#loopToggle");
   await page.evaluate(() => window.__PJSK_TEST__.stop());
 
   await page.reload({ waitUntil: "domcontentloaded" });
