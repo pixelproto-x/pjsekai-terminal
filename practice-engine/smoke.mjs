@@ -143,20 +143,17 @@ try {
       previewResourceResponses.push({ url: response.url(), status: response.status() });
     }
   });
+  const previewFrameNavigation = page.waitForEvent("framenavigated", {
+    predicate: frame => frame.url().includes("pjsk.moe/zh-tw/chart-preview/"),
+    timeout: 120000
+  });
   await page.click("#mmwToggle");
   await page.waitForFunction(() => {
     const frame = document.querySelector("#mmwPreview");
     return frame && frame.src.includes("pjsk.moe/zh-tw/chart-preview/") &&
       !frame.hidden;
   }, null, { timeout: 10000 });
-  const previewFrame = await page.waitForEvent("frameattached", {
-    predicate: frame => frame.url().includes("pjsk.moe/zh-tw/chart-preview/")
-  }).catch(() => page.frames().find(frame =>
-    frame.url().includes("pjsk.moe/zh-tw/chart-preview/")
-  ));
-  const activePreviewFrame = previewFrame || page.frames().find(frame =>
-    frame.url().includes("pjsk.moe/zh-tw/chart-preview/")
-  );
+  const activePreviewFrame = await previewFrameNavigation;
   if (!activePreviewFrame) {
     throw new Error("Moesekai 3D preview iframe did not load. Check frame embedding/CSP.");
   }
