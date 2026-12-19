@@ -134,6 +134,50 @@ try {
     throw new Error("Song preparation failed: " + status + "\n" + networkFailures.join("\n"));
   }
 
+  // Verify the embedded, ready-made Moesekai MikuMikuWorld-style renderer with a real chart.
+  const chartAssetResponsePromise = page.waitForResponse(response =>
+    response.url().includes("storage.pjsk.moe") &&
+    response.url().includes("/music/music_score/"), { timeout: 120000 });
+  const bgmAssetResponsePromise = page.waitForResponse(response =>
+    response.url().includes("storage.pjsk.moe") &&
+    response.url().includes("/music/long/"), { timeout: 120000 });
+  const previewFrameNavigation = page.waitForEvent("framenavigated", {
+    predicate: frame => frame.url().includes("pjsk.moe/zh-tw/chart-preview/"),
+    timeout: 120000
+  });
+  await page.click("#mmwToggle");
+  await page.waitForFunction(() => {
+    const frame = document.querySelector("#mmwPreview");
+    return frame && frame.src.includes("pjsk.moe/zh-tw/chart-preview/") &&
+      !frame.hidden;
+  }, null, { timeout: 10000 });
+  const activePreviewFrame = await previewFrameNavigation;
+  if (!activePreviewFrame) {
+    throw new Error("Moesekai 3D preview iframe did not load. Check frame embedding/CSP.");
+  }
+  await activePreviewFrame.waitForFunction(() => {
+    const canvas = document.querySelector("canvas");
+    return Boolean(canvas && canvas.width > 300 && canvas.height > 150);
+  }, null, { timeout: 120000 });
+  await page.waitForFunction(() => {
+    const frame = document.querySelector("#mmwPreview");
+    return frame && frame.contentWindow;
+  }, null, { timeout: 10000 });
+  const [chartResponse, bgmResponse] = await Promise.all([
+    chartAssetResponsePromise,
+    bgmAssetResponsePromise
+  ]);
+  if (chartResponse.status() !== 200 || bgmResponse.status() !== 200) {
+    throw new Error("Moesekai preview asset requests failed: " + JSON.stringify({
+      chart: { url: chartResponse.url(), status: chartResponse.status() },
+      bgm: { url: bgmResponse.url(), status: bgmResponse.status() }
+    }));
+  }
+  await page.click("#mmwToggle");
+  if (!await page.locator("#stage").isVisible()) {
+    throw new Error("Returning from the 3D preview did not restore the playable practice canvas");
+  }
+
   const prepared = await page.evaluate(() => ({
     loaded: window.__PJSK_TEST__?.loaded(),
     audioReady: window.__PJSK_TEST__?.audioReady(),
