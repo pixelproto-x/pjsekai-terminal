@@ -15,6 +15,36 @@ page.on("console", message => {
 page.on("requestfailed", request => failedRequests.push(
   request.url() + " :: " + (request.failure()?.errorText || "request failed")
 ));
+const chartApiPrefix = "https://pjsekai-player-api.a0983439343.workers.dev/api/chart/";
+await page.route(chartApiPrefix + "**", async route => {
+  const request = route.request();
+  if (request.method() === "OPTIONS") {
+    await route.fulfill({
+      status: 204,
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-methods": "GET, OPTIONS",
+        "access-control-allow-headers": "*"
+      }
+    });
+    return;
+  }
+  const upstream = await fetch(request.url(), {
+    headers: { Origin: "https://pixelproto-x.github.io" },
+    signal: AbortSignal.timeout(30000)
+  });
+  const body = await upstream.text();
+  await route.fulfill({
+    status: upstream.status,
+    headers: {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET, OPTIONS",
+      "content-type": upstream.headers.get("content-type") || "text/plain; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    body
+  });
+});
 
 try {
   await page.goto("http://127.0.0.1:4173/practice-engine/?test=1", {
