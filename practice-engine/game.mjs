@@ -20,7 +20,8 @@ const DIFFS = ["easy", "normal", "hard", "expert", "master", "append"];
 const audio = $("#audio");
 const canvas = $("#stage");
 const mmwFrame = $("#mmwPreview");
-const MMW_PREVIEW_ORIGIN = "https://chartview.unipjsk.com";
+const MOESEKAI_PREVIEW_URL = "https://pjsk.moe/zh-tw/chart-preview/";
+const MOESEKAI_ASSET_ORIGIN = "https://storage.pjsk.moe";
 const ctx = canvas.getContext("2d", { alpha: false });
 const JUDGEMENT_NAMES = {
   [NoteSimulateJudgement.Miss]: "MISS",
@@ -108,15 +109,44 @@ persistPracticeSettings();
 const chartTime = () => audio.currentTime * 1000 - (state.document?.bgmOffsetMs || 0);
 const status = message => { $("#status").textContent = message; };
 
-function sendMmwPreviewPayload() {
-  if (!state.susText || !mmwFrame.contentWindow) return;
-  mmwFrame.contentWindow.postMessage({
-    type: "sekai-mmw-preview:load",
-    requestId: ["pjsekai", state.region, state.song?.id, state.chart?.musicDifficulty, Date.now()].join("-"),
-    susText: state.susText,
-    title: state.song?.title || null,
-    difficulty: state.chart?.musicDifficulty || null
-  }, MMW_PREVIEW_ORIGIN);
+function buildMoesekaiPreviewUrl() {
+  const song = state.song;
+  const chart = state.chart;
+  const vocal = state.vocals.find(item =>
+    Number(item.musicId) === Number(song?.id) &&
+    item.assetbundleName === $("#vocal").value
+  );
+  if (!song || !chart || !vocal?.assetbundleName) return "";
+
+  const chartRegion = ASSET_REGION[state.region] || "jp";
+  const audioRegion = state.audioDiagnostics.find(item =>
+    item.ready && item.regionCode !== "local"
+  )?.regionCode || chartRegion;
+  const assetBase = region => MOESEKAI_ASSET_ORIGIN + "/sekai-" + region + "-assets";
+  const musicId = String(song.id).padStart(4, "0");
+  const susUrl = assetBase(chartRegion) +
+    "/music/music_score/" + musicId + "_01/" + chart.musicDifficulty + ".txt";
+  const bundle = vocal.assetbundleName;
+  const bgmUrl = assetBase(audioRegion) +
+    "/music/long/" + bundle + "/" + bundle + ".mp3";
+  const coverBundle = song.assetbundleName;
+  const coverUrl = coverBundle
+    ? assetBase(chartRegion) + "/music/jacket/" + coverBundle + "/" + coverBundle + ".webp"
+    : "";
+
+  const url = new URL(MOESEKAI_PREVIEW_URL);
+  url.searchParams.set("sus", susUrl);
+  url.searchParams.set("bgm", bgmUrl);
+  url.searchParams.set("title", song.title || "");
+  url.searchParams.set("difficulty", chart.musicDifficulty.toUpperCase());
+  if (coverUrl) url.searchParams.set("cover", coverUrl);
+  for (const key of ["composer", "lyricist", "arranger"]) {
+    if (song[key]) url.searchParams.set(key, song[key]);
+  }
+  if (vocal.caption || vocal.musicVocalType) {
+    url.searchParams.set("vocal", vocal.caption || vocal.musicVocalType);
+  }
+  return url.href;
 }
 
 function setMmwPreviewOpen(open) {
@@ -130,17 +160,14 @@ function setMmwPreviewOpen(open) {
   $("#laneHint").hidden = open;
   $("#mmwToggle").textContent = open ? "返回實戰操作畫面" : "開啟 PJSK 3D 譜面";
   if (!open) return;
-  if (mmwFrame.dataset.initialized === "true") {
-    sendMmwPreviewPayload();
-    status("已切換至 MikuMikuWorld 3D 譜面預覽；此模式不參與判定，返回實戰畫面即可繼續原本的操作。");
+
+  const previewUrl = buildMoesekaiPreviewUrl();
+  if (!previewUrl) {
+    status("無法建立 3D 預覽網址：歌曲或音源資料不完整。");
     return;
   }
-  mmwFrame.addEventListener("load", () => {
-    mmwFrame.dataset.initialized = "true";
-    sendMmwPreviewPayload();
-    status("已載入 MikuMikuWorld 3D 譜面預覽；此模式不參與判定，返回實戰畫面即可繼續原本的操作。");
-  }, { once: true });
-  mmwFrame.src = MMW_PREVIEW_ORIGIN + "/?post=1";
+  mmwFrame.src = previewUrl;
+  status("正在載入 Moesekai 的 MikuMikuWorld 3D 譜面預覽；請在預覽器內按播放。此預覽不取代原本的實戰判定。");
 }
 
 function escapeHtml(value) {
@@ -737,7 +764,7 @@ async function prepareGame() {
   state.chart = chart;
   state.document = document;
   state.session = session;
-  if (state.mmwPreviewOpen) sendMmwPreviewPayload();
+  if (state.mmwPreviewOpen) mmwFrame.src = buildMoesekaiPreviewUrl();
   state.visualMap = new VisualTimeMap(document.chart.timeScaleChanges);
   state.noteById = new Map(document.chart.notes.map(note => [note.id, note]));
   state.renderNotes = document.chart.notes
