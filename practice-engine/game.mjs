@@ -173,7 +173,7 @@ async function mountHaneokaPractice(chartDocument) {
   ]);
   if (generation !== state.haneokaGeneration) return;
   status("Haneoka SDK 已載入，正在建立 3D 場景…");
-  const server = state.region === "jp" ? "jp" : "intl";
+  const server = "intl";
   haneokaStage.replaceChildren();
   const player = sdk.mountChart(haneokaStage, {
     document: {
@@ -187,17 +187,21 @@ async function mountHaneokaPractice(chartDocument) {
     mode: "play",
     volume: 1,
     rate: 1,
-    noteSoundEnabled: true,
-    skin: { currentQuality: 1 },
+    noteSoundEnabled: false,
+    skin: { currentQuality: 2 },
     settings: {
       noteSpeed: state.speed,
       mirror: state.mirror,
       showJudgementLine: true,
-      graphicsQuality: 1
+      graphicsQuality: 2
     },
-    loadTimeoutMs: 45000,
+    loadTimeoutMs: 30000,
     onEvent(event) {
       if (generation !== state.haneokaGeneration) return;
+      if (event.type === "load") {
+        const detail = event.event?.type || event.event?.name || "資源";
+        status("載入 3D 舞台：" + detail);
+      }
       if (event.type === "error") {
         status("3D 引擎錯誤：" + (event.error?.message || String(event.error)));
       } else if (event.type === "player" && event.name === "judgement") {
@@ -231,7 +235,7 @@ async function mountHaneokaPractice(chartDocument) {
   status("3D 場景已建立，正在載入舞台素材與音源…");
   await Promise.race([
     player.ready,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("Haneoka 3D 素材載入逾時")), 60000))
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Haneoka 3D 素材載入逾時")), 45000))
   ]);
   if (generation !== state.haneokaGeneration || state.haneokaPlayer !== player) {
     await player.dispose();
