@@ -22,9 +22,9 @@
 .embedded .app,.embedded .setup,.embedded .stage-wrap{width:100%;min-width:0;max-width:100%}
 .embedded .setup>*{min-width:0}
 
-/* MikuMikuWorld WebAssembly renderer preview. */
-#mmwPreview{display:block;width:100%;height:min(64vh,650px);min-height:390px;border:0;background:#080d19}
+/* Embedded Moesekai MikuMikuWorld-style WebGL chart preview. */
+#mmwPreview{display:block;width:100%;height:min(100vh,1000px);min-height:700px;border:0;background:#080d19}
 #mmwPreview[hidden],#stage[hidden],#laneHint[hidden],#mmwToggle[hidden]{display:none}
 .stage-wrap #mmwToggle{position:absolute;top:12px;left:12px;z-index:1001;border:1px solid #405579;border-radius:8px;padding:8px 10px;background:#172641;color:#dce7ff;font-size:11px;font-weight:800;cursor:pointer}
 .stage-wrap:fullscreen #mmwPreview{width:100%;height:100%;min-height:0}
-@media(max-width:600px){#mmwPreview{height:62vh;min-height:360px}}
+@media(max-width:600px){#mmwPreview{height:82vh;min-height:560px}}
