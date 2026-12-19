@@ -6,3 +6,18 @@
 
 .practice-options{display:grid;gap:10px;margin:0 0 14px;padding:12px;border:1px solid #263653;border-radius:14px;background:#111b2d}.toggles,.loop-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.toggles label,.local-audio,.loop-tools label{display:flex;align-items:center;gap:6px;color:#aebfdd;font-size:12px;font-weight:750}.toggles input{accent-color:#8297ff;width:16px;height:16px}.loop-tools strong{color:#eaf0ff;font-size:12px}.loop-tools input,.local-audio input{min-width:0;max-width:115px;background:#0a1324;border:1px solid #334766;border-radius:8px;padding:7px;color:#f4f7ff;font:inherit}.local-audio input{max-width:240px}.loop-tools button,.practice-options button{position:static;border:1px solid #405579;border-radius:8px;padding:8px 10px;background:#172641;color:#dce7ff;font-size:11px;font-weight:800;cursor:pointer}.stage-wrap #fullscreen{position:absolute;top:12px;right:12px;z-index:1000;pointer-events:auto;border:1px solid #405579;border-radius:8px;padding:8px 10px;background:#172641;color:#dce7ff;font-size:11px;font-weight:800;cursor:pointer}#stage{position:relative;z-index:0}.loop-tools button:disabled{opacity:.45;cursor:not-allowed}.speed input{width:76px;background:#0a1324;border:1px solid #334766;border-radius:8px;padding:8px;color:#fff;font:inherit}.stage-wrap:fullscreen{width:100vw;height:100vh;border:0;border-radius:0}.stage-wrap:fullscreen canvas{width:100%;height:100%;min-height:0}
 @media(max-width:600px){.practice-options{padding:10px}.loop-tools{gap:6px}.loop-tools label{flex:1;min-width:74px}.loop-tools input{width:100%;max-width:none}.local-audio{align-items:flex-start;flex-direction:column}.local-audio input{max-width:100%;width:100%}}
+
+/* Keep the embedded practice engine inside the available iframe width. */
+.app{width:100%;min-width:0}
+.setup{min-width:0}
+@media(max-width:1100px){
+  .setup{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .setup .search,.setup button{grid-column:1/-1}
+}
+@media(max-width:850px){
+  .setup{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .setup .search,.setup button{grid-column:1/-1}
+}
+.embedded,.embedded body{width:100%;max-width:100%;overflow-x:hidden}
+.embedded .app,.embedded .setup,.embedded .stage-wrap{width:100%;min-width:0;max-width:100%}
+.embedded .setup>*{min-width:0}
