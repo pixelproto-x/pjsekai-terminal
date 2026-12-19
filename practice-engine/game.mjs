@@ -19,7 +19,9 @@ const ASSET_REGION = { jp: "jp", tw: "tc", en: "en", kr: "kr", cn: "cn" };
 const DIFFS = ["easy", "normal", "hard", "expert", "master", "append"];
 const audio = $("#audio");
 const canvas = $("#stage");
+const haneokaStage = $("#haneokaStage");
 const mmwFrame = $("#mmwPreview");
+const legacyTestMode = new URLSearchParams(location.search).get("legacy") === "1";
 const MOESEKAI_PREVIEW_URL = "https://pjsk.moe/zh-tw/chart-preview/";
 const MOESEKAI_ASSET_ORIGIN = "https://storage.pjsk.moe";
 const ctx = canvas.getContext("2d", { alpha: false });
@@ -75,6 +77,12 @@ const state = {
   document: null,
   susText: "",
   mmwPreviewOpen: false,
+  haneokaPlayer: null,
+  haneokaGeneration: 0,
+  haneokaTime: 0,
+  haneokaDuration: 0,
+  haneokaMaxCombo: 0,
+  haneokaLoopJumping: false,
   session: null,
   visualMap: null,
   noteById: new Map(),
@@ -106,8 +114,126 @@ const state = {
 };
 persistPracticeSettings();
 
-const chartTime = () => audio.currentTime * 1000 - (state.document?.bgmOffsetMs || 0);
+const chartTime = () => (state.haneokaPlayer
+  ? state.haneokaPlayer.snapshot.time * 1000
+  : audio.currentTime * 1000) - (state.document?.bgmOffsetMs || 0);
 const status = message => { $("#status").textContent = message; };
+if (!legacyTestMode) {
+  canvas.hidden = true;
+  haneokaStage.hidden = false;
+  haneokaStage.textContent = "載入歌曲後將啟動 3D 實戰舞台";
+  $("#sudden").disabled = true;
+  $("#hidden").disabled = true;
+  $("#sudden").closest("label").title = "目前 3D 引擎不支援 Sudden";
+  $("#hidden").closest("label").title = "目前 3D 引擎不支援 Hidden";
+}
+
+async function disposeHaneokaPlayer() {
+  state.haneokaGeneration++;
+  const player = state.haneokaPlayer;
+  state.haneokaPlayer = null;
+  if (player) await player.dispose();
+}
+
+function updateHaneokaHud(result = {}) {
+  if (result.score != null) $("#score").textContent = Number(result.score).toLocaleString();
+  if (result.combo != null) $("#combo").textContent = String(result.combo);
+  if (state.feedback) {
+    $("#judgement").textContent = state.feedback;
+    $("#judgement").className = "judgement " + state.feedback.toLowerCase();
+  }
+}
+
+function recordHaneokaJudgement(result = {}) {
+  const raw = String(result.judgement ?? result.result ?? "").toLowerCase();
+  const name = raw.includes("perfect") ? "PERFECT"
+    : raw.includes("great") ? "GREAT"
+    : raw.includes("good") ? "GOOD"
+    : raw.includes("bad") ? "BAD"
+    : raw.includes("miss") ? "MISS" : "";
+  if (!name) return;
+  state.counts[name] = (state.counts[name] || 0) + 1;
+  state.feedback = name;
+  state.feedbackUntil = performance.now() + 500;
+  state.haneokaMaxCombo = Math.max(state.haneokaMaxCombo, Number(result.maxCombo || 0));
+  updateHaneokaHud(result);
+}
+
+async function mountHaneokaPractice(chartDocument) {
+  await disposeHaneokaPlayer();
+  const generation = state.haneokaGeneration;
+  const audioUrl = state.localAudioUrl ||
+    state.audioDiagnostics.find(item => item.ready)?.url;
+  if (!audioUrl) throw new Error("找不到已驗證的音源，無法啟動 3D 練習引擎");
+
+  status("正在載入 Haneoka Three.js 3D 實戰引擎…");
+  const sdk = await import("https://haneoka.org/embed/cassiopeia.js");
+  if (generation !== state.haneokaGeneration) return;
+  const server = state.region === "jp" ? "jp" : "intl";
+  haneokaStage.replaceChildren();
+  const player = sdk.mountChart(haneokaStage, {
+    document: {
+      chart: chartDocument.chart,
+      audio: audioUrl,
+      bgmOffsetMs: chartDocument.bgmOffsetMs || 0
+    },
+    theme: sdk.haneokaChartTheme({ server }),
+    server,
+    locale: "zh-TW",
+    mode: "play",
+    volume: 1,
+    rate: 1,
+    noteSoundEnabled: true,
+    skin: { currentQuality: 1 },
+    settings: {
+      noteSpeed: state.speed,
+      mirror: state.mirror,
+      showJudgementLine: true,
+      graphicsQuality: 1
+    },
+    loadTimeoutMs: 45000,
+    onEvent(event) {
+      if (generation !== state.haneokaGeneration) return;
+      if (event.type === "error") {
+        status("3D 引擎錯誤：" + (event.error?.message || String(event.error)));
+      } else if (event.type === "player" && event.name === "judgement") {
+        recordHaneokaJudgement(event.args?.[0] || {});
+      } else if (event.type === "player" && event.name === "timeupdate") {
+        const value = event.args?.[0];
+        const seconds = typeof value === "number" ? value : Number(value?.time ?? player.snapshot.time);
+        state.haneokaTime = Number.isFinite(seconds) ? seconds : player.snapshot.time;
+        state.haneokaDuration = player.snapshot.duration || state.haneokaDuration;
+        if (state.haneokaDuration > 0 && state.haneokaTime >= state.haneokaDuration - 0.08 && state.running) {
+          finishGame();
+          return;
+        }
+        if (state.loop.enabled && state.loop.b > state.loop.a &&
+            state.haneokaTime >= state.loop.b && !state.haneokaLoopJumping) {
+          state.haneokaLoopJumping = true;
+          player.seek(state.loop.a);
+          state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
+          state.feedback = "";
+          state.haneokaMaxCombo = 0;
+          updateHaneokaHud({ score: 0, combo: 0 });
+          setTimeout(() => { state.haneokaLoopJumping = false; }, 300);
+        }
+      } else if (event.type === "state") {
+        state.haneokaTime = event.snapshot?.time || 0;
+        state.haneokaDuration = event.snapshot?.duration || state.haneokaDuration;
+      }
+    }
+  });
+  state.haneokaPlayer = player;
+  await player.ready;
+  if (generation !== state.haneokaGeneration || state.haneokaPlayer !== player) {
+    await player.dispose();
+    return;
+  }
+  canvas.hidden = true;
+  haneokaStage.hidden = false;
+  $("#laneHint").hidden = true;
+  status("3D 實戰舞台已載入：可直接觸控／滑鼠操作音符");
+}
 
 function buildMoesekaiPreviewUrl() {
   const song = state.song;
@@ -525,6 +651,23 @@ function frame() {
 
 function finishGame() {
   if (!state.running || !state.session) return;
+  if (state.haneokaPlayer && !legacyTestMode) {
+    state.running = false;
+    state.paused = false;
+    state.haneokaPlayer.pause();
+    $("#result").hidden = false;
+    $("#resultSummary").textContent =
+      "MAX COMBO " + state.haneokaMaxCombo +
+      " · PERFECT " + state.counts.PERFECT +
+      " · GREAT " + state.counts.GREAT +
+      " · GOOD " + state.counts.GOOD +
+      " · BAD " + state.counts.BAD +
+      " · MISS " + state.counts.MISS;
+    $("#start").disabled = false;
+    $("#start").textContent = "重新遊玩";
+    status("演奏完成");
+    return;
+  }
   const snapshot = state.session.finish(chartTime());
   state.lastSnapshot = snapshot;
   updateHud(snapshot);
@@ -548,6 +691,8 @@ function finishGame() {
 
 function resetGame() {
   state.paused = false;
+  state.haneokaMaxCombo = 0;
+  state.haneokaLoopJumping = false;
   $("#start").textContent = "開始遊玩";
   state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
   state.pointers.clear();
@@ -555,7 +700,8 @@ function resetGame() {
   state.feedbackUntil = 0;
   if (state.session) {
     const startSeconds = state.loop.enabled ? state.loop.a : 0;
-    audio.currentTime = startSeconds;
+    if (state.haneokaPlayer && !legacyTestMode) state.haneokaPlayer.seek(startSeconds);
+    else audio.currentTime = startSeconds;
     state.lastSnapshot = state.session.reset(startSeconds * 1000 - (state.document?.bgmOffsetMs || 0));
     updateHud(state.lastSnapshot);
   }
@@ -686,6 +832,7 @@ async function waitForAudio(url, format) {
 }
 
 async function prepareGame() {
+  if (!legacyTestMode) await disposeHaneokaPlayer();
   const song = state.songs.find(item => Number(item.id) === Number($("#song").value));
   const chart = state.charts.find(item =>
     Number(item.musicId) === Number(song?.id) &&
@@ -776,7 +923,7 @@ async function prepareGame() {
   state.chart = chart;
   state.document = document;
   state.session = session;
-  if (state.mmwPreviewOpen) mmwFrame.src = buildMoesekaiPreviewUrl();
+  if (!legacyTestMode) await mountHaneokaPractice(document);
   state.visualMap = new VisualTimeMap(document.chart.timeScaleChanges);
   state.noteById = new Map(document.chart.notes.map(note => [note.id, note]));
   state.renderNotes = document.chart.notes
@@ -804,7 +951,28 @@ async function prepareGame() {
 
 async function startGame() {
   if (!state.session) return;
-  if (state.mmwPreviewOpen) setMmwPreviewOpen(false);
+  if (!legacyTestMode && state.haneokaPlayer) {
+    if (state.running) {
+      state.haneokaPlayer.pause();
+      state.running = false;
+      state.paused = true;
+      $("#start").textContent = "繼續遊玩";
+      status("已暫停");
+      return;
+    }
+    if (!state.paused) {
+      await state.haneokaPlayer.setOptions({ mode: "chart" });
+      await state.haneokaPlayer.setOptions({ mode: "play" });
+      resetGame();
+    }
+    await state.haneokaPlayer.play();
+    state.running = true;
+    state.paused = false;
+    $("#start").disabled = false;
+    $("#start").textContent = "暫停遊玩";
+    status("3D 實戰遊玩中 · Cassiopeia 判定核心");
+    return;
+  }
   if (state.running) {
     state.running = false;
     state.paused = true;
@@ -840,6 +1008,9 @@ $("#region").addEventListener("change", () => {
   state.songs = [];
   state.charts = [];
   state.vocals = [];
+  void disposeHaneokaPlayer().catch(() => {});
+  haneokaStage.hidden = true;
+  canvas.hidden = !legacyTestMode;
   state.session = null;
   state.document = null;
   state.visualMap = null;
@@ -873,7 +1044,10 @@ $("#speed").addEventListener("input", () => {
   $("#speed").value = state.speed.toFixed(1);
   $("#speedValue").textContent = state.speed.toFixed(1);
   persistPracticeSettings();
-  draw(chartTime(), state.lastSnapshot);
+  if (state.haneokaPlayer && !legacyTestMode) {
+    state.haneokaPlayer.setOptions({ settings: { noteSpeed: state.speed } })
+      .catch(error => status("套用速度失敗：" + error.message));
+  } else draw(chartTime(), state.lastSnapshot);
 });
 $("#speed").addEventListener("change", persistPracticeSettings);
 
@@ -881,7 +1055,7 @@ function syncLoopControls() {
   const a = Number($("#loopA").value);
   const b = Number($("#loopB").value);
   const valid = Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b > a;
-  $("#loopToggle").disabled = !state.session || (!state.loop.enabled && !valid);
+  $("#loopToggle").disabled = !(state.session || state.haneokaPlayer) || (!state.loop.enabled && !valid);
   $("#loopToggle").textContent = state.loop.enabled ? "停用循環" : "啟用循環";
 }
 
@@ -890,7 +1064,10 @@ function setLoopPoint(which) {
     status("請先載入歌曲與音源，再設定循環點。");
     return;
   }
-  const value = Math.max(0, Number(audio.currentTime.toFixed(1)));
+  const currentTime = state.haneokaPlayer && !legacyTestMode
+    ? state.haneokaPlayer.snapshot.time
+    : audio.currentTime;
+  const value = Math.max(0, Number(currentTime.toFixed(1)));
   $(which === "a" ? "#loopA" : "#loopB").value = value.toFixed(1);
   state.loop[which] = value;
   persistPracticeSettings();
@@ -901,7 +1078,10 @@ function setLoopPoint(which) {
 $("#mirror").addEventListener("change", () => {
   state.mirror = $("#mirror").checked;
   persistPracticeSettings();
-  draw(chartTime(), state.lastSnapshot);
+  if (state.haneokaPlayer && !legacyTestMode) {
+    state.haneokaPlayer.setOptions({ settings: { mirror: state.mirror } })
+      .catch(error => status("套用 Mirror 失敗：" + error.message));
+  } else draw(chartTime(), state.lastSnapshot);
 });
 $("#sudden").addEventListener("change", () => {
   state.sudden = $("#sudden").checked;
@@ -935,7 +1115,8 @@ $("#loopToggle").addEventListener("click", () => {
       return;
     }
     state.loop.enabled = true;
-    audio.currentTime = state.loop.a;
+    if (state.haneokaPlayer && !legacyTestMode) state.haneokaPlayer.seek(state.loop.a);
+    else audio.currentTime = state.loop.a;
   }
   persistPracticeSettings();
   syncLoopControls();
@@ -957,8 +1138,12 @@ $("#localAudio").addEventListener("change", () => {
     status(state.localAudioFile ? "已選取本機音源，載入歌曲時會使用它。" : "已清除本機音源，將使用官方音源。");
   }
 });
-$("#mmwToggle").hidden = false;
-$("#mmwToggle").addEventListener("click", () => setMmwPreviewOpen(!state.mmwPreviewOpen));
+$("#mmwToggle").hidden = !legacyTestMode;
+if (legacyTestMode) {
+  $("#mmwToggle").hidden = false;
+  $("#mmwToggle").addEventListener("click", () => setMmwPreviewOpen(!state.mmwPreviewOpen));
+}
+window.addEventListener("pagehide", () => { void disposeHaneokaPlayer().catch(() => {}); }, { once: true });
 
 $("#fullscreen").addEventListener("click", async () => {
   try {
@@ -996,6 +1181,9 @@ if (new URLSearchParams(location.search).get("test") === "1") {
   Object.defineProperty(window, "__PJSK_TEST__", {
     value: {
       loaded: () => Boolean(state.document && state.session),
+      haneokaReady: () => Boolean(state.haneokaPlayer?.snapshot.phase === "ready"),
+      haneokaSnapshot: () => state.haneokaPlayer ? { ...state.haneokaPlayer.snapshot } : null,
+      haneokaCounts: () => ({ ...state.counts }),
       audioReady: () => audio.readyState >= 3,
       audioTime: () => audio.currentTime,
       chartTime: () => chartTime(),
