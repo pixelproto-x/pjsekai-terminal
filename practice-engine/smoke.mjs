@@ -148,6 +148,11 @@ try {
     }));
   }
 
+  const renderStats = await page.evaluate(() => window.__PJSK_TEST__.renderStats());
+  if (!renderStats.totalNotes || renderStats.visibleCandidates >= renderStats.totalNotes) {
+    throw new Error("Renderer did not cull off-screen notes: " + JSON.stringify(renderStats));
+  }
+
   await page.check("#mirror");
   await page.check("#sudden");
   await page.check("#hidden");
