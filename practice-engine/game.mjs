@@ -73,6 +73,7 @@ const state = {
   session: null,
   visualMap: null,
   noteById: new Map(),
+  slideLines: [],
   running: false,
   paused: false,
   speed: clamp(Number(savedSettings.speed) || 7, 1, 12),
@@ -213,14 +214,9 @@ function noteCenterX(note, width) {
 }
 
 function drawSlideLines(nowVisual, hitY, topY, pxPerMs, width) {
-  const chart = state.document?.chart;
-  if (!chart) return;
-  for (const line of chart.lines) {
-    if (line.kind !== "long") continue;
-    const points = line.noteIds
-      .map(id => state.noteById.get(id))
-      .filter(note => note && note.sekai?.kind !== "attach")
-      .sort((a, b) => a.timeMs - b.timeMs);
+  if (!state.visualMap) return;
+  for (const line of state.slideLines) {
+    const points = line.points;
     if (points.length < 2) continue;
     ctx.strokeStyle = line.critical ? "#f59bb5" : "#4de0b5";
     ctx.globalAlpha = 0.62;
@@ -236,8 +232,8 @@ function drawSlideLines(nowVisual, hitY, topY, pxPerMs, width) {
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
-    ctx.globalAlpha = 1;
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawNote(note, nowVisual, hitY, topY, pxPerMs, width) {
@@ -635,6 +631,16 @@ async function prepareGame() {
   state.session = session;
   state.visualMap = new VisualTimeMap(document.chart.timeScaleChanges);
   state.noteById = new Map(document.chart.notes.map(note => [note.id, note]));
+  state.slideLines = document.chart.lines
+    .filter(line => line.kind === "long")
+    .map(line => ({
+      critical: line.critical,
+      points: line.noteIds
+        .map(id => state.noteById.get(id))
+        .filter(note => note && note.sekai?.kind !== "attach")
+        .sort((a, b) => a.timeMs - b.timeMs)
+    }))
+    .filter(line => line.points.length >= 2);
   state.lastSnapshot = session.snapshot();
   syncLoopControls();
   $("#loadedTitle").textContent =
