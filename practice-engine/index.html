@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020">
 <script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("embedded");</script>
 <title>PJSK Browser Practice Engine</title>
-<link rel="stylesheet" href="./style.css?v=20261219-perspective-field-v1">
+<link rel="stylesheet" href="./style.css?v=20261219-mmw-preview-v1">
 </head>
 <body>
 <main class="app">
@@ -47,8 +47,10 @@
   </section>
   <section class="stage-wrap">
     <canvas id="stage" aria-label="音符遊玩區"></canvas>
+    <iframe id="mmwPreview" title="PJSK 3D 譜面預覽" hidden allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <button id="mmwToggle" type="button" hidden>開啟 PJSK 3D 譜面</button>
     <button id="fullscreen" type="button" aria-label="切換全螢幕">全螢幕</button>
-    <div class="lane-hint">點擊音符 · 長按並跟隨滑條 · FLICK 請滑動</div>
+    <div id="laneHint" class="lane-hint">點擊音符 · 長按並跟隨滑條 · FLICK 請滑動</div>
   </section>
   <section class="hud">
     <div><small>SCORE</small><strong id="score">0</strong></div>
@@ -60,6 +62,6 @@
   <audio id="audio" preload="none"></audio>
   <footer>本站原生練習引擎 · 譜面與音源依所選伺服器載入。</footer>
 </main>
-<script type="module" src="./game.mjs?v=20261217-browser-engine-v3"></script>
+<script type="module" src="./game.mjs?v=20261219-mmw-preview-v1"></script>
 </body>
 </html>

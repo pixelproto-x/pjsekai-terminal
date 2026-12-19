@@ -4,7 +4,7 @@ import {
   VisualTimeMap,
   NoteOperateType,
   NoteSimulateJudgement
-} from "./engine.bundle.js?v=20261217-browser-engine-v3";
+} from "./engine.bundle.js?v=20261219-mmw-preview-v1";
 
 const $ = selector => document.querySelector(selector);
 const REGION = {
@@ -19,6 +19,8 @@ const ASSET_REGION = { jp: "jp", tw: "tc", en: "en", kr: "kr", cn: "cn" };
 const DIFFS = ["easy", "normal", "hard", "expert", "master", "append"];
 const audio = $("#audio");
 const canvas = $("#stage");
+const mmwFrame = $("#mmwPreview");
+const MMW_PREVIEW_ORIGIN = "https://chartview.unipjsk.com";
 const ctx = canvas.getContext("2d", { alpha: false });
 const JUDGEMENT_NAMES = {
   [NoteSimulateJudgement.Miss]: "MISS",
@@ -70,6 +72,8 @@ const state = {
   song: null,
   chart: null,
   document: null,
+  susText: "",
+  mmwPreviewOpen: false,
   session: null,
   visualMap: null,
   noteById: new Map(),
@@ -103,6 +107,41 @@ persistPracticeSettings();
 
 const chartTime = () => audio.currentTime * 1000 - (state.document?.bgmOffsetMs || 0);
 const status = message => { $("#status").textContent = message; };
+
+function sendMmwPreviewPayload() {
+  if (!state.susText || !mmwFrame.contentWindow) return;
+  mmwFrame.contentWindow.postMessage({
+    type: "sekai-mmw-preview:load",
+    requestId: ["pjsekai", state.region, state.song?.id, state.chart?.musicDifficulty, Date.now()].join("-"),
+    susText: state.susText,
+    title: state.song?.title || null,
+    difficulty: state.chart?.musicDifficulty || null
+  }, MMW_PREVIEW_ORIGIN);
+}
+
+function setMmwPreviewOpen(open) {
+  if (open && !state.susText) {
+    status("請先載入歌曲與譜面，再開啟 3D 譜面預覽。");
+    return;
+  }
+  state.mmwPreviewOpen = open;
+  canvas.hidden = open;
+  mmwFrame.hidden = !open;
+  $("#laneHint").hidden = open;
+  $("#mmwToggle").textContent = open ? "返回實戰操作畫面" : "開啟 PJSK 3D 譜面";
+  if (!open) return;
+  if (mmwFrame.dataset.initialized === "true") {
+    sendMmwPreviewPayload();
+    status("已切換至 MikuMikuWorld 3D 譜面預覽；此模式不參與判定，返回實戰畫面即可繼續原本的操作。");
+    return;
+  }
+  mmwFrame.addEventListener("load", () => {
+    mmwFrame.dataset.initialized = "true";
+    sendMmwPreviewPayload();
+    status("已載入 MikuMikuWorld 3D 譜面預覽；此模式不參與判定，返回實戰畫面即可繼續原本的操作。");
+  }, { once: true });
+  mmwFrame.src = MMW_PREVIEW_ORIGIN + "/?post=1";
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -691,12 +730,14 @@ async function prepareGame() {
     }
   }
 
+  state.susText = sus;
   const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
   session.on("judgement", recordJudgement);
   state.song = song;
   state.chart = chart;
   state.document = document;
   state.session = session;
+  if (state.mmwPreviewOpen) sendMmwPreviewPayload();
   state.visualMap = new VisualTimeMap(document.chart.timeScaleChanges);
   state.noteById = new Map(document.chart.notes.map(note => [note.id, note]));
   state.renderNotes = document.chart.notes
@@ -724,6 +765,7 @@ async function prepareGame() {
 
 async function startGame() {
   if (!state.session) return;
+  if (state.mmwPreviewOpen) setMmwPreviewOpen(false);
   if (state.running) {
     state.running = false;
     state.paused = true;
@@ -876,6 +918,9 @@ $("#localAudio").addEventListener("change", () => {
     status(state.localAudioFile ? "已選取本機音源，載入歌曲時會使用它。" : "已清除本機音源，將使用官方音源。");
   }
 });
+$("#mmwToggle").hidden = false;
+$("#mmwToggle").addEventListener("click", () => setMmwPreviewOpen(!state.mmwPreviewOpen));
+
 $("#fullscreen").addEventListener("click", async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
