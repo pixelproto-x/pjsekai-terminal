@@ -74,6 +74,8 @@ const state = {
   visualMap: null,
   noteById: new Map(),
   slideLines: [],
+  renderNotes: [],
+  renderedNoteCount: 0,
   running: false,
   paused: false,
   speed: clamp(Number(savedSettings.speed) || 7, 1, 12),
@@ -331,14 +333,28 @@ function draw(now, snapshot) {
   const pxPerMs = (hitY - topY) / visibleAheadMs;
   const visibleTop = state.sudden ? hitY - (hitY - topY) * 0.48 : topY;
   const visibleBottom = state.hidden ? hitY - 34 : hitY + 80;
+  const minVisual = nowVisual - 80 / pxPerMs;
+  const maxVisual = nowVisual + (hitY - (topY - 28)) / pxPerMs;
+  const notes = state.renderNotes;
+  let low = 0;
+  let high = notes.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (notes[middle].visualTime < minVisual) low = middle + 1;
+    else high = middle;
+  }
+  const firstVisible = low;
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, visibleTop, width, Math.max(0, visibleBottom - visibleTop));
   ctx.clip();
   drawSlideLines(nowVisual, hitY, topY, pxPerMs, width);
-  for (const note of (state.document?.chart.notes || [])) {
-    drawNote(note, nowVisual, hitY, topY, pxPerMs, width);
+  let lastVisible = firstVisible;
+  while (lastVisible < notes.length && notes[lastVisible].visualTime <= maxVisual) {
+    drawNote(notes[lastVisible].note, nowVisual, hitY, topY, pxPerMs, width);
+    lastVisible++;
   }
+  state.renderedNoteCount = lastVisible - firstVisible;
   ctx.restore();
   if (state.feedback && state.feedbackUntil > performance.now()) {
     ctx.fillStyle = "#ffffff";
@@ -631,6 +647,9 @@ async function prepareGame() {
   state.session = session;
   state.visualMap = new VisualTimeMap(document.chart.timeScaleChanges);
   state.noteById = new Map(document.chart.notes.map(note => [note.id, note]));
+  state.renderNotes = document.chart.notes
+    .map(note => ({ note, visualTime: state.visualMap.toScaledTimeMs(note.timeMs) }))
+    .sort((a, b) => a.visualTime - b.visualTime);
   state.slideLines = document.chart.lines
     .filter(line => line.kind === "long")
     .map(line => ({
@@ -691,6 +710,8 @@ $("#region").addEventListener("change", () => {
   state.session = null;
   state.document = null;
   state.visualMap = null;
+  state.renderNotes = [];
+  state.renderedNoteCount = 0;
   $("#song").innerHTML = "";
   $("#difficulty").innerHTML = "";
   $("#vocal").innerHTML = "";
@@ -873,6 +894,7 @@ if (new URLSearchParams(location.search).get("test") === "1") {
         vocalBundle: $("#vocal").value
       }),
       audioDiagnostics: () => state.audioDiagnostics.map(item => ({ ...item })),
+      renderStats: () => ({ totalNotes: state.renderNotes.length, visibleCandidates: state.renderedNoteCount }),
       notes: () => state.document?.chart.notes
         .filter(note => note.sekai?.kind === "tap" && note.judged)
         .map(note => ({
