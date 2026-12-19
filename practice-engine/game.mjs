@@ -248,8 +248,8 @@ function drawSlideLines(nowVisual, hitY, topY, pxPerMs, width) {
     ctx.beginPath();
     points.forEach((note, index) => {
       const visual = state.visualMap.toScaledTimeMs(note.timeMs);
-      const x = noteCenterX(note, width, y, canvas.clientHeight, topY, hitY);
       const y = hitY - (visual - nowVisual) * pxPerMs;
+      const x = noteCenterX(note, width, y, canvas.clientHeight, topY, hitY);
       if (index === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
