@@ -816,6 +816,7 @@ export class ChartSession {
       this.scoringGroupCombo = this.combo;
     }
     const previousScore = this.score;
+    const previousCombo = this.combo;
     this.pendingLastTiming.delete(note.id);
     this.processed.add(note.id);
     this.advanceUpdateCursor();
@@ -831,7 +832,7 @@ export class ChartSession {
       this.fullCombo = false;
     }
     this.life = Math.max(0, this.life - lifeDamage(judgement, note.operateType, note.critical));
-    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : this.combo - 1, note.critical);
+    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : previousCombo, note.critical);
     const score = normalizeScore(this.contributionSum, this.ceiling, this.life);
     this.score = score;
     const event: JudgementEvent = {
