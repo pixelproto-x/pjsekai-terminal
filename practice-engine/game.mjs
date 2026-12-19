@@ -167,8 +167,12 @@ async function mountHaneokaPractice(chartDocument) {
   if (!audioUrl) throw new Error("找不到已驗證的音源，無法啟動 3D 練習引擎");
 
   status("正在載入 Haneoka Three.js 3D 實戰引擎…");
-  const sdk = await import("https://haneoka.org/embed/cassiopeia.js");
+  const sdk = await Promise.race([
+    import("https://haneoka.org/embed/cassiopeia.js"),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Haneoka SDK 載入逾時")), 25000))
+  ]);
   if (generation !== state.haneokaGeneration) return;
+  status("Haneoka SDK 已載入，正在建立 3D 場景…");
   const server = state.region === "jp" ? "jp" : "intl";
   haneokaStage.replaceChildren();
   const player = sdk.mountChart(haneokaStage, {
@@ -224,7 +228,11 @@ async function mountHaneokaPractice(chartDocument) {
     }
   });
   state.haneokaPlayer = player;
-  await player.ready;
+  status("3D 場景已建立，正在載入舞台素材與音源…");
+  await Promise.race([
+    player.ready,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Haneoka 3D 素材載入逾時")), 60000))
+  ]);
   if (generation !== state.haneokaGeneration || state.haneokaPlayer !== player) {
     await player.dispose();
     return;
@@ -655,6 +663,9 @@ function finishGame() {
     state.running = false;
     state.paused = false;
     state.haneokaPlayer.pause();
+    void state.haneokaPlayer.setOptions({ mode: "chart" })
+      .then(() => state.haneokaPlayer?.setOptions({ mode: "play" }))
+      .catch(error => status("重設 3D 判定失敗：" + error.message));
     $("#result").hidden = false;
     $("#resultSummary").textContent =
       "MAX COMBO " + state.haneokaMaxCombo +
@@ -960,11 +971,7 @@ async function startGame() {
       status("已暫停");
       return;
     }
-    if (!state.paused) {
-      await state.haneokaPlayer.setOptions({ mode: "chart" });
-      await state.haneokaPlayer.setOptions({ mode: "play" });
-      resetGame();
-    }
+    if (!state.paused) resetGame();
     await state.haneokaPlayer.play();
     state.running = true;
     state.paused = false;
