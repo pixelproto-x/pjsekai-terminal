@@ -367,7 +367,7 @@ function draw(now, snapshot) {
   ctx.font = "12px system-ui";
   ctx.textAlign = "center";
   for (let lane = 0; lane < 12; lane++) {
-    ctx.fillText(String(lane + 1), lane * laneWidth + laneWidth / 2, height * 0.965);
+    ctx.fillText(String(lane + 1), lane * (width / 12) + (width / 12) / 2, height * 0.965);
   }
   ctx.strokeStyle = "#dce8ff";
   ctx.lineWidth = 4;
