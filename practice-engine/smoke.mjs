@@ -320,6 +320,29 @@ try {
   await page.waitForFunction(() => window.__PJSK_TEST__?.pointerCount() === 0, null, { timeout: 3000 });
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await cdp.detach();
+
+  const loopResetBefore = await page.evaluate(() => ({
+    counts: window.__PJSK_TEST__.counts(),
+    score: window.__PJSK_TEST__.score(),
+    combo: window.__PJSK_TEST__.combo()
+  }));
+  if (loopResetBefore.score <= 0 ||
+      !Object.values(loopResetBefore.counts).some(value => value > 0)) {
+    throw new Error("Loop-reset test requires a real successful judgement first: " +
+      JSON.stringify(loopResetBefore));
+  }
+  await page.evaluate(() => window.__PJSK_TEST__.loopPass());
+  const loopResetAfter = await page.evaluate(() => ({
+    counts: window.__PJSK_TEST__.counts(),
+    score: window.__PJSK_TEST__.score(),
+    combo: window.__PJSK_TEST__.combo(),
+    pointers: window.__PJSK_TEST__.pointerCount()
+  }));
+  if (Object.values(loopResetAfter.counts).some(value => value !== 0) ||
+      loopResetAfter.score !== 0 || loopResetAfter.combo !== 0 || loopResetAfter.pointers !== 0) {
+    throw new Error("A–B loop pass did not reset gameplay and HUD statistics together: " +
+      JSON.stringify({ before: loopResetBefore, after: loopResetAfter }));
+  }
   await page.evaluate(() => window.__PJSK_TEST__.stop());
 
   const regionalChecks = [];
@@ -418,6 +441,7 @@ try {
     chartNotes: prepared.notes.length,
     input: result,
     multiTouch: true,
+    loopReset: loopResetAfter,
     mobileLayout,
     regionalChecks
   }));

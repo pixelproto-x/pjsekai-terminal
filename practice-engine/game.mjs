@@ -349,10 +349,22 @@ function draw(now, snapshot) {
   canvas.dataset.chartTimeMs = String(snapshot?.timeMs ?? now);
 }
 
+function resetLoopPass() {
+  if (!state.session) return;
+  state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
+  state.pointers.clear();
+  state.lastPointer = null;
+  state.feedback = "";
+  state.feedbackUntil = 0;
+  state.lastSnapshot = state.session.reset(chartTime());
+  updateHud(state.lastSnapshot);
+}
+
 function frame() {
   if (!state.running || !state.session) return;
   if (state.loop.enabled && state.loop.b > state.loop.a && audio.currentTime >= state.loop.b) {
     audio.currentTime = state.loop.a;
+    resetLoopPass();
   }
   const now = chartTime();
   state.lastSnapshot = state.session.updateReusable(now);
@@ -843,6 +855,7 @@ if (new URLSearchParams(location.search).get("test") === "1") {
         cancelAnimationFrame(state.raf);
         audio.pause();
       },
+      loopPass: resetLoopPass,
       selected: () => ({
         region: state.region,
         songId: state.song?.id ?? Number($("#song").value),
