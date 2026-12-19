@@ -70,7 +70,7 @@ test("PJSK combo bonus increases once per 100 completed combos and caps at 10%",
 });
 
 test("GOOD breaks combo while GREAT keeps it", () => {
-  const document = convertSekaiSus(header + "#00018: 11\\n");
+  const document = convertSekaiSus(header + "#00018: 11\n");
   const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
   assert.ok(note);
   const greatSession = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
