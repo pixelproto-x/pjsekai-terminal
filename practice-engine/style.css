@@ -28,3 +28,11 @@
 .stage-wrap #mmwToggle{position:absolute;top:12px;left:12px;z-index:1001;border:1px solid #405579;border-radius:8px;padding:8px 10px;background:#172641;color:#dce7ff;font-size:11px;font-weight:800;cursor:pointer}
 .stage-wrap:fullscreen #mmwPreview{width:100%;height:100%;min-height:0}
 @media(max-width:600px){#mmwPreview{height:82vh;min-height:560px}}
+
+/* Haneoka Cassiopeia Three.js practice stage. */
+#haneokaStage{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:min(64vh,650px);min-height:390px;overflow:hidden;touch-action:none;color:#8fa4c8;font-size:13px}
+#haneokaStage[hidden]{display:none}
+#haneokaStage canvas{display:block;width:100%;height:100%;touch-action:none}
+.stage-wrap:fullscreen #haneokaStage{width:100%;height:100%;min-height:0}
+@media(max-width:850px){#haneokaStage{height:62vh;min-height:360px}}
+@media(max-width:480px){#haneokaStage{height:60vh;min-height:340px}}
