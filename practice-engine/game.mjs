@@ -207,7 +207,7 @@ function recordHaneokaJudgement(result = {}) {
   };
   if (state.lastHaneokaJudgement.noteId === null ||
       state.lastHaneokaJudgement.judgedAtMs === null) {
-    status("3D 判定事件缺少音符 ID／時間，無法套用 PJSK 判定核心。");
+    status("3D 引擎回報的判定事件缺少音符 ID／時間（僅供診斷）。");
     return;
   }
   // Raw pointer input is judged by the local Project SEKAI session.
@@ -440,11 +440,13 @@ function laneAt(clientX, clientY, surface = canvas) {
   const topY = 0.06;
   const hitY = 0.84;
   const depth = clamp((localY - topY) / (hitY - topY), 0, 1);
-  const perspective = 0.72 + 0.28 * depth;
+  // Cassiopeia's native touch mapper uses the judgement span horizontally;
+  // its lane coordinate is 0..23 and does not vary with touch Y.
+  const perspective = surface === haneokaStage ? 1 : 0.72 + 0.28 * depth;
   const center = rect.left + rect.width / 2;
   const playableWidth = rect.width * perspective;
-  const lane = ((clientX - (center - playableWidth / 2)) / Math.max(1, playableWidth)) * 24 - 0.5;
-  return clamp(state.mirror ? 23.999 - lane : lane, 0, 23.999);
+  const lane = ((clientX - (center - playableWidth / 2)) / Math.max(1, playableWidth)) * 23;
+  return clamp(state.mirror ? 23 - lane : lane, 0, 23);
 }
 
 function flickVector(dx, dy) {
@@ -1431,6 +1433,8 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       counts: () => ({ ...state.counts }),
       pointerCount: () => state.pointers.size,
       laneAt: (clientX, clientY) => laneAt(clientX, clientY),
+      laneAtStage: (clientX, clientY) => laneAt(clientX, clientY, haneokaStage),
+      directPjskInput: () => !legacyTestMode,
       hasCandidate: (lane, timeMs) => state.session?.hasInputCandidate(lane, timeMs) ?? false,
       lastPointer: () => state.lastPointer ? { ...state.lastPointer } : null,
       storage: () => {
