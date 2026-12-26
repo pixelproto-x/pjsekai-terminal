@@ -207,10 +207,11 @@ function recordHaneokaJudgement(result = {}) {
   };
   if (state.lastHaneokaJudgement.noteId === null ||
       state.lastHaneokaJudgement.judgedAtMs === null) {
-    status("3D 判定事件缺少音符 ID／時間，無法套用 PJSK 判定核心。");
+    status("3D 引擎回報的判定事件缺少音符 ID／時間（僅供診斷）。");
     return;
   }
-  state.session?.applyExternalJudgement(noteId, judgedAtMs);
+  // Raw pointer input is judged by the local Project SEKAI session.
+  // Keep renderer judgements for diagnostics only to avoid double-counting.
 }
 
 async function mountHaneokaPractice(chartDocument) {
@@ -431,19 +432,22 @@ function recordJudgement(event) {
   } else updateHud();
 }
 
-function laneAt(clientX, clientY) {
-  const rect = canvas.getBoundingClientRect();
+function laneAt(clientX, clientY, surface = canvas) {
+  const rect = surface.getBoundingClientRect();
   const height = Math.max(1, rect.height);
   const y = clientY == null ? rect.top + height * 0.84 : clientY;
   const localY = clamp((y - rect.top) / height, 0, 1);
   const topY = 0.06;
   const hitY = 0.84;
   const depth = clamp((localY - topY) / (hitY - topY), 0, 1);
-  const perspective = 0.72 + 0.28 * depth;
+  // Cassiopeia's native touch mapper uses the judgement span horizontally;
+  // its lane coordinate is 0..23 and does not vary with touch Y.
+  const perspective = surface === haneokaStage ? 1 : 0.72 + 0.28 * depth;
   const center = rect.left + rect.width / 2;
   const playableWidth = rect.width * perspective;
-  const lane = ((clientX - (center - playableWidth / 2)) / Math.max(1, playableWidth)) * 24 - 0.5;
-  return clamp(state.mirror ? 23.999 - lane : lane, 0, 23.999);
+  const position = (clientX - (center - playableWidth / 2)) / Math.max(1, playableWidth);
+  const lane = surface === haneokaStage ? position * 23 : position * 24 - 0.5;
+  return clamp(state.mirror ? 23 - lane : lane, 0, 23);
 }
 
 function flickVector(dx, dy) {
@@ -455,10 +459,19 @@ function currentSession() {
   return state.session;
 }
 
+function inputSurface(event) {
+  if (legacyTestMode) return canvas;
+  return event.target instanceof Node && haneokaStage.contains(event.target)
+    ? haneokaStage
+    : null;
+}
+
 function handlePointerDown(event) {
+  const surface = inputSurface(event);
+  if (!surface) return;
   const session = currentSession();
   if (!session) return;
-  const lane = laneAt(event.clientX, event.clientY);
+  const lane = laneAt(event.clientX, event.clientY, surface);
   const now = chartTime();
   const pointer = {
     lane,
@@ -472,7 +485,10 @@ function handlePointerDown(event) {
     velocity: 0
   };
   state.pointers.set(event.pointerId, pointer);
-  try { canvas.setPointerCapture(event.pointerId); } catch {}
+  const captureTarget = event.target instanceof Element && typeof event.target.setPointerCapture === "function"
+    ? event.target
+    : surface;
+  try { captureTarget.setPointerCapture(event.pointerId); } catch {}
   const judgement = session.tap(lane, now, event.pointerId);
   state.lastPointer = { lane, timeMs: now, noteId: judgement?.note?.id ?? null, judgement: judgement?.judgement ?? null };
   state.lastSnapshot = session.updateReusable(now);
@@ -487,7 +503,9 @@ function handlePointerMove(event) {
   const deltaMs = Math.max(1, nowPerf - pointer.lastAt);
   const dx = event.clientX - pointer.lastX;
   const dy = event.clientY - pointer.lastY;
-  const lane = laneAt(event.clientX);
+  const surface = inputSurface(event);
+  if (!surface) return;
+  const lane = laneAt(event.clientX, event.clientY, surface);
   pointer.dx = dx;
   pointer.dy = dy;
   pointer.velocity = Math.hypot(dx, dy) / deltaMs;
@@ -510,7 +528,9 @@ function handlePointerUp(event) {
   const session = currentSession();
   const pointer = state.pointers.get(event.pointerId);
   if (session && pointer) {
-    const lane = laneAt(event.clientX);
+    const surface = inputSurface(event);
+    if (!surface) return;
+    const lane = laneAt(event.clientX, event.clientY, surface);
     if (pointer.velocity >= 0.35) {
       session.flick(lane, flickVector(pointer.dx, pointer.dy), chartTime(), event.pointerId);
     }
@@ -1360,6 +1380,19 @@ canvas.addEventListener("pointercancel", event => {
   state.session?.cancel(event.pointerId);
   state.pointers.delete(event.pointerId);
 });
+
+// Capture at document level so the local PJSK session sees raw stage input
+// even if the embedded renderer stops propagation on its canvas.
+if (!legacyTestMode) {
+  document.addEventListener("pointerdown", handlePointerDown, { capture: true });
+  document.addEventListener("pointermove", handlePointerMove, { capture: true });
+  document.addEventListener("pointerup", handlePointerUp, { capture: true });
+  document.addEventListener("pointercancel", event => {
+    if (!inputSurface(event)) return;
+    state.session?.cancel(event.pointerId);
+    state.pointers.delete(event.pointerId);
+  }, { capture: true });
+}
 window.addEventListener("resize", resize);
 audio.addEventListener("ended", finishGame);
 state.speed = clamp(Number(savedSettings.speed) || Number($("#speed").value) || 7, 1, 12);
@@ -1412,6 +1445,18 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       counts: () => ({ ...state.counts }),
       pointerCount: () => state.pointers.size,
       laneAt: (clientX, clientY) => laneAt(clientX, clientY),
+      laneAtStage: (clientX, clientY) => laneAt(clientX, clientY, haneokaStage),
+      directPjskInput: () => !legacyTestMode,
+      running: () => state.running,
+      seekToChartTime: timeMs => {
+        if (!state.haneokaPlayer || !state.session || !Number.isFinite(timeMs)) return false;
+        const mediaTimeSec = (timeMs + (state.document?.bgmOffsetMs || 0)) / 1000;
+        state.haneokaPlayer.seek(mediaTimeSec);
+        state.haneokaTime = mediaTimeSec;
+        state.lastSnapshot = state.session.reset(timeMs);
+        return mediaTimeSec;
+      },
+      setHaneokaRate: rate => state.haneokaPlayer?.setOptions({ rate }),
       hasCandidate: (lane, timeMs) => state.session?.hasInputCandidate(lane, timeMs) ?? false,
       lastPointer: () => state.lastPointer ? { ...state.lastPointer } : null,
       storage: () => {

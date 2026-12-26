@@ -203,29 +203,91 @@ try {
     throw new Error("3D practice controls are inconsistent: " + JSON.stringify(settings));
   }
 
-  const bridge = await page.evaluate(() => {
+  const directInput = await page.evaluate(async () => {
     const api = window.__PJSK_TEST__;
     const now = api.chartTime();
-    const note = api.notes().find(item => item.timeMs > now + 1000);
-    if (!note) return { error: "No future tap note available for the bridge test" };
-    const snapshot = api.applyRendererJudgement(note.id, note.timeMs + 20);
+    const note = api.notes().find(item => item.timeMs > now + 5000 && !item.processed);
+    if (!note) return { error: "No future tap note available for direct-input test" };
+    const stage = document.querySelector("#haneokaStage");
+    const rect = stage.getBoundingClientRect();
+    const mirror = api.settings().mirror;
+    const noteLane = note.pos + note.size / 2 - 0.5;
+    const visibleLane = mirror ? 23 - noteLane : noteLane;
+    const point = {
+      x: rect.left + (visibleLane / 23) * rect.width,
+      y: rect.top + rect.height * 0.5
+    };
+    const mappedLane = api.laneAtStage(point.x, point.y);
+    await api.setHaneokaRate(0.25);
+    const mediaTimeSec = api.seekToChartTime(note.timeMs - 500);
     return {
-      noteId: note.id,
-      snapshot: snapshot ? { score: snapshot.score, combo: snapshot.combo, maxCombo: snapshot.maxCombo } : null,
-      counts: api.counts(),
-      feedbackTiming: api.settings()?.feedbackTiming,
-      rendererEvent: api.lastHaneokaJudgement(),
-      localEvent: api.lastLocalJudgement()
+      note,
+      point,
+      mappedLane,
+      expectedLane: noteLane,
+      mirror,
+      direct: api.directPjskInput(),
+      mediaTimeSec,
+      initialCounts: api.counts(),
+      initialScore: api.score()
     };
   });
-  if (bridge.error || bridge.snapshot?.combo !== 1 ||
-      bridge.snapshot?.score <= 0 ||
-      bridge.counts?.PERFECT !== 1 ||
-      bridge.feedbackTiming !== "LATE 38ms" ||
-      bridge.rendererEvent?.noteId !== bridge.noteId ||
-      bridge.localEvent?.noteId !== bridge.noteId ||
-      bridge.localEvent?.diffMs !== 38) {
-    throw new Error("PJSK judgement bridge did not rejudge the renderer event: " + JSON.stringify(bridge));
+  if (directInput.error || !directInput.direct ||
+      Math.abs(directInput.mappedLane - directInput.expectedLane) > 0.05 ||
+      !Number.isFinite(directInput.mediaTimeSec)) {
+    throw new Error("3D stage did not map raw input into the PJSK lane: " + JSON.stringify(directInput));
+  }
+
+  await page.waitForFunction(({ timeMs }) =>
+    Math.abs(window.__PJSK_TEST__?.chartTime() - (timeMs - 500)) < 30,
+  { timeMs: directInput.note.timeMs }, { timeout: 10000 });
+  await page.click("#start");
+  await page.waitForFunction(() =>
+    window.__PJSK_TEST__?.haneokaSnapshot()?.playing === true &&
+    window.__PJSK_TEST__?.running() === true,
+  null, { timeout: 10000 });
+  await page.waitForFunction(({ timeMs }) =>
+    window.__PJSK_TEST__?.chartTime() >= timeMs - 80,
+  { timeMs: directInput.note.timeMs }, { timeout: 10000 });
+  await page.mouse.move(directInput.point.x, directInput.point.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForFunction(previous => {
+    const counts = window.__PJSK_TEST__?.counts();
+    return counts && counts.PERFECT + counts.GREAT + counts.GOOD + counts.BAD > previous;
+  }, directInput.initialCounts.PERFECT + directInput.initialCounts.GREAT +
+      directInput.initialCounts.GOOD + directInput.initialCounts.BAD,
+  { timeout: 5000 }).catch(async error => {
+    const debug = await page.evaluate(() => ({
+      running: window.__PJSK_TEST__?.running(),
+      counts: window.__PJSK_TEST__?.counts(),
+      lastPointer: window.__PJSK_TEST__?.lastPointer(),
+      localEvent: window.__PJSK_TEST__?.lastLocalJudgement(),
+      rendererEvent: window.__PJSK_TEST__?.lastHaneokaJudgement(),
+      chartTime: window.__PJSK_TEST__?.chartTime(),
+      stage: (() => {
+        const rect = document.querySelector("#haneokaStage").getBoundingClientRect();
+        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      })()
+    }));
+    throw new Error("Raw stage pointer input did not register in the PJSK core: " +
+      error.message + " " + JSON.stringify(debug));
+  });
+
+  const directResult = await page.evaluate(() => ({
+    counts: window.__PJSK_TEST__.counts(),
+    score: window.__PJSK_TEST__.score(),
+    combo: window.__PJSK_TEST__.combo(),
+    localEvent: window.__PJSK_TEST__.lastLocalJudgement(),
+    lastPointer: window.__PJSK_TEST__.lastPointer(),
+    rendererEvent: window.__PJSK_TEST__.lastHaneokaJudgement()
+  }));
+  if (!directResult.localEvent || directResult.localEvent.noteId !== directInput.note.id ||
+      directResult.score <= directInput.initialScore ||
+      directResult.combo !== 1 ||
+      directResult.lastPointer?.noteId !== directInput.note.id) {
+    throw new Error("Direct PJSK stage input did not produce the expected local judgement: " +
+      JSON.stringify({ directInput, directResult }));
   }
 
   const timingLabels = await page.evaluate(() => ({
