@@ -1938,7 +1938,7 @@ function convertSekaiSus(sourceSus, options = {}) {
   };
   const markerNotes = [];
   for (const row of rows) {
-    if (!/^\\d{3}1[0-9A-Z]$/u.test(row.header) || !row.data.length) continue;
+    if (!/^\d{3}1[0-9A-Z]$/u.test(row.header) || !row.data.length) continue;
     const lane = parseInt(row.header[4], 36);
     if (lane !== 0 && lane !== 15) continue;
     const measure = Number(row.header.slice(0, 3)) + row.measureOffset;
