@@ -210,7 +210,8 @@ function recordHaneokaJudgement(result = {}) {
     status("3D 判定事件缺少音符 ID／時間，無法套用 PJSK 判定核心。");
     return;
   }
-  state.session?.applyExternalJudgement(noteId, judgedAtMs);
+  // Raw pointer input is judged by the local Project SEKAI session.
+  // Keep renderer judgements for diagnostics only to avoid double-counting.
 }
 
 async function mountHaneokaPractice(chartDocument) {
@@ -431,8 +432,8 @@ function recordJudgement(event) {
   } else updateHud();
 }
 
-function laneAt(clientX, clientY) {
-  const rect = canvas.getBoundingClientRect();
+function laneAt(clientX, clientY, surface = canvas) {
+  const rect = surface.getBoundingClientRect();
   const height = Math.max(1, rect.height);
   const y = clientY == null ? rect.top + height * 0.84 : clientY;
   const localY = clamp((y - rect.top) / height, 0, 1);
@@ -458,7 +459,8 @@ function currentSession() {
 function handlePointerDown(event) {
   const session = currentSession();
   if (!session) return;
-  const lane = laneAt(event.clientX, event.clientY);
+  const surface = event.currentTarget instanceof Element ? event.currentTarget : canvas;
+  const lane = laneAt(event.clientX, event.clientY, surface);
   const now = chartTime();
   const pointer = {
     lane,
@@ -472,7 +474,10 @@ function handlePointerDown(event) {
     velocity: 0
   };
   state.pointers.set(event.pointerId, pointer);
-  try { canvas.setPointerCapture(event.pointerId); } catch {}
+  const captureTarget = event.target instanceof Element && typeof event.target.setPointerCapture === "function"
+    ? event.target
+    : surface;
+  try { captureTarget.setPointerCapture(event.pointerId); } catch {}
   const judgement = session.tap(lane, now, event.pointerId);
   state.lastPointer = { lane, timeMs: now, noteId: judgement?.note?.id ?? null, judgement: judgement?.judgement ?? null };
   state.lastSnapshot = session.updateReusable(now);
@@ -487,7 +492,8 @@ function handlePointerMove(event) {
   const deltaMs = Math.max(1, nowPerf - pointer.lastAt);
   const dx = event.clientX - pointer.lastX;
   const dy = event.clientY - pointer.lastY;
-  const lane = laneAt(event.clientX);
+  const surface = event.currentTarget instanceof Element ? event.currentTarget : canvas;
+  const lane = laneAt(event.clientX, event.clientY, surface);
   pointer.dx = dx;
   pointer.dy = dy;
   pointer.velocity = Math.hypot(dx, dy) / deltaMs;
@@ -510,7 +516,8 @@ function handlePointerUp(event) {
   const session = currentSession();
   const pointer = state.pointers.get(event.pointerId);
   if (session && pointer) {
-    const lane = laneAt(event.clientX);
+    const surface = event.currentTarget instanceof Element ? event.currentTarget : canvas;
+    const lane = laneAt(event.clientX, event.clientY, surface);
     if (pointer.velocity >= 0.35) {
       session.flick(lane, flickVector(pointer.dx, pointer.dy), chartTime(), event.pointerId);
     }
@@ -1360,6 +1367,18 @@ canvas.addEventListener("pointercancel", event => {
   state.session?.cancel(event.pointerId);
   state.pointers.delete(event.pointerId);
 });
+
+// Judge raw pointer input locally before the 3D renderer processes the same
+// event. The renderer owns presentation; the PJSK session owns judgement.
+if (!legacyTestMode) {
+  haneokaStage.addEventListener("pointerdown", handlePointerDown, { capture: true });
+  haneokaStage.addEventListener("pointermove", handlePointerMove, { capture: true });
+  haneokaStage.addEventListener("pointerup", handlePointerUp, { capture: true });
+  haneokaStage.addEventListener("pointercancel", event => {
+    state.session?.cancel(event.pointerId);
+    state.pointers.delete(event.pointerId);
+  }, { capture: true });
+}
 window.addEventListener("resize", resize);
 audio.addEventListener("ended", finishGame);
 state.speed = clamp(Number(savedSettings.speed) || Number($("#speed").value) || 7, 1, 12);
