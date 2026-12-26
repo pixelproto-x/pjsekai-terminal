@@ -161,6 +161,7 @@ try {
   await page.locator("#judgementOffset").dispatchEvent("change");
   await page.locator("#totalPower").fill("100000");
   await page.locator("#totalPower").dispatchEvent("change");
+  await page.check("#feverEnabled");
   await page.waitForFunction(() => {
     const applied = window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied;
     return applied?.volume === 0.65 &&
@@ -181,6 +182,7 @@ try {
     effects: document.querySelector("#effects").checked,
     judgementOffset: document.querySelector("#judgementOffset").value,
     totalPower: window.__PJSK_TEST__?.settings()?.totalPower,
+    feverEnabled: window.__PJSK_TEST__?.settings()?.feverEnabled,
     applied: window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied,
     suddenDisabled: document.querySelector("#sudden").disabled,
     hiddenDisabled: document.querySelector("#hidden").disabled
@@ -188,7 +190,7 @@ try {
   if (settings.speed !== "8.5" || !settings.mirror ||
       settings.musicVolume !== "65" || settings.noteSoundEnabled ||
       settings.noteSoundVolume !== "35" || settings.effects ||
-      settings.judgementOffset !== "18" || settings.totalPower !== 100000 ||
+      settings.judgementOffset !== "18" || settings.totalPower !== 100000 || !settings.feverEnabled ||
       settings.applied?.volume !== 0.65 ||
       settings.applied?.noteSoundEnabled !== false ||
       settings.applied?.noteSoundVolume !== 0.35 ||
@@ -246,7 +248,8 @@ try {
       persisted?.noteSoundVolume !== 35 ||
       persisted?.effects !== false ||
       persisted?.judgementOffsetMs !== 18 ||
-      persisted?.totalPower !== 100000) {
+      persisted?.totalPower !== 100000 ||
+      persisted?.feverEnabled !== true) {
     throw new Error("Audio/effects settings were not persisted: " + JSON.stringify(persisted));
   }
 
@@ -265,11 +268,13 @@ try {
     noteSoundVolume: document.querySelector("#noteSoundVolume").value,
     effects: document.querySelector("#effects").checked,
     judgementOffset: document.querySelector("#judgementOffset").value,
-    totalPower: document.querySelector("#totalPower").value
+    totalPower: document.querySelector("#totalPower").value,
+    feverEnabled: document.querySelector("#feverEnabled").checked
   }));
   if (restored.musicVolume !== "65" || restored.noteSoundEnabled ||
       restored.noteSoundVolume !== "35" || restored.effects ||
-      restored.judgementOffset !== "18" || restored.totalPower !== "100000") {
+      restored.judgementOffset !== "18" || restored.totalPower !== "100000" ||
+      !restored.feverEnabled) {
     throw new Error("Audio/effects settings did not restore after reload: " + JSON.stringify(restored));
   }
   console.log("Haneoka 3D practice smoke passed", JSON.stringify({ stage, ready, settings, persisted, restored }));
