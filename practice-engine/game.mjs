@@ -1269,6 +1269,10 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       haneokaReady: () => Boolean(state.haneokaPlayer?.snapshot.phase === "ready"),
       haneokaSnapshot: () => state.haneokaPlayer ? { ...state.haneokaPlayer.snapshot } : null,
       haneokaCounts: () => ({ ...state.counts }),
+      timeline: () => ({
+        skills: state.document?.chart.timeline.skills.map(item => ({ ...item })) ?? [],
+        fever: state.document?.chart.timeline.fever.map(item => ({ ...item })) ?? []
+      }),
       audioReady: () => audio.readyState >= 3,
       audioTime: () => audio.currentTime,
       chartTime: () => chartTime(),
