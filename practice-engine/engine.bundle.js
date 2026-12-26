@@ -132,6 +132,15 @@ function normalizeScore(contributionSum, ceiling, life) {
   void life;
   return Math.round(1e6 * contributionSum / ceiling);
 }
+function projectSekaiSoloScore(contributionSum, weightedNoteTotal, totalPower, musicLevel) {
+  if (![contributionSum, weightedNoteTotal, totalPower, musicLevel].every(Number.isFinite))
+    throw new TypeError("PJSK score inputs must be finite.");
+  if (contributionSum < 0 || weightedNoteTotal < 0 || totalPower < 0 || musicLevel < 1 || musicLevel > 50)
+    throw new RangeError("PJSK score inputs are outside their supported range.");
+  if (weightedNoteTotal === 0 || totalPower === 0) return 0;
+  const levelMultiplier = 1 + 5e-3 * (musicLevel - 5);
+  return Math.floor(totalPower * 4 * levelMultiplier * contributionSum / weightedNoteTotal);
+}
 function lifeDamage(judgement, type, critical = false) {
   if (judgement === 2 /* Bad */) return 50;
   if (judgement === 1 /* Miss */) {
@@ -586,7 +595,15 @@ var ChartSession = class {
     this.autoJudgement = options.autoJudgement ?? (options.automaticPolicy ? (note, context) => resolveAutomaticJudgement(options.automaticPolicy, note.judgementType, context.observedTimeMs) : void 0);
     this.assistLevel = requireAssistLevel(options.assistLevel ?? DEFAULT_ASSIST_LEVEL);
     this.judgementOffsetMs = integerTimeMs(options.judgementOffsetMs ?? 0);
+    this.noteById = new Map(chart.notes.map((note) => [note.id, note]));
     this.playableNotes = chart.notes.filter((note) => note.judged);
+    this.totalPower = Number(options.totalPower ?? 0);
+    this.musicLevel = Number(options.musicLevel ?? 5);
+    this.feverEnabled = options.feverEnabled === true;
+    if (!Number.isFinite(this.totalPower) || this.totalPower < 0 || this.totalPower > 1e6)
+      throw new RangeError("Total power must be between 0 and 1,000,000.");
+    if (!Number.isFinite(this.musicLevel) || this.musicLevel < 1 || this.musicLevel > 50)
+      throw new RangeError("Music level must be between 1 and 50.");
     const longLines = chart.lines.filter((line) => line.kind === "long");
     const memberships = /* @__PURE__ */ new Map();
     const starts = /* @__PURE__ */ new Map();
@@ -632,6 +649,10 @@ var ChartSession = class {
       (maximum, note) => Math.max(maximum, maximumLateWindow2(note.judgementType, this.assistLevel)),
       0
     );
+    this.weightedNoteTotal = this.playableNotes.reduce(
+      (sum, note) => sum + noteWeight(note.operateType, note.critical),
+      0
+    );
     this.ceiling = this.scoringComboPolicy === "strict-prior-note-time" ? perfectCeilingAtNoteTimes(this.playableNotes) : perfectCeiling(this.playableNotes);
     this.presentationTimeline = new SessionTimeline(chart.timeline, { skill: (event) => this.emit("skill", event), fever: (event) => this.emit("fever", event), callChange: (event) => this.emit("callChange", event) });
     this.reusableSnapshot = {
@@ -668,6 +689,7 @@ var ChartSession = class {
     isActive: (lineId) => this.isLongLineActive(lineId)
   });
   playableNotes;
+  noteById;
   longLineIdsByNoteId;
   longLineStartIdsByNoteId;
   longLineEndIdsByNoteId;
@@ -681,6 +703,11 @@ var ChartSession = class {
   activePointers = /* @__PURE__ */ new Map();
   presentationTimeline;
   ceiling;
+  weightedNoteTotal;
+  totalPower;
+  musicLevel;
+  feverEnabled;
+  officialContributionSum = 0;
   scoringComboPolicy;
   scoringGroupTime = Number.NaN;
   scoringGroupCombo = 0;
@@ -708,6 +735,40 @@ var ChartSession = class {
   }
   setOffset(milliseconds) {
     this.judgementOffsetMs = integerTimeMs(milliseconds);
+  }
+  setScoringConfig(options) {
+    if (options.totalPower !== void 0) {
+      const value = Number(options.totalPower);
+      if (!Number.isFinite(value) || value < 0 || value > 1e6)
+        throw new RangeError("Total power must be between 0 and 1,000,000.");
+      this.totalPower = value;
+    }
+    if (options.musicLevel !== void 0) {
+      const value = Number(options.musicLevel);
+      if (!Number.isFinite(value) || value < 1 || value > 50)
+        throw new RangeError("Music level must be between 1 and 50.");
+      this.musicLevel = value;
+    }
+    if (options.feverEnabled !== void 0) this.feverEnabled = options.feverEnabled === true;
+    this.score = this.calculateScore();
+    return this.snapshot();
+  }
+  calculateScore() {
+    return this.totalPower > 0 ? projectSekaiSoloScore(this.officialContributionSum, this.weightedNoteTotal, this.totalPower, this.musicLevel) : normalizeScore(this.contributionSum, this.ceiling, this.life);
+  }
+  /**
+   * Re-evaluate a renderer-reported note event with this session's source-game
+   * timing policy. The renderer supplies the note ID and raw input timestamp;
+   * lane/gesture acceptance remains the renderer host's responsibility.
+   */
+  applyExternalJudgement(noteId, inputTimeMs) {
+    if (this.mode !== "play" || !Number.isSafeInteger(noteId) || !Number.isFinite(inputTimeMs)) return null;
+    const note = this.noteById.get(noteId);
+    if (!note || !note.judged || this.processed.has(noteId)) return null;
+    const judgedAtMs = integerTimeMs(inputTimeMs);
+    const diffMs = judgedAtMs + this.judgementOffsetMs - note.timeMs;
+    const result = judge(note.judgementType, diffMs, this.assistLevel, note.critical);
+    return this.apply(note, result.judgement, result.timing, diffMs, judgedAtMs);
   }
   setMode(mode) {
     this.requireScoringMode(mode);
@@ -856,6 +917,7 @@ var ChartSession = class {
     this.processed.clear();
     this.pendingLastTiming.clear();
     this.contributionSum = 0;
+    this.officialContributionSum = 0;
     this.scoringGroupTime = Number.NaN;
     this.scoringGroupCombo = 0;
     this.score = 0;
@@ -1135,8 +1197,18 @@ var ChartSession = class {
       this.fullCombo = false;
     }
     this.life = Math.max(0, this.life - lifeDamage(judgement, note.operateType, note.critical));
-    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : previousCombo, note.critical);
-    const score = normalizeScore(this.contributionSum, this.ceiling, this.life);
+    const noteContribution = contribution(
+      judgement,
+      note.operateType,
+      this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : previousCombo,
+      note.critical
+    );
+    this.contributionSum += noteContribution;
+    const feverMultiplier = this.feverEnabled && this.chart.timeline.fever.some(
+      (section) => note.timeMs >= section.startTimeMs && note.timeMs < section.endTimeMs
+    ) ? 1.5 : 1;
+    this.officialContributionSum += noteContribution * feverMultiplier;
+    const score = this.calculateScore();
     this.score = score;
     const event = {
       note,
@@ -2161,5 +2233,6 @@ export {
   lifeDamage,
   noteWeight,
   perfectCeiling,
+  projectSekaiSoloScore,
   sekaiEase
 };

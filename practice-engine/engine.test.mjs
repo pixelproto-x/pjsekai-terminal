@@ -9,6 +9,7 @@ import {
   judgementFactor,
   noteWeight,
   comboBonus,
+  projectSekaiSoloScore,
   judge,
   NoteJudgementType
 } from "./engine.bundle.js";
@@ -214,4 +215,88 @@ test("PJSK v3.0.5+ slide-end and trace windows use their own asymmetric timing",
   assert.equal(judge(NoteJudgementType.SlideEndTrace, -108).judgement, NoteSimulateJudgement.Perfect);
   assert.equal(judge(NoteJudgementType.SlideEndTrace, 133).judgement, NoteSimulateJudgement.Perfect);
   assert.equal(judge(NoteJudgementType.SlideEndTrace, 134).judgement, NoteSimulateJudgement.Miss);
+});
+
+
+test("renderer-reported note events are rejudged by the PJSK session and cannot score twice", () => {
+  const document = convertSekaiSus(header + "#00018: 11\n");
+  const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
+  assert.ok(note);
+  const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
+  const events = [];
+  session.on("judgement", event => events.push(event));
+
+  const perfect = session.applyExternalJudgement(note.id, note.timeMs + 41);
+  assert.equal(perfect?.judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(perfect?.diffMs, 41);
+  assert.equal(perfect?.combo, 1);
+  assert.equal(events.length, 1);
+
+  assert.equal(session.applyExternalJudgement(note.id, note.timeMs + 41), null);
+  assert.equal(events.length, 1);
+
+  const offsetSession = new ChartSession(document.chart, {
+    mode: "play",
+    assistLevel: 0,
+    judgementOffsetMs: 18
+  });
+  const late = offsetSession.applyExternalJudgement(note.id, note.timeMs + 20);
+  assert.equal(late?.diffMs, 38);
+  assert.equal(late?.judgement, NoteSimulateJudgement.Perfect);
+});
+
+
+test("Project SEKAI solo base score uses team power, weighted note total and song level", () => {
+  assert.equal(projectSekaiSoloScore(1, 1, 100000, 5), 400000);
+  assert.equal(projectSekaiSoloScore(1, 1, 100000, 25), 440000);
+  assert.equal(projectSekaiSoloScore(0.7, 1, 100000, 25), 308000);
+  assert.equal(projectSekaiSoloScore(1, 0, 100000, 25), 0);
+});
+
+test("ChartSession switches from normalized practice score to PJSK solo base score", () => {
+  const document = convertSekaiSus(header + "#00018: 11\n");
+  const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
+  assert.ok(note);
+  const session = new ChartSession(document.chart, {
+    mode: "play",
+    assistLevel: 0,
+    totalPower: 100000,
+    musicLevel: 25
+  });
+  const event = session.applyExternalJudgement(note.id, note.timeMs);
+  assert.equal(event?.score, 440000);
+  const updated = session.setScoringConfig({ totalPower: 200000 });
+  assert.equal(updated.score, 880000);
+  assert.equal(updated.combo, 1);
+});
+
+
+test("PJSK multiplayer FEVER applies x1.5 only inside the chart fever section", () => {
+  const document = convertSekaiSus(header + "#00018: 11\n");
+  document.chart.timeline.fever.push({
+    index: 0,
+    startTick: 0,
+    endTick: 480,
+    startTimeMs: 0,
+    endTimeMs: 500
+  });
+  const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
+  assert.ok(note);
+  const withFever = new ChartSession(document.chart, {
+    mode: "play",
+    totalPower: 100000,
+    musicLevel: 5,
+    feverEnabled: true
+  });
+  const feverEvent = withFever.applyExternalJudgement(note.id, note.timeMs);
+  assert.equal(feverEvent?.score, 600000);
+
+  const withoutFever = new ChartSession(document.chart, {
+    mode: "play",
+    totalPower: 100000,
+    musicLevel: 5,
+    feverEnabled: false
+  });
+  const normalEvent = withoutFever.applyExternalJudgement(note.id, note.timeMs);
+  assert.equal(normalEvent?.score, 400000);
 });

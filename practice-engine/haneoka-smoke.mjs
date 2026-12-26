@@ -159,16 +159,19 @@ try {
   await page.uncheck("#effects");
   await page.locator("#judgementOffset").fill("18");
   await page.locator("#judgementOffset").dispatchEvent("change");
+  await page.locator("#totalPower").fill("100000");
+  await page.locator("#totalPower").dispatchEvent("change");
+  await page.check("#feverEnabled");
   await page.waitForFunction(() => {
     const applied = window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied;
     return applied?.volume === 0.65 &&
       applied?.noteSoundEnabled === false &&
       applied?.noteSoundVolume === 0.35 &&
       applied?.settings?.effects === false &&
-      applied?.settings?.judgementOffsetMs === 18 &&
-      applied?.settings?.showFastSlow === true &&
-      applied?.settings?.showPerfectFastSlow === true &&
-      applied?.settings?.showJudgeOffsetMs === true;
+      applied?.settings?.judgementOffsetMs === undefined &&
+      applied?.settings?.showFastSlow === false &&
+      applied?.settings?.showPerfectFastSlow === false &&
+      applied?.settings?.showJudgeOffsetMs === false;
   }, null, { timeout: 15000 });
   const settings = await page.evaluate(() => ({
     speed: document.querySelector("#speed").value,
@@ -178,6 +181,8 @@ try {
     noteSoundVolume: document.querySelector("#noteSoundVolume").value,
     effects: document.querySelector("#effects").checked,
     judgementOffset: document.querySelector("#judgementOffset").value,
+    totalPower: window.__PJSK_TEST__?.settings()?.totalPower,
+    feverEnabled: window.__PJSK_TEST__?.settings()?.feverEnabled,
     applied: window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied,
     suddenDisabled: document.querySelector("#sudden").disabled,
     hiddenDisabled: document.querySelector("#hidden").disabled
@@ -185,17 +190,42 @@ try {
   if (settings.speed !== "8.5" || !settings.mirror ||
       settings.musicVolume !== "65" || settings.noteSoundEnabled ||
       settings.noteSoundVolume !== "35" || settings.effects ||
-      settings.judgementOffset !== "18" ||
+      settings.judgementOffset !== "18" || settings.totalPower !== 100000 || !settings.feverEnabled ||
       settings.applied?.volume !== 0.65 ||
       settings.applied?.noteSoundEnabled !== false ||
       settings.applied?.noteSoundVolume !== 0.35 ||
       settings.applied?.settings?.effects !== false ||
-      settings.applied?.settings?.judgementOffsetMs !== 18 ||
-      settings.applied?.settings?.showFastSlow !== true ||
-      settings.applied?.settings?.showPerfectFastSlow !== true ||
-      settings.applied?.settings?.showJudgeOffsetMs !== true ||
+      settings.applied?.settings?.judgementOffsetMs !== undefined ||
+      settings.applied?.settings?.showFastSlow !== false ||
+      settings.applied?.settings?.showPerfectFastSlow !== false ||
+      settings.applied?.settings?.showJudgeOffsetMs !== false ||
       !settings.suddenDisabled || !settings.hiddenDisabled) {
     throw new Error("3D practice controls are inconsistent: " + JSON.stringify(settings));
+  }
+
+  const bridge = await page.evaluate(() => {
+    const api = window.__PJSK_TEST__;
+    const now = api.chartTime();
+    const note = api.notes().find(item => item.timeMs > now + 1000);
+    if (!note) return { error: "No future tap note available for the bridge test" };
+    const snapshot = api.applyRendererJudgement(note.id, note.timeMs + 20);
+    return {
+      noteId: note.id,
+      snapshot: snapshot ? { score: snapshot.score, combo: snapshot.combo, maxCombo: snapshot.maxCombo } : null,
+      counts: api.counts(),
+      feedbackTiming: api.settings()?.feedbackTiming,
+      rendererEvent: api.lastHaneokaJudgement(),
+      localEvent: api.lastLocalJudgement()
+    };
+  });
+  if (bridge.error || bridge.snapshot?.combo !== 1 ||
+      bridge.snapshot?.score <= 0 ||
+      bridge.counts?.PERFECT !== 1 ||
+      bridge.feedbackTiming !== "LATE 38ms" ||
+      bridge.rendererEvent?.noteId !== bridge.noteId ||
+      bridge.localEvent?.noteId !== bridge.noteId ||
+      bridge.localEvent?.diffMs !== 38) {
+    throw new Error("PJSK judgement bridge did not rejudge the renderer event: " + JSON.stringify(bridge));
   }
 
   const timingLabels = await page.evaluate(() => ({
@@ -217,7 +247,9 @@ try {
       persisted?.noteSoundEnabled !== false ||
       persisted?.noteSoundVolume !== 35 ||
       persisted?.effects !== false ||
-      persisted?.judgementOffsetMs !== 18) {
+      persisted?.judgementOffsetMs !== 18 ||
+      persisted?.totalPower !== 100000 ||
+      persisted?.feverEnabled !== true) {
     throw new Error("Audio/effects settings were not persisted: " + JSON.stringify(persisted));
   }
 
@@ -235,11 +267,14 @@ try {
     noteSoundEnabled: document.querySelector("#noteSoundEnabled").checked,
     noteSoundVolume: document.querySelector("#noteSoundVolume").value,
     effects: document.querySelector("#effects").checked,
-    judgementOffset: document.querySelector("#judgementOffset").value
+    judgementOffset: document.querySelector("#judgementOffset").value,
+    totalPower: document.querySelector("#totalPower").value,
+    feverEnabled: document.querySelector("#feverEnabled").checked
   }));
   if (restored.musicVolume !== "65" || restored.noteSoundEnabled ||
       restored.noteSoundVolume !== "35" || restored.effects ||
-      restored.judgementOffset !== "18") {
+      restored.judgementOffset !== "18" || restored.totalPower !== "100000" ||
+      !restored.feverEnabled) {
     throw new Error("Audio/effects settings did not restore after reload: " + JSON.stringify(restored));
   }
   console.log("Haneoka 3D practice smoke passed", JSON.stringify({ stage, ready, settings, persisted, restored }));
