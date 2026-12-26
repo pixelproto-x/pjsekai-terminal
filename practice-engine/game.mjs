@@ -1341,6 +1341,11 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       haneokaSnapshot: () => state.haneokaPlayer ? { ...state.haneokaPlayer.snapshot } : null,
       haneokaCounts: () => ({ ...state.counts }),
       lastHaneokaJudgement: () => state.lastHaneokaJudgement ? { ...state.lastHaneokaJudgement } : null,
+      lastLocalJudgement: () => state.lastSnapshot?.lastJudgement ? {
+        noteId: state.lastSnapshot.lastJudgement.note.id,
+        diffMs: state.lastSnapshot.lastJudgement.diffMs,
+        judgement: state.lastSnapshot.lastJudgement.judgement
+      } : null,
       applyRendererJudgement: (noteId, judgedAtMs) => {
         recordHaneokaJudgement({
           note: { id: noteId },
