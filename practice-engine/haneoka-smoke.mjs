@@ -157,12 +157,18 @@ try {
     element.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await page.uncheck("#effects");
+  await page.locator("#judgementOffset").fill("18");
+  await page.locator("#judgementOffset").dispatchEvent("change");
   await page.waitForFunction(() => {
     const applied = window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied;
     return applied?.volume === 0.65 &&
       applied?.noteSoundEnabled === false &&
       applied?.noteSoundVolume === 0.35 &&
-      applied?.settings?.effects === false;
+      applied?.settings?.effects === false &&
+      applied?.settings?.judgementOffsetMs === 18 &&
+      applied?.settings?.showFastSlow === true &&
+      applied?.settings?.showPerfectFastSlow === true &&
+      applied?.settings?.showJudgeOffsetMs === true;
   }, null, { timeout: 15000 });
   const settings = await page.evaluate(() => ({
     speed: document.querySelector("#speed").value,
@@ -171,6 +177,7 @@ try {
     noteSoundEnabled: document.querySelector("#noteSoundEnabled").checked,
     noteSoundVolume: document.querySelector("#noteSoundVolume").value,
     effects: document.querySelector("#effects").checked,
+    judgementOffset: document.querySelector("#judgementOffset").value,
     applied: window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied,
     suddenDisabled: document.querySelector("#sudden").disabled,
     hiddenDisabled: document.querySelector("#hidden").disabled
@@ -178,12 +185,28 @@ try {
   if (settings.speed !== "8.5" || !settings.mirror ||
       settings.musicVolume !== "65" || settings.noteSoundEnabled ||
       settings.noteSoundVolume !== "35" || settings.effects ||
+      settings.judgementOffset !== "18" ||
       settings.applied?.volume !== 0.65 ||
       settings.applied?.noteSoundEnabled !== false ||
       settings.applied?.noteSoundVolume !== 0.35 ||
       settings.applied?.settings?.effects !== false ||
+      settings.applied?.settings?.judgementOffsetMs !== 18 ||
+      settings.applied?.settings?.showFastSlow !== true ||
+      settings.applied?.settings?.showPerfectFastSlow !== true ||
+      settings.applied?.settings?.showJudgeOffsetMs !== true ||
       !settings.suddenDisabled || !settings.hiddenDisabled) {
     throw new Error("3D practice controls are inconsistent: " + JSON.stringify(settings));
+  }
+
+  const timingLabels = await page.evaluate(() => ({
+    fast: window.__PJSK_TEST__?.formatJudgementTiming(-14),
+    late: window.__PJSK_TEST__?.formatJudgementTiming(12),
+    exact: window.__PJSK_TEST__?.formatJudgementTiming(0)
+  }));
+  if (timingLabels.fast !== "FAST 14ms" ||
+      timingLabels.late !== "LATE 12ms" ||
+      timingLabels.exact !== "EXACT") {
+    throw new Error("FAST/LATE timing feedback is incorrect: " + JSON.stringify(timingLabels));
   }
 
   const persisted = await page.evaluate(() => {
@@ -193,7 +216,8 @@ try {
   if (persisted?.musicVolume !== 65 ||
       persisted?.noteSoundEnabled !== false ||
       persisted?.noteSoundVolume !== 35 ||
-      persisted?.effects !== false) {
+      persisted?.effects !== false ||
+      persisted?.judgementOffsetMs !== 18) {
     throw new Error("Audio/effects settings were not persisted: " + JSON.stringify(persisted));
   }
 
@@ -210,10 +234,12 @@ try {
     musicVolume: document.querySelector("#musicVolume").value,
     noteSoundEnabled: document.querySelector("#noteSoundEnabled").checked,
     noteSoundVolume: document.querySelector("#noteSoundVolume").value,
-    effects: document.querySelector("#effects").checked
+    effects: document.querySelector("#effects").checked,
+    judgementOffset: document.querySelector("#judgementOffset").value
   }));
   if (restored.musicVolume !== "65" || restored.noteSoundEnabled ||
-      restored.noteSoundVolume !== "35" || restored.effects) {
+      restored.noteSoundVolume !== "35" || restored.effects ||
+      restored.judgementOffset !== "18") {
     throw new Error("Audio/effects settings did not restore after reload: " + JSON.stringify(restored));
   }
   console.log("Haneoka 3D practice smoke passed", JSON.stringify({ stage, ready, settings, persisted, restored }));

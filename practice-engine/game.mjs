@@ -56,7 +56,8 @@ function persistPracticeSettings() {
     musicVolume: state.musicVolume,
     noteSoundEnabled: state.noteSoundEnabled,
     noteSoundVolume: state.noteSoundVolume,
-    effects: state.effects
+    effects: state.effects,
+    judgementOffsetMs: state.judgementOffsetMs
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -100,6 +101,8 @@ const state = {
   noteSoundEnabled: savedSettings.noteSoundEnabled !== false,
   noteSoundVolume: clamp(Number(savedSettings.noteSoundVolume ?? 70), 0, 100),
   effects: savedSettings.effects !== false,
+  judgementOffsetMs: clamp(Number(savedSettings.judgementOffsetMs) || 0, -250, 250),
+  feedbackTiming: "",
   haneokaOptionsApplied: null,
   haneokaOptionsQueue: Promise.resolve(),
   counts: { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 },
@@ -149,7 +152,8 @@ function updateHaneokaHud(result = {}) {
   if (result.score != null) $("#score").textContent = Number(result.score).toLocaleString();
   if (result.combo != null) $("#combo").textContent = String(result.combo);
   if (state.feedback) {
-    $("#judgement").textContent = state.feedback;
+    $("#judgement").textContent = state.feedback +
+      (state.feedbackTiming ? " · " + state.feedbackTiming : "");
     $("#judgement").className = "judgement " + state.feedback.toLowerCase();
   }
 }
@@ -161,7 +165,13 @@ function applyHaneokaOptions() {
     volume: state.musicVolume / 100,
     noteSoundEnabled: state.noteSoundEnabled,
     noteSoundVolume: state.noteSoundVolume / 100,
-    settings: { effects: state.effects }
+    settings: {
+      effects: state.effects,
+      judgementOffsetMs: state.judgementOffsetMs,
+      showFastSlow: true,
+      showPerfectFastSlow: true,
+      showJudgeOffsetMs: true
+    }
   };
   state.haneokaOptionsQueue = state.haneokaOptionsQueue
     .catch(() => {})
@@ -175,6 +185,13 @@ function applyHaneokaOptions() {
     .catch(error => status("套用音效／特效設定失敗：" + error.message));
 }
 
+function formatJudgementTiming(diffMs) {
+  if (!Number.isFinite(Number(diffMs))) return "";
+  const value = Number(diffMs);
+  if (value === 0) return "EXACT";
+  return (value < 0 ? "FAST " : "LATE ") + Math.abs(Math.round(value)) + "ms";
+}
+
 function recordHaneokaJudgement(result = {}) {
   const raw = String(result.judgement ?? result.result ?? "").toLowerCase();
   const name = raw.includes("perfect") ? "PERFECT"
@@ -185,6 +202,7 @@ function recordHaneokaJudgement(result = {}) {
   if (!name) return;
   state.counts[name] = (state.counts[name] || 0) + 1;
   state.feedback = name;
+  state.feedbackTiming = formatJudgementTiming(result.diffMs);
   state.feedbackUntil = performance.now() + 500;
   state.haneokaMaxCombo = Math.max(state.haneokaMaxCombo, Number(result.maxCombo || 0));
   updateHaneokaHud(result);
@@ -225,6 +243,10 @@ async function mountHaneokaPractice(chartDocument) {
       noteSpeed: state.speed,
       mirror: state.mirror,
       effects: state.effects,
+      judgementOffsetMs: state.judgementOffsetMs,
+      showFastSlow: true,
+      showPerfectFastSlow: true,
+      showJudgeOffsetMs: true,
       showJudgementLine: true,
       graphicsQuality: 2
     },
@@ -254,6 +276,7 @@ async function mountHaneokaPractice(chartDocument) {
           player.seek(state.loop.a);
           state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
           state.feedback = "";
+          state.feedbackTiming = "";
           state.haneokaMaxCombo = 0;
           updateHaneokaHud({ score: 0, combo: 0 });
           setTimeout(() => { state.haneokaLoopJumping = false; }, 300);
@@ -269,7 +292,13 @@ async function mountHaneokaPractice(chartDocument) {
     volume: state.musicVolume / 100,
     noteSoundEnabled: state.noteSoundEnabled,
     noteSoundVolume: state.noteSoundVolume / 100,
-    settings: { effects: state.effects }
+    settings: {
+      effects: state.effects,
+      judgementOffsetMs: state.judgementOffsetMs,
+      showFastSlow: true,
+      showPerfectFastSlow: true,
+      showJudgeOffsetMs: true
+    }
   };
   status("3D 場景已建立，正在載入舞台素材與音源…");
   await Promise.race([
@@ -678,6 +707,7 @@ function resetLoopPass() {
   state.pointers.clear();
   state.lastPointer = null;
   state.feedback = "";
+  state.feedbackTiming = "";
   state.feedbackUntil = 0;
   state.lastSnapshot = state.session.reset(chartTime());
   updateHud(state.lastSnapshot);
@@ -751,6 +781,7 @@ function resetGame() {
   state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
   state.pointers.clear();
   state.feedback = "";
+  state.feedbackTiming = "";
   state.feedbackUntil = 0;
   if (state.session) {
     const startSeconds = state.loop.enabled ? state.loop.a : 0;
@@ -1104,6 +1135,22 @@ $("#speed").addEventListener("input", () => {
 });
 $("#speed").addEventListener("change", persistPracticeSettings);
 
+function syncTimingControls() {
+  $("#judgementOffset").value = String(state.judgementOffsetMs);
+}
+$("#judgementOffset").addEventListener("change", () => {
+  const value = Number($("#judgementOffset").value);
+  if (!Number.isFinite(value)) {
+    syncTimingControls();
+    return;
+  }
+  state.judgementOffsetMs = clamp(Math.round(value), -250, 250);
+  syncTimingControls();
+  persistPracticeSettings();
+  applyHaneokaOptions();
+  status("判定調整已設為 " + state.judgementOffsetMs + " ms");
+});
+
 function syncAudioControls() {
   $("#musicVolume").value = String(state.musicVolume);
   $("#musicVolumeValue").textContent = state.musicVolume + "%";
@@ -1259,6 +1306,7 @@ $("#mirror").checked = state.mirror;
 $("#sudden").checked = state.sudden;
 $("#hidden").checked = state.hidden;
 syncAudioControls();
+syncTimingControls();
 syncLoopControls();
 resize();
 
@@ -1269,6 +1317,7 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       haneokaReady: () => Boolean(state.haneokaPlayer?.snapshot.phase === "ready"),
       haneokaSnapshot: () => state.haneokaPlayer ? { ...state.haneokaPlayer.snapshot } : null,
       haneokaCounts: () => ({ ...state.counts }),
+      formatJudgementTiming,
       timeline: () => ({
         skills: state.document?.chart.timeline.skills.map(item => ({ ...item })) ?? [],
         fever: state.document?.chart.timeline.fever.map(item => ({ ...item })) ?? []
@@ -1297,6 +1346,8 @@ if (new URLSearchParams(location.search).get("test") === "1") {
         noteSoundEnabled: state.noteSoundEnabled,
         noteSoundVolume: state.noteSoundVolume,
         effects: state.effects,
+        judgementOffsetMs: state.judgementOffsetMs,
+        feedbackTiming: state.feedbackTiming,
         haneokaOptionsApplied: state.haneokaOptionsApplied ? {
           ...state.haneokaOptionsApplied,
           settings: { ...state.haneokaOptionsApplied.settings }
