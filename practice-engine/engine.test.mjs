@@ -219,7 +219,7 @@ test("PJSK v3.0.5+ slide-end and trace windows use their own asymmetric timing",
 
 
 test("renderer-reported note events are rejudged by the PJSK session and cannot score twice", () => {
-  const document = convertSekaiSus(header + "#00018: 11\\n");
+  const document = convertSekaiSus(header + "#00018: 11\n");
   const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
   assert.ok(note);
   const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
@@ -254,7 +254,7 @@ test("Project SEKAI solo base score uses team power, weighted note total and son
 });
 
 test("ChartSession switches from normalized practice score to PJSK solo base score", () => {
-  const document = convertSekaiSus(header + "#00018: 11\\n");
+  const document = convertSekaiSus(header + "#00018: 11\n");
   const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
   assert.ok(note);
   const session = new ChartSession(document.chart, {
