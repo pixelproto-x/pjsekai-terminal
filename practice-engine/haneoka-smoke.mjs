@@ -203,7 +203,7 @@ try {
     throw new Error("3D practice controls are inconsistent: " + JSON.stringify(settings));
   }
 
-  const directInput = await page.evaluate(() => {
+  const directInput = await page.evaluate(async () => {
     const api = window.__PJSK_TEST__;
     const now = api.chartTime();
     const note = api.notes().find(item => item.timeMs > now + 1000 && !item.processed);
@@ -218,6 +218,8 @@ try {
       y: rect.top + rect.height * 0.82
     };
     const mappedLane = api.laneAtStage(point.x, point.y);
+    await api.setHaneokaRate(0.25);
+    const mediaTimeSec = api.seekToChartTime(note.timeMs - 80);
     return {
       note,
       point,
@@ -225,21 +227,28 @@ try {
       expectedLane: noteLane,
       mirror,
       direct: api.directPjskInput(),
+      mediaTimeSec,
       initialCounts: api.counts(),
       initialScore: api.score()
     };
   });
   if (directInput.error || !directInput.direct ||
-      Math.abs(directInput.mappedLane - directInput.expectedLane) > 0.05) {
+      Math.abs(directInput.mappedLane - directInput.expectedLane) > 0.05 ||
+      !Number.isFinite(directInput.mediaTimeSec)) {
     throw new Error("3D stage did not map raw input into the PJSK lane: " + JSON.stringify(directInput));
   }
 
-  await page.click("#start");
-  await page.waitForFunction(() => window.__PJSK_TEST__?.haneokaSnapshot()?.playing === true,
-    null, { timeout: 10000 });
   await page.waitForFunction(({ timeMs }) =>
-    window.__PJSK_TEST__?.chartTime() >= timeMs - 25,
-  { timeMs: directInput.note.timeMs }, { timeout: 15000 });
+    Math.abs(window.__PJSK_TEST__?.chartTime() - (timeMs - 80)) < 30,
+  { timeMs: directInput.note.timeMs }, { timeout: 10000 });
+  await page.click("#start");
+  await page.waitForFunction(() =>
+    window.__PJSK_TEST__?.haneokaSnapshot()?.playing === true &&
+    window.__PJSK_TEST__?.running() === true,
+  null, { timeout: 10000 });
+  await page.waitForFunction(({ timeMs }) =>
+    window.__PJSK_TEST__?.chartTime() >= timeMs - 35,
+  { timeMs: directInput.note.timeMs }, { timeout: 10000 });
   await page.mouse.move(directInput.point.x, directInput.point.y);
   await page.mouse.down();
   await page.mouse.up();
@@ -250,6 +259,7 @@ try {
       directInput.initialCounts.GOOD + directInput.initialCounts.BAD,
   { timeout: 5000 }).catch(async error => {
     const debug = await page.evaluate(() => ({
+      running: window.__PJSK_TEST__?.running(),
       counts: window.__PJSK_TEST__?.counts(),
       lastPointer: window.__PJSK_TEST__?.lastPointer(),
       localEvent: window.__PJSK_TEST__?.lastLocalJudgement(),
