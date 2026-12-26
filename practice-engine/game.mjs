@@ -103,6 +103,7 @@ const state = {
   effects: savedSettings.effects !== false,
   judgementOffsetMs: clamp(Number(savedSettings.judgementOffsetMs) || 0, -250, 250),
   feedbackTiming: "",
+  lastHaneokaJudgement: null,
   haneokaOptionsApplied: null,
   haneokaOptionsQueue: Promise.resolve(),
   counts: { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 },
@@ -167,10 +168,10 @@ function applyHaneokaOptions() {
     noteSoundVolume: state.noteSoundVolume / 100,
     settings: {
       effects: state.effects,
-      judgementOffsetMs: state.judgementOffsetMs,
-      showFastSlow: true,
-      showPerfectFastSlow: true,
-      showJudgeOffsetMs: true
+      showFastSlow: false,
+      showPerfectFastSlow: false,
+      showJudgeOffsetMs: false,
+      judgeResultPosition: "none"
     }
   };
   state.haneokaOptionsQueue = state.haneokaOptionsQueue
@@ -193,19 +194,19 @@ function formatJudgementTiming(diffMs) {
 }
 
 function recordHaneokaJudgement(result = {}) {
-  const raw = String(result.judgement ?? result.result ?? "").toLowerCase();
-  const name = raw.includes("perfect") ? "PERFECT"
-    : raw.includes("great") ? "GREAT"
-    : raw.includes("good") ? "GOOD"
-    : raw.includes("bad") ? "BAD"
-    : raw.includes("miss") ? "MISS" : "";
-  if (!name) return;
-  state.counts[name] = (state.counts[name] || 0) + 1;
-  state.feedback = name;
-  state.feedbackTiming = formatJudgementTiming(result.diffMs);
-  state.feedbackUntil = performance.now() + 500;
-  state.haneokaMaxCombo = Math.max(state.haneokaMaxCombo, Number(result.maxCombo || 0));
-  updateHaneokaHud(result);
+  const noteId = result.note?.id;
+  const judgedAtMs = result.judgedAtMs;
+  state.lastHaneokaJudgement = {
+    noteId: Number.isSafeInteger(noteId) ? noteId : null,
+    judgedAtMs: Number.isFinite(judgedAtMs) ? judgedAtMs : null,
+    diffMs: Number.isFinite(result.diffMs) ? result.diffMs : null
+  };
+  if (state.lastHaneokaJudgement.noteId === null ||
+      state.lastHaneokaJudgement.judgedAtMs === null) {
+    status("3D 判定事件缺少音符 ID／時間，無法套用 PJSK 判定核心。");
+    return;
+  }
+  state.session?.applyExternalJudgement(noteId, judgedAtMs);
 }
 
 async function mountHaneokaPractice(chartDocument) {
@@ -243,10 +244,10 @@ async function mountHaneokaPractice(chartDocument) {
       noteSpeed: state.speed,
       mirror: state.mirror,
       effects: state.effects,
-      judgementOffsetMs: state.judgementOffsetMs,
-      showFastSlow: true,
-      showPerfectFastSlow: true,
-      showJudgeOffsetMs: true,
+      showFastSlow: false,
+      showPerfectFastSlow: false,
+      showJudgeOffsetMs: false,
+      judgeResultPosition: "none",
       showJudgementLine: true,
       graphicsQuality: 2
     },
@@ -266,6 +267,12 @@ async function mountHaneokaPractice(chartDocument) {
         const seconds = typeof value === "number" ? value : Number(value?.time ?? player.snapshot.time);
         state.haneokaTime = Number.isFinite(seconds) ? seconds : player.snapshot.time;
         state.haneokaDuration = player.snapshot.duration || state.haneokaDuration;
+        if (state.session) {
+          state.lastSnapshot = state.session.update(
+            state.haneokaTime * 1000 - (state.document?.bgmOffsetMs || 0)
+          );
+          updateHaneokaHud({ score: state.lastSnapshot.score, combo: state.lastSnapshot.combo });
+        }
         if (state.haneokaDuration > 0 && state.haneokaTime >= state.haneokaDuration - 0.08 && state.running) {
           finishGame();
           return;
@@ -278,7 +285,10 @@ async function mountHaneokaPractice(chartDocument) {
           state.feedback = "";
           state.feedbackTiming = "";
           state.haneokaMaxCombo = 0;
-          updateHaneokaHud({ score: 0, combo: 0 });
+          state.lastSnapshot = state.session?.reset(
+            state.loop.a * 1000 - (state.document?.bgmOffsetMs || 0)
+          ) ?? state.lastSnapshot;
+          updateHaneokaHud({ score: state.lastSnapshot?.score ?? 0, combo: 0 });
           setTimeout(() => { state.haneokaLoopJumping = false; }, 300);
         }
       } else if (event.type === "state") {
@@ -294,10 +304,10 @@ async function mountHaneokaPractice(chartDocument) {
     noteSoundVolume: state.noteSoundVolume / 100,
     settings: {
       effects: state.effects,
-      judgementOffsetMs: state.judgementOffsetMs,
-      showFastSlow: true,
-      showPerfectFastSlow: true,
-      showJudgeOffsetMs: true
+      showFastSlow: false,
+      showPerfectFastSlow: false,
+      showJudgeOffsetMs: false,
+      judgeResultPosition: "none"
     }
   };
   status("3D 場景已建立，正在載入舞台素材與音源…");
@@ -398,7 +408,9 @@ function updateHud(snapshot = state.lastSnapshot) {
   if (!snapshot) return;
   $("#score").textContent = Number(snapshot.score || 0).toLocaleString();
   $("#combo").textContent = String(snapshot.combo || 0);
-  $("#judgement").textContent = state.feedback || "READY";
+  $("#judgement").textContent = state.feedback
+    ? state.feedback + (state.feedbackTiming ? " · " + state.feedbackTiming : "")
+    : "READY";
   $("#judgement").className = "judgement " + state.feedback.toLowerCase();
 }
 
@@ -406,8 +418,13 @@ function recordJudgement(event) {
   const name = JUDGEMENT_NAMES[event.judgement] || "MISS";
   state.counts[name] = (state.counts[name] || 0) + 1;
   state.feedback = name;
+  state.feedbackTiming = formatJudgementTiming(event.diffMs);
   state.feedbackUntil = performance.now() + 500;
-  updateHud();
+  state.lastSnapshot = state.session?.snapshot() ?? state.lastSnapshot;
+  if (state.haneokaPlayer && !legacyTestMode) {
+    state.haneokaMaxCombo = Math.max(state.haneokaMaxCombo, event.maxCombo);
+    updateHaneokaHud({ score: event.score, combo: event.combo });
+  } else updateHud();
 }
 
 function laneAt(clientX, clientY) {
@@ -736,12 +753,12 @@ function finishGame() {
     state.running = false;
     state.paused = false;
     state.haneokaPlayer.pause();
-    void state.haneokaPlayer.setOptions({ mode: "chart" })
-      .then(() => state.haneokaPlayer?.setOptions({ mode: "play" }))
-      .catch(error => status("重設 3D 判定失敗：" + error.message));
+    state.lastSnapshot = state.session.finish(chartTime());
+    updateHaneokaHud({ score: state.lastSnapshot.score, combo: state.lastSnapshot.combo });
     $("#result").hidden = false;
     $("#resultSummary").textContent =
-      "MAX COMBO " + state.haneokaMaxCombo +
+      "分數 " + Number(state.lastSnapshot.score || 0).toLocaleString() +
+      " · MAX COMBO " + state.lastSnapshot.maxCombo +
       " · PERFECT " + state.counts.PERFECT +
       " · GREAT " + state.counts.GREAT +
       " · GOOD " + state.counts.GOOD +
@@ -783,6 +800,7 @@ function resetGame() {
   state.feedback = "";
   state.feedbackTiming = "";
   state.feedbackUntil = 0;
+  state.lastHaneokaJudgement = null;
   if (state.session) {
     const startSeconds = state.loop.enabled ? state.loop.a : 0;
     if (state.haneokaPlayer && !legacyTestMode) state.haneokaPlayer.seek(startSeconds);
@@ -1002,7 +1020,11 @@ async function prepareGame() {
   }
 
   state.susText = sus;
-  const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
+  const session = new ChartSession(document.chart, {
+    mode: "play",
+    assistLevel: 0,
+    judgementOffsetMs: state.judgementOffsetMs
+  });
   session.on("judgement", recordJudgement);
   state.song = song;
   state.chart = chart;
@@ -1145,6 +1167,7 @@ $("#judgementOffset").addEventListener("change", () => {
     return;
   }
   state.judgementOffsetMs = clamp(Math.round(value), -250, 250);
+  state.session?.setOffset(state.judgementOffsetMs);
   syncTimingControls();
   persistPracticeSettings();
   applyHaneokaOptions();
@@ -1317,6 +1340,7 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       haneokaReady: () => Boolean(state.haneokaPlayer?.snapshot.phase === "ready"),
       haneokaSnapshot: () => state.haneokaPlayer ? { ...state.haneokaPlayer.snapshot } : null,
       haneokaCounts: () => ({ ...state.counts }),
+      lastHaneokaJudgement: () => state.lastHaneokaJudgement ? { ...state.lastHaneokaJudgement } : null,
       formatJudgementTiming,
       timeline: () => ({
         skills: state.document?.chart.timeline.skills.map(item => ({ ...item })) ?? [],
@@ -1348,6 +1372,12 @@ if (new URLSearchParams(location.search).get("test") === "1") {
         effects: state.effects,
         judgementOffsetMs: state.judgementOffsetMs,
         feedbackTiming: state.feedbackTiming,
+        lastHaneokaJudgement: state.lastHaneokaJudgement ? { ...state.lastHaneokaJudgement } : null,
+        localSnapshot: state.lastSnapshot ? {
+          score: state.lastSnapshot.score,
+          combo: state.lastSnapshot.combo,
+          maxCombo: state.lastSnapshot.maxCombo
+        } : null,
         haneokaOptionsApplied: state.haneokaOptionsApplied ? {
           ...state.haneokaOptionsApplied,
           settings: { ...state.haneokaOptionsApplied.settings }
