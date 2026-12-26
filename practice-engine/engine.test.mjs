@@ -22,6 +22,37 @@ function noteLane(note) {
   return note.pos + note.size / 2 - 0.5;
 }
 
+test("official SUS skill and FEVER markers become timeline events, not playable notes", () => {
+  const sus = header +
+    "#00018: 11\n" +
+    "#00710: 41\n" +
+    "#02310: 41\n" +
+    "#0631f: 11\n" +
+    "#0751f: 21\n";
+  const document = convertSekaiSus(sus);
+  const { skills, fever } = document.chart.timeline;
+  assert.equal(skills.length, 2);
+  assert.ok(skills[0].timeMs < skills[1].timeMs);
+  assert.equal(fever.length, 1);
+  assert.ok(fever[0].endTimeMs > fever[0].startTimeMs);
+  const markerTimes = [
+    skills[0].timeMs,
+    skills[1].timeMs,
+    fever[0].startTimeMs,
+    fever[0].endTimeMs
+  ];
+  assert.equal(
+    document.chart.notes.some(note =>
+      markerTimes.some(timeMs =>
+        Math.abs(note.timeMs - timeMs) < 0.001 &&
+        (note.laneX === 0 || note.laneX === 15 / 6)
+      )
+    ),
+    false,
+    "extended-lane timeline markers must not become hit notes"
+  );
+});
+
 test("official SUS adapter converts a tap into a playable chart document", () => {
   const document = convertSekaiSus(header + "#00018: 11\n");
   const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
