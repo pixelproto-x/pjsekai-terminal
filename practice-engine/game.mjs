@@ -781,6 +781,7 @@ function resetGame() {
   state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
   state.pointers.clear();
   state.feedback = "";
+  state.feedbackTiming = "";
   state.feedbackUntil = 0;
   if (state.session) {
     const startSeconds = state.loop.enabled ? state.loop.a : 0;
