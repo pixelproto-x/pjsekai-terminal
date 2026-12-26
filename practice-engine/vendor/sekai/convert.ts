@@ -68,8 +68,9 @@ function judgementType(operation: NoteOperateType, critical: boolean): NoteJudge
     case NoteOperateType.SlideEndTrace:
       return NoteJudgementType.SlideEndTrace;
     case NoteOperateType.Flick:
-    case NoteOperateType.SlideEndFlick:
       return NoteJudgementType.Flick;
+    case NoteOperateType.SlideEndFlick:
+      return NoteJudgementType.SlideEndFlick;
     case NoteOperateType.Trace:
     case NoteOperateType.SlideBeginTrace:
     case NoteOperateType.SlideConnection:
