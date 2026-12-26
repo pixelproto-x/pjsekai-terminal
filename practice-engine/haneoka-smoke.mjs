@@ -165,10 +165,10 @@ try {
       applied?.noteSoundEnabled === false &&
       applied?.noteSoundVolume === 0.35 &&
       applied?.settings?.effects === false &&
-      applied?.settings?.judgementOffsetMs === 18 &&
-      applied?.settings?.showFastSlow === true &&
-      applied?.settings?.showPerfectFastSlow === true &&
-      applied?.settings?.showJudgeOffsetMs === true;
+      applied?.settings?.judgementOffsetMs === undefined &&
+      applied?.settings?.showFastSlow === false &&
+      applied?.settings?.showPerfectFastSlow === false &&
+      applied?.settings?.showJudgeOffsetMs === false;
   }, null, { timeout: 15000 });
   const settings = await page.evaluate(() => ({
     speed: document.querySelector("#speed").value,
@@ -190,12 +190,36 @@ try {
       settings.applied?.noteSoundEnabled !== false ||
       settings.applied?.noteSoundVolume !== 0.35 ||
       settings.applied?.settings?.effects !== false ||
-      settings.applied?.settings?.judgementOffsetMs !== 18 ||
-      settings.applied?.settings?.showFastSlow !== true ||
-      settings.applied?.settings?.showPerfectFastSlow !== true ||
-      settings.applied?.settings?.showJudgeOffsetMs !== true ||
+      settings.applied?.settings?.judgementOffsetMs !== undefined ||
+      settings.applied?.settings?.showFastSlow !== false ||
+      settings.applied?.settings?.showPerfectFastSlow !== false ||
+      settings.applied?.settings?.showJudgeOffsetMs !== false ||
       !settings.suddenDisabled || !settings.hiddenDisabled) {
     throw new Error("3D practice controls are inconsistent: " + JSON.stringify(settings));
+  }
+
+  const bridge = await page.evaluate(() => {
+    const api = window.__PJSK_TEST__;
+    const now = api.chartTime();
+    const note = api.notes().find(item => item.timeMs > now + 1000);
+    if (!note) return { error: "No future tap note available for the bridge test" };
+    const snapshot = api.applyRendererJudgement(note.id, note.timeMs + 20);
+    return {
+      noteId: note.id,
+      snapshot: snapshot ? { score: snapshot.score, combo: snapshot.combo, maxCombo: snapshot.maxCombo } : null,
+      counts: api.counts(),
+      feedbackTiming: api.settings()?.feedbackTiming,
+      rendererEvent: api.lastHaneokaJudgement(),
+      localEvent: api.lastLocalJudgement()
+    };
+  });
+  if (bridge.error || bridge.snapshot?.combo !== 1 ||
+      bridge.counts?.PERFECT !== 1 ||
+      bridge.feedbackTiming !== "LATE 38ms" ||
+      bridge.rendererEvent?.noteId !== bridge.noteId ||
+      bridge.localEvent?.noteId !== bridge.noteId ||
+      bridge.localEvent?.diffMs !== 38) {
+    throw new Error("PJSK judgement bridge did not rejudge the renderer event: " + JSON.stringify(bridge));
   }
 
   const timingLabels = await page.evaluate(() => ({
