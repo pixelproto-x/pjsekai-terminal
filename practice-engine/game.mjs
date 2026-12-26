@@ -101,6 +101,7 @@ const state = {
   noteSoundVolume: clamp(Number(savedSettings.noteSoundVolume ?? 70), 0, 100),
   effects: savedSettings.effects !== false,
   haneokaOptionsApplied: null,
+  haneokaOptionsQueue: Promise.resolve(),
   counts: { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 },
   pointers: new Map(),
   feedback: "",
@@ -162,8 +163,15 @@ function applyHaneokaOptions() {
     noteSoundVolume: state.noteSoundVolume / 100,
     settings: { effects: state.effects }
   };
-  void player.setOptions(options)
-    .then(() => { state.haneokaOptionsApplied = { ...options, settings: { ...options.settings } }; })
+  state.haneokaOptionsQueue = state.haneokaOptionsQueue
+    .catch(() => {})
+    .then(async () => {
+      if (state.haneokaPlayer !== player) return;
+      await player.setOptions(options);
+      if (state.haneokaPlayer === player) {
+        state.haneokaOptionsApplied = { ...options, settings: { ...options.settings } };
+      }
+    })
     .catch(error => status("套用音效／特效設定失敗：" + error.message));
 }
 
