@@ -215,3 +215,31 @@ test("PJSK v3.0.5+ slide-end and trace windows use their own asymmetric timing",
   assert.equal(judge(NoteJudgementType.SlideEndTrace, 133).judgement, NoteSimulateJudgement.Perfect);
   assert.equal(judge(NoteJudgementType.SlideEndTrace, 134).judgement, NoteSimulateJudgement.Miss);
 });
+
+
+test("renderer-reported note events are rejudged by the PJSK session and cannot score twice", () => {
+  const document = convertSekaiSus(header + "#00018: 11\\n");
+  const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
+  assert.ok(note);
+  const session = new ChartSession(document.chart, { mode: "play", assistLevel: 0 });
+  const events = [];
+  session.on("judgement", event => events.push(event));
+
+  const perfect = session.applyExternalJudgement(note.id, note.timeMs + 41);
+  assert.equal(perfect?.judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(perfect?.diffMs, 41);
+  assert.equal(perfect?.combo, 1);
+  assert.equal(events.length, 1);
+
+  assert.equal(session.applyExternalJudgement(note.id, note.timeMs + 41), null);
+  assert.equal(events.length, 1);
+
+  const offsetSession = new ChartSession(document.chart, {
+    mode: "play",
+    assistLevel: 0,
+    judgementOffsetMs: 18
+  });
+  const late = offsetSession.applyExternalJudgement(note.id, note.timeMs + 20);
+  assert.equal(late?.diffMs, 38);
+  assert.equal(late?.judgement, NoteSimulateJudgement.Perfect);
+});
