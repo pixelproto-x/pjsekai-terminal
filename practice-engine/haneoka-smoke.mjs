@@ -131,14 +131,41 @@ try {
 
   await page.fill("#speed", "8.5");
   await page.check("#mirror");
-  await page.waitForTimeout(500);
+  await page.locator("#musicVolume").evaluate(element => {
+    element.value = "65";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.uncheck("#noteSoundEnabled");
+  await page.locator("#noteSoundVolume").evaluate(element => {
+    element.value = "35";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.uncheck("#effects");
+  await page.waitForFunction(() => {
+    const applied = window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied;
+    return applied?.volume === 0.65 &&
+      applied?.noteSoundEnabled === false &&
+      applied?.noteSoundVolume === 0.35 &&
+      applied?.settings?.effects === false;
+  }, null, { timeout: 15000 });
   const settings = await page.evaluate(() => ({
     speed: document.querySelector("#speed").value,
     mirror: document.querySelector("#mirror").checked,
+    musicVolume: document.querySelector("#musicVolume").value,
+    noteSoundEnabled: document.querySelector("#noteSoundEnabled").checked,
+    noteSoundVolume: document.querySelector("#noteSoundVolume").value,
+    effects: document.querySelector("#effects").checked,
+    applied: window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied,
     suddenDisabled: document.querySelector("#sudden").disabled,
     hiddenDisabled: document.querySelector("#hidden").disabled
   }));
   if (settings.speed !== "8.5" || !settings.mirror ||
+      settings.musicVolume !== "65" || settings.noteSoundEnabled ||
+      settings.noteSoundVolume !== "35" || settings.effects ||
+      settings.applied?.volume !== 0.65 ||
+      settings.applied?.noteSoundEnabled !== false ||
+      settings.applied?.noteSoundVolume !== 0.35 ||
+      settings.applied?.settings?.effects !== false ||
       !settings.suddenDisabled || !settings.hiddenDisabled) {
     throw new Error("3D practice controls are inconsistent: " + JSON.stringify(settings));
   }
