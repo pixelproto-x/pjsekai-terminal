@@ -112,10 +112,15 @@ try {
     loaded: window.__PJSK_TEST__?.loaded(),
     ready: window.__PJSK_TEST__?.haneokaReady(),
     snapshot: window.__PJSK_TEST__?.haneokaSnapshot(),
-    settings: window.__PJSK_TEST__?.settings()
+    settings: window.__PJSK_TEST__?.settings(),
+    timeline: window.__PJSK_TEST__?.timeline()
   }));
   if (!ready.loaded || !ready.ready || ready.snapshot?.phase !== "ready") {
     throw new Error("Haneoka player was not ready: " + JSON.stringify(ready));
+  }
+  if (!Array.isArray(ready.timeline?.skills) || ready.timeline.skills.length === 0) {
+    throw new Error("The real JP chart did not produce PJSK skill timeline events: " +
+      JSON.stringify(ready.timeline));
   }
   if (ready.settings?.musicVolume !== 80 ||
       ready.settings?.noteSoundEnabled !== true ||
