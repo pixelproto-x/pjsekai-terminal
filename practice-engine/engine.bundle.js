@@ -599,6 +599,7 @@ var ChartSession = class {
     this.playableNotes = chart.notes.filter((note) => note.judged);
     this.totalPower = Number(options.totalPower ?? 0);
     this.musicLevel = Number(options.musicLevel ?? 5);
+    this.feverEnabled = options.feverEnabled === true;
     if (!Number.isFinite(this.totalPower) || this.totalPower < 0 || this.totalPower > 1e6)
       throw new RangeError("Total power must be between 0 and 1,000,000.");
     if (!Number.isFinite(this.musicLevel) || this.musicLevel < 1 || this.musicLevel > 50)
@@ -705,6 +706,8 @@ var ChartSession = class {
   weightedNoteTotal;
   totalPower;
   musicLevel;
+  feverEnabled;
+  officialContributionSum = 0;
   scoringComboPolicy;
   scoringGroupTime = Number.NaN;
   scoringGroupCombo = 0;
@@ -746,11 +749,12 @@ var ChartSession = class {
         throw new RangeError("Music level must be between 1 and 50.");
       this.musicLevel = value;
     }
+    if (options.feverEnabled !== void 0) this.feverEnabled = options.feverEnabled === true;
     this.score = this.calculateScore();
     return this.snapshot();
   }
   calculateScore() {
-    return this.totalPower > 0 ? projectSekaiSoloScore(this.contributionSum, this.weightedNoteTotal, this.totalPower, this.musicLevel) : normalizeScore(this.contributionSum, this.ceiling, this.life);
+    return this.totalPower > 0 ? projectSekaiSoloScore(this.officialContributionSum, this.weightedNoteTotal, this.totalPower, this.musicLevel) : normalizeScore(this.contributionSum, this.ceiling, this.life);
   }
   /**
    * Re-evaluate a renderer-reported note event with this session's source-game
@@ -913,6 +917,7 @@ var ChartSession = class {
     this.processed.clear();
     this.pendingLastTiming.clear();
     this.contributionSum = 0;
+    this.officialContributionSum = 0;
     this.scoringGroupTime = Number.NaN;
     this.scoringGroupCombo = 0;
     this.score = 0;
@@ -1192,7 +1197,17 @@ var ChartSession = class {
       this.fullCombo = false;
     }
     this.life = Math.max(0, this.life - lifeDamage(judgement, note.operateType, note.critical));
-    this.contributionSum += contribution(judgement, note.operateType, this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : previousCombo, note.critical);
+    const noteContribution = contribution(
+      judgement,
+      note.operateType,
+      this.scoringComboPolicy === "strict-prior-note-time" ? this.scoringGroupCombo : previousCombo,
+      note.critical
+    );
+    this.contributionSum += noteContribution;
+    const feverMultiplier = this.feverEnabled && this.chart.timeline.fever.some(
+      (section) => note.timeMs >= section.startTimeMs && note.timeMs < section.endTimeMs
+    ) ? 1.5 : 1;
+    this.officialContributionSum += noteContribution * feverMultiplier;
     const score = this.calculateScore();
     this.score = score;
     const event = {
