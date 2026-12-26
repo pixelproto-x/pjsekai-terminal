@@ -1025,6 +1025,7 @@ async function prepareGame() {
   const session = new ChartSession(document.chart, {
     mode: "play",
     assistLevel: 0,
+    scoringComboPolicy: "strict-prior-note-time",
     judgementOffsetMs: state.judgementOffsetMs,
     totalPower: state.totalPower,
     musicLevel: Number(chart.playLevel) || 5
