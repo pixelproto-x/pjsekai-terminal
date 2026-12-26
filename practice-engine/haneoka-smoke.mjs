@@ -159,6 +159,8 @@ try {
   await page.uncheck("#effects");
   await page.locator("#judgementOffset").fill("18");
   await page.locator("#judgementOffset").dispatchEvent("change");
+  await page.locator("#totalPower").fill("100000");
+  await page.locator("#totalPower").dispatchEvent("change");
   await page.waitForFunction(() => {
     const applied = window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied;
     return applied?.volume === 0.65 &&
@@ -178,6 +180,7 @@ try {
     noteSoundVolume: document.querySelector("#noteSoundVolume").value,
     effects: document.querySelector("#effects").checked,
     judgementOffset: document.querySelector("#judgementOffset").value,
+    totalPower: window.__PJSK_TEST__?.settings()?.totalPower,
     applied: window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied,
     suddenDisabled: document.querySelector("#sudden").disabled,
     hiddenDisabled: document.querySelector("#hidden").disabled
@@ -185,7 +188,7 @@ try {
   if (settings.speed !== "8.5" || !settings.mirror ||
       settings.musicVolume !== "65" || settings.noteSoundEnabled ||
       settings.noteSoundVolume !== "35" || settings.effects ||
-      settings.judgementOffset !== "18" ||
+      settings.judgementOffset !== "18" || settings.totalPower !== 100000 ||
       settings.applied?.volume !== 0.65 ||
       settings.applied?.noteSoundEnabled !== false ||
       settings.applied?.noteSoundVolume !== 0.35 ||
@@ -214,6 +217,7 @@ try {
     };
   });
   if (bridge.error || bridge.snapshot?.combo !== 1 ||
+      bridge.snapshot?.score <= 0 ||
       bridge.counts?.PERFECT !== 1 ||
       bridge.feedbackTiming !== "LATE 38ms" ||
       bridge.rendererEvent?.noteId !== bridge.noteId ||
@@ -241,7 +245,8 @@ try {
       persisted?.noteSoundEnabled !== false ||
       persisted?.noteSoundVolume !== 35 ||
       persisted?.effects !== false ||
-      persisted?.judgementOffsetMs !== 18) {
+      persisted?.judgementOffsetMs !== 18 ||
+      persisted?.totalPower !== 100000) {
     throw new Error("Audio/effects settings were not persisted: " + JSON.stringify(persisted));
   }
 
@@ -259,11 +264,12 @@ try {
     noteSoundEnabled: document.querySelector("#noteSoundEnabled").checked,
     noteSoundVolume: document.querySelector("#noteSoundVolume").value,
     effects: document.querySelector("#effects").checked,
-    judgementOffset: document.querySelector("#judgementOffset").value
+    judgementOffset: document.querySelector("#judgementOffset").value,
+    totalPower: document.querySelector("#totalPower").value
   }));
   if (restored.musicVolume !== "65" || restored.noteSoundEnabled ||
       restored.noteSoundVolume !== "35" || restored.effects ||
-      restored.judgementOffset !== "18") {
+      restored.judgementOffset !== "18" || restored.totalPower !== "100000") {
     throw new Error("Audio/effects settings did not restore after reload: " + JSON.stringify(restored));
   }
   console.log("Haneoka 3D practice smoke passed", JSON.stringify({ stage, ready, settings, persisted, restored }));
