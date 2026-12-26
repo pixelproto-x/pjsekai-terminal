@@ -206,7 +206,7 @@ try {
   const directInput = await page.evaluate(async () => {
     const api = window.__PJSK_TEST__;
     const now = api.chartTime();
-    const note = api.notes().find(item => item.timeMs > now + 1000 && !item.processed);
+    const note = api.notes().find(item => item.timeMs > now + 5000 && !item.processed);
     if (!note) return { error: "No future tap note available for direct-input test" };
     const stage = document.querySelector("#haneokaStage");
     const rect = stage.getBoundingClientRect();
@@ -215,11 +215,11 @@ try {
     const visibleLane = mirror ? 23 - noteLane : noteLane;
     const point = {
       x: rect.left + (visibleLane / 23) * rect.width,
-      y: rect.top + rect.height * 0.82
+      y: rect.top + rect.height * 0.5
     };
     const mappedLane = api.laneAtStage(point.x, point.y);
     await api.setHaneokaRate(0.25);
-    const mediaTimeSec = api.seekToChartTime(note.timeMs - 80);
+    const mediaTimeSec = api.seekToChartTime(note.timeMs - 500);
     return {
       note,
       point,
@@ -239,7 +239,7 @@ try {
   }
 
   await page.waitForFunction(({ timeMs }) =>
-    Math.abs(window.__PJSK_TEST__?.chartTime() - (timeMs - 80)) < 30,
+    Math.abs(window.__PJSK_TEST__?.chartTime() - (timeMs - 500)) < 30,
   { timeMs: directInput.note.timeMs }, { timeout: 10000 });
   await page.click("#start");
   await page.waitForFunction(() =>
@@ -247,7 +247,7 @@ try {
     window.__PJSK_TEST__?.running() === true,
   null, { timeout: 10000 });
   await page.waitForFunction(({ timeMs }) =>
-    window.__PJSK_TEST__?.chartTime() >= timeMs - 35,
+    window.__PJSK_TEST__?.chartTime() >= timeMs - 80,
   { timeMs: directInput.note.timeMs }, { timeout: 10000 });
   await page.mouse.move(directInput.point.x, directInput.point.y);
   await page.mouse.down();
