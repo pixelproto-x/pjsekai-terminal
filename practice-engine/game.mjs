@@ -57,7 +57,8 @@ function persistPracticeSettings() {
     noteSoundEnabled: state.noteSoundEnabled,
     noteSoundVolume: state.noteSoundVolume,
     effects: state.effects,
-    judgementOffsetMs: state.judgementOffsetMs
+    judgementOffsetMs: state.judgementOffsetMs,
+    totalPower: state.totalPower
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -102,6 +103,7 @@ const state = {
   noteSoundVolume: clamp(Number(savedSettings.noteSoundVolume ?? 70), 0, 100),
   effects: savedSettings.effects !== false,
   judgementOffsetMs: clamp(Number(savedSettings.judgementOffsetMs) || 0, -250, 250),
+  totalPower: clamp(Number(savedSettings.totalPower) || 0, 0, 1_000_000),
   feedbackTiming: "",
   lastHaneokaJudgement: null,
   haneokaOptionsApplied: null,
@@ -1023,7 +1025,9 @@ async function prepareGame() {
   const session = new ChartSession(document.chart, {
     mode: "play",
     assistLevel: 0,
-    judgementOffsetMs: state.judgementOffsetMs
+    judgementOffsetMs: state.judgementOffsetMs,
+    totalPower: state.totalPower,
+    musicLevel: Number(chart.playLevel) || 5
   });
   session.on("judgement", recordJudgement);
   state.song = song;
@@ -1160,6 +1164,27 @@ $("#speed").addEventListener("change", persistPracticeSettings);
 function syncTimingControls() {
   $("#judgementOffset").value = String(state.judgementOffsetMs);
 }
+function syncScoreControls() {
+  $("#totalPower").value = state.totalPower > 0 ? String(state.totalPower) : "";
+}
+$("#totalPower").addEventListener("change", () => {
+  const value = Number($("#totalPower").value);
+  state.totalPower = Number.isFinite(value) ? clamp(Math.round(value), 0, 1_000_000) : 0;
+  syncScoreControls();
+  persistPracticeSettings();
+  if (state.session) {
+    state.lastSnapshot = state.session.setScoringConfig({
+      totalPower: state.totalPower,
+      musicLevel: Number(state.chart?.playLevel) || 5
+    });
+    if (state.haneokaPlayer && !legacyTestMode)
+      updateHaneokaHud({ score: state.lastSnapshot.score, combo: state.lastSnapshot.combo });
+    else updateHud(state.lastSnapshot);
+  }
+  status(state.totalPower > 0
+    ? "PJSK Solo 基礎分數已啟用（尚未計入角色技能加成）"
+    : "目前顯示標準化練習分數");
+});
 $("#judgementOffset").addEventListener("change", () => {
   const value = Number($("#judgementOffset").value);
   if (!Number.isFinite(value)) {
@@ -1330,6 +1355,7 @@ $("#sudden").checked = state.sudden;
 $("#hidden").checked = state.hidden;
 syncAudioControls();
 syncTimingControls();
+syncScoreControls();
 syncLoopControls();
 resize();
 
@@ -1384,6 +1410,8 @@ if (new URLSearchParams(location.search).get("test") === "1") {
         noteSoundVolume: state.noteSoundVolume,
         effects: state.effects,
         judgementOffsetMs: state.judgementOffsetMs,
+        totalPower: state.totalPower,
+        musicLevel: Number(state.chart?.playLevel) || 5,
         feedbackTiming: state.feedbackTiming,
         lastHaneokaJudgement: state.lastHaneokaJudgement ? { ...state.lastHaneokaJudgement } : null,
         localSnapshot: state.lastSnapshot ? {
