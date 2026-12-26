@@ -4,7 +4,7 @@ import {
   VisualTimeMap,
   NoteOperateType,
   NoteSimulateJudgement
-} from "./engine.bundle.js?v=20261226-audio-controls-v1";
+} from "./engine.bundle.js?v=20261226-pjsk-core-v1";
 
 const $ = selector => document.querySelector(selector);
 const REGION = {
