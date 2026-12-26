@@ -459,10 +459,18 @@ function currentSession() {
   return state.session;
 }
 
+function inputSurface(event) {
+  if (legacyTestMode) return canvas;
+  return event.target instanceof Node && haneokaStage.contains(event.target)
+    ? haneokaStage
+    : null;
+}
+
 function handlePointerDown(event) {
+  const surface = inputSurface(event);
+  if (!surface) return;
   const session = currentSession();
   if (!session) return;
-  const surface = event.currentTarget instanceof Element ? event.currentTarget : canvas;
   const lane = laneAt(event.clientX, event.clientY, surface);
   const now = chartTime();
   const pointer = {
@@ -495,7 +503,8 @@ function handlePointerMove(event) {
   const deltaMs = Math.max(1, nowPerf - pointer.lastAt);
   const dx = event.clientX - pointer.lastX;
   const dy = event.clientY - pointer.lastY;
-  const surface = event.currentTarget instanceof Element ? event.currentTarget : canvas;
+  const surface = inputSurface(event);
+  if (!surface) return;
   const lane = laneAt(event.clientX, event.clientY, surface);
   pointer.dx = dx;
   pointer.dy = dy;
@@ -519,7 +528,8 @@ function handlePointerUp(event) {
   const session = currentSession();
   const pointer = state.pointers.get(event.pointerId);
   if (session && pointer) {
-    const surface = event.currentTarget instanceof Element ? event.currentTarget : canvas;
+    const surface = inputSurface(event);
+    if (!surface) return;
     const lane = laneAt(event.clientX, event.clientY, surface);
     if (pointer.velocity >= 0.35) {
       session.flick(lane, flickVector(pointer.dx, pointer.dy), chartTime(), event.pointerId);
@@ -1371,13 +1381,14 @@ canvas.addEventListener("pointercancel", event => {
   state.pointers.delete(event.pointerId);
 });
 
-// Judge raw pointer input locally before the 3D renderer processes the same
-// event. The renderer owns presentation; the PJSK session owns judgement.
+// Capture at document level so the local PJSK session sees raw stage input
+// even if the embedded renderer stops propagation on its canvas.
 if (!legacyTestMode) {
-  haneokaStage.addEventListener("pointerdown", handlePointerDown, { capture: true });
-  haneokaStage.addEventListener("pointermove", handlePointerMove, { capture: true });
-  haneokaStage.addEventListener("pointerup", handlePointerUp, { capture: true });
-  haneokaStage.addEventListener("pointercancel", event => {
+  document.addEventListener("pointerdown", handlePointerDown, { capture: true });
+  document.addEventListener("pointermove", handlePointerMove, { capture: true });
+  document.addEventListener("pointerup", handlePointerUp, { capture: true });
+  document.addEventListener("pointercancel", event => {
+    if (!inputSurface(event)) return;
     state.session?.cancel(event.pointerId);
     state.pointers.delete(event.pointerId);
   }, { capture: true });
@@ -1436,6 +1447,16 @@ if (new URLSearchParams(location.search).get("test") === "1") {
       laneAt: (clientX, clientY) => laneAt(clientX, clientY),
       laneAtStage: (clientX, clientY) => laneAt(clientX, clientY, haneokaStage),
       directPjskInput: () => !legacyTestMode,
+      running: () => state.running,
+      seekToChartTime: timeMs => {
+        if (!state.haneokaPlayer || !state.session || !Number.isFinite(timeMs)) return false;
+        const mediaTimeSec = (timeMs + (state.document?.bgmOffsetMs || 0)) / 1000;
+        state.haneokaPlayer.seek(mediaTimeSec);
+        state.haneokaTime = mediaTimeSec;
+        state.lastSnapshot = state.session.reset(timeMs);
+        return mediaTimeSec;
+      },
+      setHaneokaRate: rate => state.haneokaPlayer?.setOptions({ rate }),
       hasCandidate: (lane, timeMs) => state.session?.hasInputCandidate(lane, timeMs) ?? false,
       lastPointer: () => state.lastPointer ? { ...state.lastPointer } : null,
       storage: () => {
