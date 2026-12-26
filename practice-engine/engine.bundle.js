@@ -2218,5 +2218,6 @@ export {
   lifeDamage,
   noteWeight,
   perfectCeiling,
+  projectSekaiSoloScore,
   sekaiEase
 };
