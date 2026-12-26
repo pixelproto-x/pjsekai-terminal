@@ -4,7 +4,7 @@ import {
   VisualTimeMap,
   NoteOperateType,
   NoteSimulateJudgement
-} from "./engine.bundle.js?v=20261219-mmw-preview-v1";
+} from "./engine.bundle.js?v=20261226-audio-controls-v1";
 
 const $ = selector => document.querySelector(selector);
 const REGION = {
@@ -52,7 +52,11 @@ function persistPracticeSettings() {
     hidden: state.hidden,
     loopA: Number(state.loop.a || 0).toFixed(1),
     loopB: Number(state.loop.b || 0).toFixed(1),
-    loopEnabled: state.loop.enabled === true
+    loopEnabled: state.loop.enabled === true,
+    musicVolume: state.musicVolume,
+    noteSoundEnabled: state.noteSoundEnabled,
+    noteSoundVolume: state.noteSoundVolume,
+    effects: state.effects
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -92,6 +96,11 @@ const state = {
   running: false,
   paused: false,
   speed: clamp(Number(savedSettings.speed) || 7, 1, 12),
+  musicVolume: clamp(Number(savedSettings.musicVolume ?? 80), 0, 100),
+  noteSoundEnabled: savedSettings.noteSoundEnabled !== false,
+  noteSoundVolume: clamp(Number(savedSettings.noteSoundVolume ?? 70), 0, 100),
+  effects: savedSettings.effects !== false,
+  haneokaOptionsApplied: null,
   counts: { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 },
   pointers: new Map(),
   feedback: "",
@@ -144,6 +153,20 @@ function updateHaneokaHud(result = {}) {
   }
 }
 
+function applyHaneokaOptions() {
+  const player = state.haneokaPlayer;
+  if (!player || legacyTestMode) return;
+  const options = {
+    volume: state.musicVolume / 100,
+    noteSoundEnabled: state.noteSoundEnabled,
+    noteSoundVolume: state.noteSoundVolume / 100,
+    settings: { effects: state.effects }
+  };
+  void player.setOptions(options)
+    .then(() => { state.haneokaOptionsApplied = { ...options, settings: { ...options.settings } }; })
+    .catch(error => status("套用音效／特效設定失敗：" + error.message));
+}
+
 function recordHaneokaJudgement(result = {}) {
   const raw = String(result.judgement ?? result.result ?? "").toLowerCase();
   const name = raw.includes("perfect") ? "PERFECT"
@@ -185,13 +208,15 @@ async function mountHaneokaPractice(chartDocument) {
     server,
     locale: "zh-TW",
     mode: "play",
-    volume: 1,
+    volume: state.musicVolume / 100,
     rate: 1,
-    noteSoundEnabled: false,
+    noteSoundEnabled: state.noteSoundEnabled,
+    noteSoundVolume: state.noteSoundVolume / 100,
     skin: { currentQuality: 2 },
     settings: {
       noteSpeed: state.speed,
       mirror: state.mirror,
+      effects: state.effects,
       showJudgementLine: true,
       graphicsQuality: 2
     },
@@ -232,6 +257,12 @@ async function mountHaneokaPractice(chartDocument) {
     }
   });
   state.haneokaPlayer = player;
+  state.haneokaOptionsApplied = {
+    volume: state.musicVolume / 100,
+    noteSoundEnabled: state.noteSoundEnabled,
+    noteSoundVolume: state.noteSoundVolume / 100,
+    settings: { effects: state.effects }
+  };
   status("3D 場景已建立，正在載入舞台素材與音源…");
   await Promise.race([
     player.ready,
@@ -1057,10 +1088,44 @@ $("#speed").addEventListener("input", () => {
   persistPracticeSettings();
   if (state.haneokaPlayer && !legacyTestMode) {
     state.haneokaPlayer.setOptions({ settings: { noteSpeed: state.speed } })
+      .then(() => {
+        if (state.haneokaOptionsApplied) state.haneokaOptionsApplied.settings.noteSpeed = state.speed;
+      })
       .catch(error => status("套用速度失敗：" + error.message));
   } else draw(chartTime(), state.lastSnapshot);
 });
 $("#speed").addEventListener("change", persistPracticeSettings);
+
+function syncAudioControls() {
+  $("#musicVolume").value = String(state.musicVolume);
+  $("#musicVolumeValue").textContent = state.musicVolume + "%";
+  $("#noteSoundEnabled").checked = state.noteSoundEnabled;
+  $("#noteSoundVolume").value = String(state.noteSoundVolume);
+  $("#noteSoundVolumeValue").textContent = state.noteSoundVolume + "%";
+  $("#effects").checked = state.effects;
+}
+$("#musicVolume").addEventListener("input", () => {
+  state.musicVolume = clamp(Number($("#musicVolume").value) || 0, 0, 100);
+  $("#musicVolumeValue").textContent = state.musicVolume + "%";
+  persistPracticeSettings();
+  applyHaneokaOptions();
+});
+$("#noteSoundEnabled").addEventListener("change", () => {
+  state.noteSoundEnabled = $("#noteSoundEnabled").checked;
+  persistPracticeSettings();
+  applyHaneokaOptions();
+});
+$("#noteSoundVolume").addEventListener("input", () => {
+  state.noteSoundVolume = clamp(Number($("#noteSoundVolume").value) || 0, 0, 100);
+  $("#noteSoundVolumeValue").textContent = state.noteSoundVolume + "%";
+  persistPracticeSettings();
+  applyHaneokaOptions();
+});
+$("#effects").addEventListener("change", () => {
+  state.effects = $("#effects").checked;
+  persistPracticeSettings();
+  applyHaneokaOptions();
+});
 
 function syncLoopControls() {
   const a = Number($("#loopA").value);
@@ -1185,6 +1250,7 @@ $("#loopB").value = state.loop.b > 0 ? state.loop.b.toFixed(1) : "";
 $("#mirror").checked = state.mirror;
 $("#sudden").checked = state.sudden;
 $("#hidden").checked = state.hidden;
+syncAudioControls();
 syncLoopControls();
 resize();
 
@@ -1215,6 +1281,14 @@ if (new URLSearchParams(location.search).get("test") === "1") {
         sudden: state.sudden,
         hidden: state.hidden,
         speed: state.speed,
+        musicVolume: state.musicVolume,
+        noteSoundEnabled: state.noteSoundEnabled,
+        noteSoundVolume: state.noteSoundVolume,
+        effects: state.effects,
+        haneokaOptionsApplied: state.haneokaOptionsApplied ? {
+          ...state.haneokaOptionsApplied,
+          settings: { ...state.haneokaOptionsApplied.settings }
+        } : null,
         loop: { ...state.loop },
         localAudio: Boolean(state.localAudioFile)
       }),
