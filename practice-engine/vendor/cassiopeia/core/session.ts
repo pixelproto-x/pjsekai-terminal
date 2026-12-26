@@ -698,7 +698,7 @@ export class ChartSession {
 
     const tracePress = isTrace(candidate) && !releaseInput;
     const diffMs = tracePress ? 0 : adjustedTime - candidate.timeMs;
-    const result = judge(candidate.judgementType, diffMs, this.assistLevel);
+    const result = judge(candidate.judgementType, diffMs, this.assistLevel, candidate.critical);
     const startLineId = this.availableStartLine(candidate, pointer);
     // Commit ownership with the judgement before listeners can cancel,
     // reset, or supply another input. Their newer intent must stay final.
@@ -747,7 +747,7 @@ export class ChartSession {
       }
       if (!candidate) continue;
 
-      const result = judge(candidate.judgementType, 0, this.assistLevel);
+      const result = judge(candidate.judgementType, 0, this.assistLevel, candidate.critical);
       this.apply(candidate, result.judgement, result.timing, 0, candidate.timeMs);
     }
   }
@@ -773,7 +773,7 @@ export class ChartSession {
       }
       if (!candidate) continue;
 
-      const result = judge(candidate.judgementType, 0, this.assistLevel);
+      const result = judge(candidate.judgementType, 0, this.assistLevel, candidate.critical);
       this.apply(candidate, result.judgement, result.timing, 0, candidate.timeMs);
     }
   }

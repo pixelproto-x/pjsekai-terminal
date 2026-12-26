@@ -8,7 +8,9 @@ import {
   NoteSimulateJudgement,
   judgementFactor,
   noteWeight,
-  comboBonus
+  comboBonus,
+  judge,
+  NoteJudgementType
 } from "./engine.bundle.js";
 
 const header = `#TITLE "Cassiopeia adapter test"
@@ -160,4 +162,56 @@ test("SUS slide channels create a held long line that Cassiopeia can judge", () 
   const snapshot = session.update(tail.timeMs + 1);
   assert.equal(snapshot.fullCombo, true);
   assert.ok(snapshot.combo >= 2);
+});
+
+
+test("PJSK v3.0.5+ normal tap and critical tap timing windows", () => {
+  assert.equal(judge(NoteJudgementType.Normal, 41).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.Normal, 42).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.Normal, -41).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.Normal, -42).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.Normal, 83).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.Normal, 84).judgement, NoteSimulateJudgement.Good);
+  assert.equal(judge(NoteJudgementType.Normal, 108).judgement, NoteSimulateJudgement.Good);
+  assert.equal(judge(NoteJudgementType.Normal, 109).judgement, NoteSimulateJudgement.Bad);
+  assert.equal(judge(NoteJudgementType.Normal, 125).judgement, NoteSimulateJudgement.Bad);
+  assert.equal(judge(NoteJudgementType.Normal, 126).judgement, NoteSimulateJudgement.Miss);
+
+  assert.equal(judge(NoteJudgementType.EasyNormal, 55).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.EasyNormal, 56).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.EasyNormal, 75).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.EasyNormal, 76).judgement, NoteSimulateJudgement.Good);
+});
+
+test("PJSK v3.0.5+ flick windows are asymmetric and critical flick has its own PERFECT width", () => {
+  assert.equal(judge(NoteJudgementType.Flick, -108).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.Flick, -109).judgement, NoteSimulateJudgement.Good);
+  assert.equal(judge(NoteJudgementType.Flick, 125).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.Flick, 126).judgement, NoteSimulateJudgement.Good);
+  assert.equal(judge(NoteJudgementType.Flick, 133).judgement, NoteSimulateJudgement.Good);
+  assert.equal(judge(NoteJudgementType.Flick, 134).judgement, NoteSimulateJudgement.Bad);
+  assert.equal(judge(NoteJudgementType.Flick, 141).judgement, NoteSimulateJudgement.Bad);
+  assert.equal(judge(NoteJudgementType.Flick, 142).judgement, NoteSimulateJudgement.Miss);
+  assert.equal(judge(NoteJudgementType.Flick, 58, 0, true).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.Flick, 59, 0, true).judgement, NoteSimulateJudgement.Great);
+});
+
+test("PJSK v3.0.5+ slide-end and trace windows use their own asymmetric timing", () => {
+  assert.equal(judge(NoteJudgementType.SlideEnd, -58).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.SlideEnd, -59).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.SlideEnd, 66).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.SlideEnd, 67).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.SlideEnd, 133).judgement, NoteSimulateJudgement.Great);
+  assert.equal(judge(NoteJudgementType.SlideEnd, 134).judgement, NoteSimulateJudgement.Good);
+  assert.equal(judge(NoteJudgementType.SlideEnd, 141).judgement, NoteSimulateJudgement.Good);
+  assert.equal(judge(NoteJudgementType.SlideEnd, 142).judgement, NoteSimulateJudgement.Miss);
+  assert.equal(judge(NoteJudgementType.SlideEndFlick, 66).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.SlideEndFlick, 67).judgement, NoteSimulateJudgement.Great);
+
+  assert.equal(judge(NoteJudgementType.Trace, -83).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.Trace, 83).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.Trace, 84).judgement, NoteSimulateJudgement.Miss);
+  assert.equal(judge(NoteJudgementType.SlideEndTrace, -108).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.SlideEndTrace, 133).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.SlideEndTrace, 134).judgement, NoteSimulateJudgement.Miss);
 });

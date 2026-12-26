@@ -1,5 +1,5 @@
 import { JudgeTiming, NoteJudgementType, NoteSimulateJudgement } from "./enums.js";
-import { DEFAULT_ASSIST_LEVEL, getAssistTimingTable, type AssistLevel } from "./assist.js";
+import { DEFAULT_ASSIST_LEVEL, getAssistJudgementWindows, getAssistTimingTable, type AssistLevel } from "./assist.js";
 
 export interface JudgeWindow {
   judgement: NoteSimulateJudgement;
@@ -27,8 +27,9 @@ export function judge(
   noteType: NoteJudgementType,
   diffMs: number,
   assistLevel: AssistLevel = DEFAULT_ASSIST_LEVEL,
+  critical = false,
 ): JudgeResult {
-  const windows = getAssistTimingTable(assistLevel)[noteType];
+  const windows = getAssistJudgementWindows(noteType, assistLevel, critical);
   if (!windows?.length) return { judgement: J.Miss, timing: JudgeTiming.OutOfTime };
   for (const item of windows) {
     if (diffMs < -item.before) continue;

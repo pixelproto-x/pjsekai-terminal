@@ -146,6 +146,232 @@ function breaksCombo(judgement) {
   return judgement === 3 /* Good */ || judgement === 2 /* Bad */ || judgement === 1 /* Miss */;
 }
 
+// practice-engine/vendor/cassiopeia/core/assist.ts
+var DEFAULT_ASSIST_LEVEL = 0;
+var MIN_ASSIST_LEVEL = 0;
+var MAX_ASSIST_LEVEL = 5;
+var SLIDE_OFFSET_MIN_NOTE_WIDTH = 4;
+var SLIDE_OFFSET_MAX_NOTE_WIDTH = 5;
+var N = NoteJudgementType;
+var J = NoteSimulateJudgement;
+var A = JudgementAreaOffsetType;
+function window(priority, judgement, before, after) {
+  return Object.freeze({ priority, judgement, before, after });
+}
+function windows(...entries) {
+  return Object.freeze(entries);
+}
+function normalWindows(perfect, great, good, bad) {
+  return windows(
+    window(2, J.Perfect, perfect, perfect),
+    window(3, J.Great, great, great),
+    window(4, J.Good, good, good),
+    window(5, J.Bad, bad, bad),
+    window(6, J.Miss, bad, bad)
+  );
+}
+function flickWindows(perfect, greatBefore, greatAfter, goodBefore, goodAfter, badBefore, badAfter) {
+  return windows(
+    window(2, J.Perfect, perfect, perfect),
+    window(3, J.Great, greatBefore, greatAfter),
+    window(4, J.Good, goodBefore, goodAfter),
+    window(5, J.Bad, badBefore, badAfter),
+    window(6, J.Miss, badBefore, badAfter)
+  );
+}
+function slideEndWindows(perfectBefore, perfectAfter, greatBefore, greatAfter, goodBefore, goodAfter) {
+  return windows(
+    window(2, J.Perfect, perfectBefore, perfectAfter),
+    window(3, J.Great, greatBefore, greatAfter),
+    window(4, J.Good, goodBefore, goodAfter),
+    window(6, J.Miss, goodBefore, goodAfter)
+  );
+}
+function easyWindows(perfect, great, good, bad) {
+  return normalWindows(perfect, great, good, bad);
+}
+function traceWindows(perfectBefore, perfectAfter) {
+  return windows(
+    window(2, J.Perfect, perfectBefore, perfectAfter),
+    window(6, J.Miss, perfectBefore, perfectAfter)
+  );
+}
+function timingTable(normal, flick, slideEndFlick, slideEnd, easy, trace, slideBegin = normal, slideEndTrace = trace) {
+  return Object.freeze({
+    [N.Normal]: normal,
+    [N.EasyNormal]: easy,
+    [N.Flick]: flick,
+    [N.SlideBegin]: slideBegin,
+    [N.SlideEnd]: slideEnd,
+    [N.SlideEndFlick]: slideEndFlick,
+    [N.SlideBeginEasy]: easy,
+    [N.Trace]: trace,
+    [N.SlideEndTrace]: slideEndTrace
+  });
+}
+var NORMAL_0 = normalWindows(41.6667, 83.3333, 108.3333, 125);
+var NORMAL_1 = normalWindows(46.6667, 88.3333, 113.3333, 130);
+var NORMAL_2 = normalWindows(51.6667, 93.3333, 118.3333, 135);
+var NORMAL_3 = normalWindows(56.6667, 98.3333, 123.3333, 140);
+var NORMAL_4 = normalWindows(61.6667, 103.3333, 128.3333, 145);
+var NORMAL_5 = normalWindows(66.6667, 108.3333, 133.3333, 150);
+var FLICK_0 = flickWindows(41.6667, 108.3333, 125, 116.6667, 133.3333, 125, 141.6667);
+var FLICK_1 = flickWindows(46.6667, 113.3333, 130, 121.6667, 138.3333, 130, 146.6667);
+var FLICK_2 = flickWindows(51.6667, 118.3333, 135, 126.6667, 143.3333, 135, 151.6667);
+var FLICK_3 = flickWindows(56.6667, 123.3333, 140, 131.6667, 148.3333, 140, 156.6667);
+var FLICK_4 = flickWindows(61.6667, 128.3333, 145, 136.6667, 153.3333, 145, 161.6667);
+var FLICK_5 = flickWindows(66.6667, 133.3333, 150, 141.6667, 158.3333, 150, 166.6667);
+var SLIDE_END_0 = slideEndWindows(58.3333, 66.6667, 108.3333, 133.3333, 125, 141.6667);
+var SLIDE_END_1 = slideEndWindows(63.3333, 71.6667, 113.3333, 138.3333, 130, 146.6667);
+var SLIDE_END_2 = slideEndWindows(68.3333, 76.6667, 118.3333, 143.3333, 135, 151.6667);
+var SLIDE_END_3 = slideEndWindows(73.3333, 81.6667, 123.3333, 148.3333, 140, 156.6667);
+var SLIDE_END_4 = slideEndWindows(78.3333, 86.6667, 128.3333, 153.3333, 145, 161.6667);
+var SLIDE_END_5 = slideEndWindows(83.3333, 91.6667, 133.3333, 158.3333, 150, 166.6667);
+var EASY_0 = easyWindows(55, 75, 108.3333, 125);
+var EASY_1 = easyWindows(60, 80, 113.3333, 130);
+var EASY_2 = easyWindows(65, 85, 118.3333, 135);
+var EASY_3 = easyWindows(70, 90, 123.3333, 140);
+var EASY_4 = easyWindows(75, 95, 128.3333, 145);
+var EASY_5 = easyWindows(80, 100, 133.3333, 150);
+var TRACE_0 = traceWindows(83.3333, 83.3333);
+var TRACE_1 = traceWindows(88.3333, 88.3333);
+var TRACE_2 = traceWindows(93.3333, 93.3333);
+var TRACE_3 = traceWindows(98.3333, 98.3333);
+var TRACE_4 = traceWindows(103.3333, 103.3333);
+var TRACE_5 = traceWindows(108.3333, 108.3333);
+var SLIDE_END_TRACE_0 = traceWindows(108.3333, 133.3333);
+var SLIDE_END_TRACE_1 = traceWindows(113.3333, 138.3333);
+var SLIDE_END_TRACE_2 = traceWindows(118.3333, 143.3333);
+var SLIDE_END_TRACE_3 = traceWindows(123.3333, 148.3333);
+var SLIDE_END_TRACE_4 = traceWindows(128.3333, 153.3333);
+var SLIDE_END_TRACE_5 = traceWindows(133.3333, 158.3333);
+var SLIDE_END_FLICK_0 = SLIDE_END_0;
+var SLIDE_END_FLICK_1 = SLIDE_END_1;
+var SLIDE_END_FLICK_2 = SLIDE_END_2;
+var SLIDE_END_FLICK_3 = SLIDE_END_3;
+var SLIDE_END_FLICK_4 = SLIDE_END_4;
+var SLIDE_END_FLICK_5 = SLIDE_END_5;
+var CRITICAL_FLICK_0 = flickWindows(58.3333, 108.3333, 125, 116.6667, 133.3333, 125, 141.6667);
+var CRITICAL_FLICK_1 = flickWindows(63.3333, 113.3333, 130, 121.6667, 138.3333, 130, 146.6667);
+var CRITICAL_FLICK_2 = flickWindows(68.3333, 118.3333, 135, 126.6667, 143.3333, 135, 151.6667);
+var CRITICAL_FLICK_3 = flickWindows(73.3333, 123.3333, 140, 131.6667, 148.3333, 140, 156.6667);
+var CRITICAL_FLICK_4 = flickWindows(78.3333, 128.3333, 145, 136.6667, 153.3333, 145, 161.6667);
+var CRITICAL_FLICK_5 = flickWindows(83.3333, 133.3333, 150, 141.6667, 158.3333, 150, 166.6667);
+var ASSIST_TIMING_TABLES = Object.freeze([
+  timingTable(NORMAL_0, FLICK_0, SLIDE_END_FLICK_0, SLIDE_END_0, EASY_0, TRACE_0, NORMAL_0, SLIDE_END_TRACE_0),
+  timingTable(NORMAL_1, FLICK_1, SLIDE_END_FLICK_1, SLIDE_END_1, EASY_1, TRACE_1, NORMAL_1, SLIDE_END_TRACE_1),
+  timingTable(NORMAL_2, FLICK_2, SLIDE_END_FLICK_2, SLIDE_END_2, EASY_2, TRACE_2, NORMAL_2, SLIDE_END_TRACE_2),
+  timingTable(NORMAL_3, FLICK_3, SLIDE_END_FLICK_3, SLIDE_END_3, EASY_3, TRACE_3, NORMAL_3, SLIDE_END_TRACE_3),
+  timingTable(NORMAL_4, FLICK_4, SLIDE_END_FLICK_4, SLIDE_END_4, EASY_4, TRACE_4, NORMAL_4, SLIDE_END_TRACE_4),
+  timingTable(NORMAL_5, FLICK_5, SLIDE_END_FLICK_5, SLIDE_END_5, EASY_5, TRACE_5, NORMAL_5, SLIDE_END_TRACE_5)
+]);
+var CRITICAL_FLICK_TABLES = Object.freeze([
+  CRITICAL_FLICK_0,
+  CRITICAL_FLICK_1,
+  CRITICAL_FLICK_2,
+  CRITICAL_FLICK_3,
+  CRITICAL_FLICK_4,
+  CRITICAL_FLICK_5
+]);
+function offset(x, y = 9999) {
+  return Object.freeze({ x: Math.fround(x), y: Math.fround(y) });
+}
+function areaOffsetTable(defaultX, slideBeginX, slideEndX, traceX) {
+  const defaultOffset = offset(defaultX);
+  const slideBeginOffset = offset(slideBeginX);
+  const slideEndOffset = offset(slideEndX);
+  const traceOffset = offset(traceX);
+  return Object.freeze({
+    [A.Default]: defaultOffset,
+    [A.SlideBegin]: slideBeginOffset,
+    [A.SlideEnd]: slideEndOffset,
+    [A.Flick]: slideEndOffset,
+    [A.Trace]: traceOffset,
+    [A.SlideMin]: slideBeginOffset,
+    [A.SlideMax]: defaultOffset,
+    [A.EasyDefault]: traceOffset,
+    [A.EasySlideBegin]: traceOffset
+  });
+}
+var ASSIST_AREA_OFFSET_TABLES = Object.freeze([
+  areaOffsetTable(1, 2, 3, 2.8),
+  areaOffsetTable(1.1, 2.1, 3.1, 2.85),
+  areaOffsetTable(1.2, 2.2, 3.2, 2.9),
+  areaOffsetTable(1.3, 2.3, 3.3, 2.95),
+  areaOffsetTable(1.4, 2.4, 3.4, 3),
+  areaOffsetTable(1.5, 2.5, 3.5, 3.1)
+]);
+function requireInteger(value, name) {
+  if (!Number.isFinite(value) || !Number.isInteger(value)) {
+    throw new TypeError(`${name} must be a finite integer.`);
+  }
+}
+function requireAssistLevel(level = DEFAULT_ASSIST_LEVEL) {
+  requireInteger(level, "Assist level");
+  if (level < MIN_ASSIST_LEVEL || level > MAX_ASSIST_LEVEL) {
+    throw new RangeError(`Assist level must be between ${MIN_ASSIST_LEVEL} and ${MAX_ASSIST_LEVEL}.`);
+  }
+  return level;
+}
+function getAssistTimingTable(level = DEFAULT_ASSIST_LEVEL) {
+  return ASSIST_TIMING_TABLES[requireAssistLevel(level)];
+}
+function getAssistJudgementWindows(judgementType2, level = DEFAULT_ASSIST_LEVEL, critical = false) {
+  const validLevel = requireAssistLevel(level);
+  if (critical && judgementType2 === N.Flick) return CRITICAL_FLICK_TABLES[validLevel];
+  const result = getAssistTimingTable(validLevel)[judgementType2];
+  if (!result) throw new RangeError(`Unsupported judgement type: ${judgementType2}.`);
+  return result;
+}
+function getAssistAreaOffsetTable(level = DEFAULT_ASSIST_LEVEL) {
+  return ASSIST_AREA_OFFSET_TABLES[requireAssistLevel(level)];
+}
+function getAssistJudgementAreaOffset(offsetType, noteWidth, level = DEFAULT_ASSIST_LEVEL) {
+  if (!Number.isFinite(noteWidth)) throw new TypeError("Note width must be finite.");
+  const table = getAssistAreaOffsetTable(level);
+  if (offsetType !== A.Slide) {
+    const stored = table[offsetType];
+    if (!stored) throw new RangeError(`Unsupported judgement area offset type: ${offsetType}.`);
+    return stored;
+  }
+  const minimum = table[A.SlideMin];
+  const maximum = table[A.SlideMax];
+  const width = Math.fround(noteWidth);
+  const span = Math.fround(SLIDE_OFFSET_MAX_NOTE_WIDTH - SLIDE_OFFSET_MIN_NOTE_WIDTH);
+  const unclamped = span === 0 ? 0 : Math.fround(Math.fround(width - SLIDE_OFFSET_MIN_NOTE_WIDTH) / span);
+  const factor = Math.max(0, Math.min(1, unclamped));
+  const delta = Math.fround(maximum.x - minimum.x);
+  const x = Math.fround(minimum.x + Math.fround(delta * factor));
+  return { x, y: minimum.y };
+}
+
+// practice-engine/vendor/cassiopeia/core/judgement.ts
+var J2 = NoteSimulateJudgement;
+var JUDGE_WINDOWS = getAssistTimingTable(DEFAULT_ASSIST_LEVEL);
+var MAXIMUM_EARLY_WINDOW = Math.max(
+  0,
+  ...Object.values(JUDGE_WINDOWS).flatMap((windows2) => (windows2 ?? []).map((item) => item.before))
+);
+function judge(noteType, diffMs, assistLevel = DEFAULT_ASSIST_LEVEL, critical = false) {
+  const windows2 = getAssistJudgementWindows(noteType, assistLevel, critical);
+  if (!windows2?.length) return { judgement: J2.Miss, timing: 4 /* OutOfTime */ };
+  for (const item of windows2) {
+    if (diffMs < -item.before) continue;
+    if (diffMs <= item.after) {
+      const timing = Math.abs(diffMs) <= 1 ? 0 /* None */ : diffMs > 1 ? 2 /* Late */ : 1 /* Fast */;
+      const judgement = item.judgement === J2.Just ? J2.Perfect : item.judgement;
+      return { judgement, timing };
+    }
+  }
+  return { judgement: J2.Miss, timing: 4 /* OutOfTime */ };
+}
+function maximumLateWindow(noteType, assistLevel = DEFAULT_ASSIST_LEVEL) {
+  return Math.max(0, ...(getAssistTimingTable(assistLevel)[noteType] ?? []).map((item) => item.after));
+}
+function maximumEarlyWindow(noteType, assistLevel = DEFAULT_ASSIST_LEVEL) {
+  return Math.max(0, ...(getAssistTimingTable(assistLevel)[noteType] ?? []).map((item) => item.before));
+}
+
 // practice-engine/vendor/cassiopeia/core/automatic.ts
 function resolveAutomaticJudgement(policy, type, observedTimeMs) {
   const time = Math.floor(observedTimeMs) * 1e3;
@@ -288,214 +514,11 @@ var SessionTimeline = class {
   }
 };
 
-// practice-engine/vendor/cassiopeia/core/assist.ts
-var DEFAULT_ASSIST_LEVEL = 0;
-var MIN_ASSIST_LEVEL = 0;
-var MAX_ASSIST_LEVEL = 5;
-var SLIDE_OFFSET_MIN_NOTE_WIDTH = 4;
-var SLIDE_OFFSET_MAX_NOTE_WIDTH = 5;
-var N = NoteJudgementType;
-var J = NoteSimulateJudgement;
-var A = JudgementAreaOffsetType;
-function window(priority, judgement, before, after) {
-  return Object.freeze({ priority, judgement, before, after });
-}
-function windows(...entries) {
-  return Object.freeze(entries);
-}
-function normalWindows(good, bad, miss) {
-  return windows(
-    window(1, J.Just, 2, 2),
-    window(2, J.Perfect, 50, 50),
-    window(3, J.Great, 83, 83),
-    window(4, J.Good, good, good),
-    window(5, J.Bad, bad, bad),
-    window(6, J.Miss, miss, miss)
-  );
-}
-function flickWindows(perfectBefore, perfectAfter, goodAfter, badAfter, missAfter) {
-  return windows(
-    window(1, J.Just, 2, 2),
-    window(2, J.Perfect, perfectBefore, perfectAfter),
-    window(3, J.Great, 0, 83),
-    window(4, J.Good, 0, goodAfter),
-    window(5, J.Bad, 0, badAfter),
-    window(6, J.Miss, 0, missAfter)
-  );
-}
-function slideEndWindows(goodAfter, badAfter, miss) {
-  return windows(
-    window(2, J.Perfect, 84, 66),
-    window(3, J.Great, 0, 166),
-    window(4, J.Good, 0, goodAfter),
-    window(5, J.Bad, 0, badAfter),
-    window(6, J.Miss, 0, miss)
-  );
-}
-function easyWindows(perfect, missAfter) {
-  return windows(
-    window(1, J.Just, 2, 2),
-    window(2, J.Perfect, perfect, perfect),
-    window(6, J.Miss, 58, missAfter)
-  );
-}
-function traceWindows(perfect, missAfter) {
-  return windows(window(2, J.Perfect, perfect, perfect), window(6, J.Miss, 0, missAfter));
-}
-function timingTable(normal, flick, slideEndFlick, slideEnd, easy, trace, slideBegin = normal) {
-  return Object.freeze({
-    [N.Normal]: normal,
-    [N.EasyNormal]: easy,
-    [N.Flick]: flick,
-    [N.SlideBegin]: slideBegin,
-    [N.SlideEnd]: slideEnd,
-    [N.SlideEndFlick]: slideEndFlick,
-    [N.SlideBeginEasy]: easy,
-    [N.Trace]: trace,
-    [N.SlideEndTrace]: trace
-  });
-}
-var NORMAL_0 = normalWindows(100, 125, 130);
-var NORMAL_1 = normalWindows(111, 128, 133);
-var NORMAL_2 = normalWindows(114, 132, 137);
-var NORMAL_3 = normalWindows(118, 137, 143);
-var NORMAL_4 = normalWindows(124, 143, 149);
-var NORMAL_5 = normalWindows(129, 150, 156);
-var FLICK_0 = flickWindows(83, 67, 117, 125, 130);
-var FLICK_1 = flickWindows(88, 67, 120, 130, 135);
-var FLICK_2 = flickWindows(93, 67, 124, 135, 140);
-var FLICK_3 = flickWindows(98, 67, 128, 140, 146);
-var FLICK_4 = flickWindows(103, 67, 133, 146, 152);
-var FLICK_5 = flickWindows(108, 67, 139, 153, 159);
-var SLIDE_END_0 = slideEndWindows(191, 208, 150);
-var SLIDE_END_1 = slideEndWindows(196, 214, 216);
-var SLIDE_END_2 = slideEndWindows(202, 220, 222);
-var SLIDE_END_3 = slideEndWindows(210, 229, 231);
-var SLIDE_END_4 = slideEndWindows(219, 239, 241);
-var SLIDE_END_5 = slideEndWindows(229, 249, 251);
-var EASY_0 = easyWindows(67, 130);
-var EASY_1 = easyWindows(72, 133);
-var EASY_2 = easyWindows(77, 137);
-var EASY_3 = easyWindows(82, 143);
-var EASY_4 = easyWindows(87, 149);
-var EASY_5 = easyWindows(92, 156);
-var TRACE_0 = traceWindows(67, 130);
-var TRACE_1 = traceWindows(72, 133);
-var TRACE_2 = traceWindows(77, 137);
-var TRACE_3 = traceWindows(82, 143);
-var TRACE_4 = traceWindows(87, 149);
-var TRACE_5 = traceWindows(92, 156);
-var SLIDE_END_FLICK_0 = FLICK_0;
-var SLIDE_END_FLICK_1 = FLICK_1;
-var SLIDE_END_FLICK_2 = FLICK_2;
-var SLIDE_END_FLICK_3 = flickWindows(98, 58, 128, 140, 146);
-var SLIDE_END_FLICK_4 = FLICK_4;
-var SLIDE_END_FLICK_5 = FLICK_5;
-var ASSIST_TIMING_TABLES = Object.freeze([
-  timingTable(NORMAL_0, FLICK_0, SLIDE_END_FLICK_0, SLIDE_END_0, EASY_0, TRACE_0),
-  timingTable(NORMAL_1, FLICK_1, SLIDE_END_FLICK_1, SLIDE_END_1, EASY_1, TRACE_1),
-  timingTable(NORMAL_2, FLICK_2, SLIDE_END_FLICK_2, SLIDE_END_2, EASY_2, TRACE_2),
-  timingTable(NORMAL_3, FLICK_3, SLIDE_END_FLICK_3, SLIDE_END_3, EASY_3, TRACE_3),
-  timingTable(NORMAL_4, FLICK_4, SLIDE_END_FLICK_4, SLIDE_END_4, EASY_4, TRACE_4),
-  timingTable(NORMAL_5, FLICK_5, SLIDE_END_FLICK_5, SLIDE_END_5, EASY_5, TRACE_5)
-]);
-function offset(x, y = 9999) {
-  return Object.freeze({ x: Math.fround(x), y: Math.fround(y) });
-}
-function areaOffsetTable(defaultX, slideBeginX, slideEndX, traceX) {
-  const defaultOffset = offset(defaultX);
-  const slideBeginOffset = offset(slideBeginX);
-  const slideEndOffset = offset(slideEndX);
-  const traceOffset = offset(traceX);
-  return Object.freeze({
-    [A.Default]: defaultOffset,
-    [A.SlideBegin]: slideBeginOffset,
-    [A.SlideEnd]: slideEndOffset,
-    [A.Flick]: slideEndOffset,
-    [A.Trace]: traceOffset,
-    [A.SlideMin]: slideBeginOffset,
-    [A.SlideMax]: defaultOffset,
-    [A.EasyDefault]: traceOffset,
-    [A.EasySlideBegin]: traceOffset
-  });
-}
-var ASSIST_AREA_OFFSET_TABLES = Object.freeze([
-  areaOffsetTable(1, 2, 3, 2.8),
-  areaOffsetTable(1.1, 2.1, 3.1, 2.85),
-  areaOffsetTable(1.2, 2.2, 3.2, 2.9),
-  areaOffsetTable(1.3, 2.3, 3.3, 2.95),
-  areaOffsetTable(1.4, 2.4, 3.4, 3),
-  areaOffsetTable(1.5, 2.5, 3.5, 3.1)
-]);
-function requireInteger(value, name) {
-  if (!Number.isFinite(value) || !Number.isInteger(value)) {
-    throw new TypeError(`${name} must be a finite integer.`);
-  }
-}
-function requireAssistLevel(level = DEFAULT_ASSIST_LEVEL) {
-  requireInteger(level, "Assist level");
-  if (level < MIN_ASSIST_LEVEL || level > MAX_ASSIST_LEVEL) {
-    throw new RangeError(`Assist level must be between ${MIN_ASSIST_LEVEL} and ${MAX_ASSIST_LEVEL}.`);
-  }
-  return level;
-}
-function getAssistTimingTable(level = DEFAULT_ASSIST_LEVEL) {
-  return ASSIST_TIMING_TABLES[requireAssistLevel(level)];
-}
-function getAssistAreaOffsetTable(level = DEFAULT_ASSIST_LEVEL) {
-  return ASSIST_AREA_OFFSET_TABLES[requireAssistLevel(level)];
-}
-function getAssistJudgementAreaOffset(offsetType, noteWidth, level = DEFAULT_ASSIST_LEVEL) {
-  if (!Number.isFinite(noteWidth)) throw new TypeError("Note width must be finite.");
-  const table = getAssistAreaOffsetTable(level);
-  if (offsetType !== A.Slide) {
-    const stored = table[offsetType];
-    if (!stored) throw new RangeError(`Unsupported judgement area offset type: ${offsetType}.`);
-    return stored;
-  }
-  const minimum = table[A.SlideMin];
-  const maximum = table[A.SlideMax];
-  const width = Math.fround(noteWidth);
-  const span = Math.fround(SLIDE_OFFSET_MAX_NOTE_WIDTH - SLIDE_OFFSET_MIN_NOTE_WIDTH);
-  const unclamped = span === 0 ? 0 : Math.fround(Math.fround(width - SLIDE_OFFSET_MIN_NOTE_WIDTH) / span);
-  const factor = Math.max(0, Math.min(1, unclamped));
-  const delta = Math.fround(maximum.x - minimum.x);
-  const x = Math.fround(minimum.x + Math.fround(delta * factor));
-  return { x, y: minimum.y };
-}
-
 // practice-engine/vendor/cassiopeia/core/geometry.ts
 var LANE_COUNT = 24;
 function isTargetLane(note, lane, judgementOffsetX) {
   const extra = judgementOffsetX * (LANE_COUNT / 24);
   return note.pos - extra - 0.5 <= lane && lane <= note.pos + note.size + extra - 0.5;
-}
-
-// practice-engine/vendor/cassiopeia/core/judgement.ts
-var J2 = NoteSimulateJudgement;
-var JUDGE_WINDOWS = getAssistTimingTable(DEFAULT_ASSIST_LEVEL);
-var MAXIMUM_EARLY_WINDOW = Math.max(
-  0,
-  ...Object.values(JUDGE_WINDOWS).flatMap((windows2) => (windows2 ?? []).map((item) => item.before))
-);
-function judge(noteType, diffMs, assistLevel = DEFAULT_ASSIST_LEVEL) {
-  const windows2 = getAssistTimingTable(assistLevel)[noteType];
-  if (!windows2?.length) return { judgement: J2.Miss, timing: 4 /* OutOfTime */ };
-  for (const item of windows2) {
-    if (diffMs < -item.before) continue;
-    if (diffMs <= item.after) {
-      const timing = Math.abs(diffMs) <= 1 ? 0 /* None */ : diffMs > 1 ? 2 /* Late */ : 1 /* Fast */;
-      const judgement = item.judgement === J2.Just ? J2.Perfect : item.judgement;
-      return { judgement, timing };
-    }
-  }
-  return { judgement: J2.Miss, timing: 4 /* OutOfTime */ };
-}
-function maximumLateWindow(noteType, assistLevel = DEFAULT_ASSIST_LEVEL) {
-  return Math.max(0, ...(getAssistTimingTable(assistLevel)[noteType] ?? []).map((item) => item.after));
-}
-function maximumEarlyWindow(noteType, assistLevel = DEFAULT_ASSIST_LEVEL) {
-  return Math.max(0, ...(getAssistTimingTable(assistLevel)[noteType] ?? []).map((item) => item.before));
 }
 
 // practice-engine/vendor/cassiopeia/core/session.ts
@@ -1016,7 +1039,7 @@ var ChartSession = class {
     if (!candidate) return null;
     const tracePress = isTrace(candidate) && !releaseInput;
     const diffMs = tracePress ? 0 : adjustedTime - candidate.timeMs;
-    const result = judge(candidate.judgementType, diffMs, this.assistLevel);
+    const result = judge(candidate.judgementType, diffMs, this.assistLevel, candidate.critical);
     const startLineId = this.availableStartLine(candidate, pointer);
     if (!releaseInput && startLineId !== null && result.judgement !== 1 /* Miss */) {
       this.bindPointer(pointer, startLineId);
@@ -1055,7 +1078,7 @@ var ChartSession = class {
         }
       }
       if (!candidate) continue;
-      const result = judge(candidate.judgementType, 0, this.assistLevel);
+      const result = judge(candidate.judgementType, 0, this.assistLevel, candidate.critical);
       this.apply(candidate, result.judgement, result.timing, 0, candidate.timeMs);
     }
   }
@@ -1076,7 +1099,7 @@ var ChartSession = class {
         }
       }
       if (!candidate) continue;
-      const result = judge(candidate.judgementType, 0, this.assistLevel);
+      const result = judge(candidate.judgementType, 0, this.assistLevel, candidate.critical);
       this.apply(candidate, result.judgement, result.timing, 0, candidate.timeMs);
     }
   }
@@ -1747,8 +1770,9 @@ function judgementType(operation, critical) {
     case 62 /* SlideEndTrace */:
       return 22 /* SlideEndTrace */;
     case 40 /* Flick */:
-    case 42 /* SlideEndFlick */:
       return 5 /* Flick */;
+    case 42 /* SlideEndFlick */:
+      return 12 /* SlideEndFlick */;
     case 60 /* Trace */:
     case 61 /* SlideBeginTrace */:
     case 21 /* SlideConnection */:
@@ -2132,6 +2156,7 @@ export {
   convertSekaiSus,
   incrementsCombo,
   inspectSekaiSus,
+  judge,
   judgementFactor,
   lifeDamage,
   noteWeight,
