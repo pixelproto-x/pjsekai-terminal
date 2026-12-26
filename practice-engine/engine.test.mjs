@@ -272,7 +272,7 @@ test("ChartSession switches from normalized practice score to PJSK solo base sco
 
 
 test("PJSK multiplayer FEVER applies x1.5 only inside the chart fever section", () => {
-  const document = convertSekaiSus(header + "#00018: 11\\n");
+  const document = convertSekaiSus(header + "#00018: 11\n");
   document.chart.timeline.fever.push({
     index: 0,
     startTick: 0,
