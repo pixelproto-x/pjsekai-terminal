@@ -119,6 +119,7 @@ function timingTable(
   easy: readonly AssistJudgeWindow[],
   trace: readonly AssistJudgeWindow[],
   slideBegin: readonly AssistJudgeWindow[] = normal,
+  slideEndTrace: readonly AssistJudgeWindow[] = trace,
 ): AssistTimingTable {
   return Object.freeze({
     [N.Normal]: normal,
@@ -129,7 +130,7 @@ function timingTable(
     [N.SlideEndFlick]: slideEndFlick,
     [N.SlideBeginEasy]: easy,
     [N.Trace]: trace,
-    [N.SlideEndTrace]: trace,
+    [N.SlideEndTrace]: slideEndTrace,
   });
 }
 
@@ -171,6 +172,13 @@ const TRACE_3 = traceWindows(98.3333, 98.3333);
 const TRACE_4 = traceWindows(103.3333, 103.3333);
 const TRACE_5 = traceWindows(108.3333, 108.3333);
 
+const SLIDE_END_TRACE_0 = traceWindows(108.3333, 133.3333);
+const SLIDE_END_TRACE_1 = traceWindows(113.3333, 138.3333);
+const SLIDE_END_TRACE_2 = traceWindows(118.3333, 143.3333);
+const SLIDE_END_TRACE_3 = traceWindows(123.3333, 148.3333);
+const SLIDE_END_TRACE_4 = traceWindows(128.3333, 153.3333);
+const SLIDE_END_TRACE_5 = traceWindows(133.3333, 158.3333);
+
 const SLIDE_END_FLICK_0 = SLIDE_END_0;
 const SLIDE_END_FLICK_1 = SLIDE_END_1;
 const SLIDE_END_FLICK_2 = SLIDE_END_2;
@@ -187,12 +195,12 @@ const CRITICAL_FLICK_5 = flickWindows(83.3333, 133.3333, 150, 141.6667, 158.3333
 
 /** Six immutable timing profiles, indexed by {@link AssistLevel}. */
 export const ASSIST_TIMING_TABLES: readonly AssistTimingTable[] = Object.freeze([
-  timingTable(NORMAL_0, FLICK_0, SLIDE_END_FLICK_0, SLIDE_END_0, EASY_0, TRACE_0, NORMAL_0),
-  timingTable(NORMAL_1, FLICK_1, SLIDE_END_FLICK_1, SLIDE_END_1, EASY_1, TRACE_1, NORMAL_1),
-  timingTable(NORMAL_2, FLICK_2, SLIDE_END_FLICK_2, SLIDE_END_2, EASY_2, TRACE_2, NORMAL_2),
-  timingTable(NORMAL_3, FLICK_3, SLIDE_END_FLICK_3, SLIDE_END_3, EASY_3, TRACE_3, NORMAL_3),
-  timingTable(NORMAL_4, FLICK_4, SLIDE_END_FLICK_4, SLIDE_END_4, EASY_4, TRACE_4, NORMAL_4),
-  timingTable(NORMAL_5, FLICK_5, SLIDE_END_FLICK_5, SLIDE_END_5, EASY_5, TRACE_5, NORMAL_5),
+  timingTable(NORMAL_0, FLICK_0, SLIDE_END_FLICK_0, SLIDE_END_0, EASY_0, TRACE_0, NORMAL_0, SLIDE_END_TRACE_0),
+  timingTable(NORMAL_1, FLICK_1, SLIDE_END_FLICK_1, SLIDE_END_1, EASY_1, TRACE_1, NORMAL_1, SLIDE_END_TRACE_1),
+  timingTable(NORMAL_2, FLICK_2, SLIDE_END_FLICK_2, SLIDE_END_2, EASY_2, TRACE_2, NORMAL_2, SLIDE_END_TRACE_2),
+  timingTable(NORMAL_3, FLICK_3, SLIDE_END_FLICK_3, SLIDE_END_3, EASY_3, TRACE_3, NORMAL_3, SLIDE_END_TRACE_3),
+  timingTable(NORMAL_4, FLICK_4, SLIDE_END_FLICK_4, SLIDE_END_4, EASY_4, TRACE_4, NORMAL_4, SLIDE_END_TRACE_4),
+  timingTable(NORMAL_5, FLICK_5, SLIDE_END_FLICK_5, SLIDE_END_5, EASY_5, TRACE_5, NORMAL_5, SLIDE_END_TRACE_5),
 ]);
 
 const CRITICAL_FLICK_TABLES: readonly (readonly AssistJudgeWindow[])[] = Object.freeze([
