@@ -111,10 +111,26 @@ try {
   const ready = await page.evaluate(() => ({
     loaded: window.__PJSK_TEST__?.loaded(),
     ready: window.__PJSK_TEST__?.haneokaReady(),
-    snapshot: window.__PJSK_TEST__?.haneokaSnapshot()
+    snapshot: window.__PJSK_TEST__?.haneokaSnapshot(),
+    settings: window.__PJSK_TEST__?.settings(),
+    timeline: window.__PJSK_TEST__?.timeline()
   }));
   if (!ready.loaded || !ready.ready || ready.snapshot?.phase !== "ready") {
     throw new Error("Haneoka player was not ready: " + JSON.stringify(ready));
+  }
+  if (!Array.isArray(ready.timeline?.skills) || ready.timeline.skills.length === 0) {
+    throw new Error("The real JP chart did not produce PJSK skill timeline events: " +
+      JSON.stringify(ready.timeline));
+  }
+  if (ready.settings?.musicVolume !== 80 ||
+      ready.settings?.noteSoundEnabled !== true ||
+      ready.settings?.noteSoundVolume !== 70 ||
+      ready.settings?.effects !== true ||
+      ready.settings?.haneokaOptionsApplied?.volume !== 0.8 ||
+      ready.settings?.haneokaOptionsApplied?.noteSoundEnabled !== true ||
+      ready.settings?.haneokaOptionsApplied?.noteSoundVolume !== 0.7 ||
+      ready.settings?.haneokaOptionsApplied?.settings?.effects !== true) {
+    throw new Error("Haneoka default audio/effects options are incorrect: " + JSON.stringify(ready.settings));
   }
 
   await page.click("#start");
@@ -131,16 +147,54 @@ try {
 
   await page.fill("#speed", "8.5");
   await page.check("#mirror");
-  await page.waitForTimeout(500);
+  await page.locator("#musicVolume").evaluate(element => {
+    element.value = "65";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.uncheck("#noteSoundEnabled");
+  await page.locator("#noteSoundVolume").evaluate(element => {
+    element.value = "35";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.uncheck("#effects");
+  await page.waitForFunction(() => {
+    const applied = window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied;
+    return applied?.volume === 0.65 &&
+      applied?.noteSoundEnabled === false &&
+      applied?.noteSoundVolume === 0.35 &&
+      applied?.settings?.effects === false;
+  }, null, { timeout: 15000 });
   const settings = await page.evaluate(() => ({
     speed: document.querySelector("#speed").value,
     mirror: document.querySelector("#mirror").checked,
+    musicVolume: document.querySelector("#musicVolume").value,
+    noteSoundEnabled: document.querySelector("#noteSoundEnabled").checked,
+    noteSoundVolume: document.querySelector("#noteSoundVolume").value,
+    effects: document.querySelector("#effects").checked,
+    applied: window.__PJSK_TEST__?.settings()?.haneokaOptionsApplied,
     suddenDisabled: document.querySelector("#sudden").disabled,
     hiddenDisabled: document.querySelector("#hidden").disabled
   }));
   if (settings.speed !== "8.5" || !settings.mirror ||
+      settings.musicVolume !== "65" || settings.noteSoundEnabled ||
+      settings.noteSoundVolume !== "35" || settings.effects ||
+      settings.applied?.volume !== 0.65 ||
+      settings.applied?.noteSoundEnabled !== false ||
+      settings.applied?.noteSoundVolume !== 0.35 ||
+      settings.applied?.settings?.effects !== false ||
       !settings.suddenDisabled || !settings.hiddenDisabled) {
     throw new Error("3D practice controls are inconsistent: " + JSON.stringify(settings));
+  }
+
+  const persisted = await page.evaluate(() => {
+    const value = window.__PJSK_TEST__?.storage()?.value;
+    return value ? JSON.parse(value) : null;
+  });
+  if (persisted?.musicVolume !== 65 ||
+      persisted?.noteSoundEnabled !== false ||
+      persisted?.noteSoundVolume !== 35 ||
+      persisted?.effects !== false) {
+    throw new Error("Audio/effects settings were not persisted: " + JSON.stringify(persisted));
   }
 
   if (pageErrors.length || failedRequests.some(item => item.includes("haneoka.org"))) {
@@ -148,7 +202,21 @@ try {
       pageErrors, consoleErrors, failedRequests
     }));
   }
-  console.log("Haneoka 3D practice smoke passed", JSON.stringify({ stage, ready, settings }));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() =>
+    (document.querySelector("#status")?.textContent || "").includes("歌曲資料已載入"),
+  null, { timeout: 45000 });
+  const restored = await page.evaluate(() => ({
+    musicVolume: document.querySelector("#musicVolume").value,
+    noteSoundEnabled: document.querySelector("#noteSoundEnabled").checked,
+    noteSoundVolume: document.querySelector("#noteSoundVolume").value,
+    effects: document.querySelector("#effects").checked
+  }));
+  if (restored.musicVolume !== "65" || restored.noteSoundEnabled ||
+      restored.noteSoundVolume !== "35" || restored.effects) {
+    throw new Error("Audio/effects settings did not restore after reload: " + JSON.stringify(restored));
+  }
+  console.log("Haneoka 3D practice smoke passed", JSON.stringify({ stage, ready, settings, persisted, restored }));
 } finally {
   await browser.close();
 }

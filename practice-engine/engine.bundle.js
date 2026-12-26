@@ -1925,6 +1925,60 @@ function convertSekaiSus(sourceSus, options = {}) {
     ]);
   for (let i = 1; i < bars.length; i++)
     bars[i].beat = bars[i - 1].beat + (bars[i].measure - bars[i - 1].measure) * bars[i - 1].length;
+  const measureStartBeat = (measure) => {
+    let low = 0;
+    let high = bars.length;
+    while (low < high) {
+      const mid = low + high >>> 1;
+      if (bars[mid].measure <= measure) low = mid + 1;
+      else high = mid;
+    }
+    const bar = bars[Math.max(0, low - 1)];
+    return bar.beat + (measure - bar.measure) * bar.length;
+  };
+  const markerNotes = [];
+  for (const row of rows) {
+    if (!/^\d{3}1[0-9A-Z]$/u.test(row.header) || !row.data.length) continue;
+    const lane = parseInt(row.header[4], 36);
+    if (lane !== 0 && lane !== 15) continue;
+    const measure = Number(row.header.slice(0, 3)) + row.measureOffset;
+    const bar = bars.findLast((item) => item.measure <= measure);
+    if (!bar) continue;
+    const divisions = row.data.length / 2;
+    for (let i = 0; i < row.data.length; i += 2) {
+      const type = parseInt(row.data[i], 36);
+      const size = parseInt(row.data[i + 1], 36);
+      const supportedMarker = lane === 0 ? type === 4 : type === 1 || type === 2;
+      if (!supportedMarker || size !== 1) continue;
+      const beat = measureStartBeat(measure) + i / 2 / divisions * bar.length;
+      markerNotes.push({ beat, lane, size, type });
+    }
+  }
+  const markerKey = (beat, lane, size) => `${Math.round(beat * 1e9)}:${lane}:${size}`;
+  const markerNoteKeys = new Set(markerNotes.map((item) => markerKey(item.beat, item.lane, item.size)));
+  const skillMarkers = markerNotes.filter((item) => item.lane === 0 && item.type === 4).sort((a, b) => a.beat - b.beat);
+  const feverMarkers = markerNotes.filter((item) => item.lane === 15 && (item.type === 1 || item.type === 2)).sort((a, b) => a.beat - b.beat);
+  const skills = skillMarkers.map((item, index) => ({
+    index,
+    tick: item.beat * PPQ,
+    timeMs: toTime(item.beat)
+  }));
+  const fever = [];
+  let feverStart = null;
+  for (const marker of feverMarkers) {
+    if (marker.type === 1) {
+      feverStart = marker;
+    } else if (marker.type === 2 && feverStart && marker.beat > feverStart.beat) {
+      fever.push({
+        index: fever.length,
+        startTick: feverStart.beat * PPQ,
+        endTick: marker.beat * PPQ,
+        startTimeMs: toTime(feverStart.beat),
+        endTimeMs: toTime(marker.beat)
+      });
+      feverStart = null;
+    }
+  }
   const notes = [];
   const lines = [];
   const add = (value, kind, active, objectIndex, connectionIndex) => {
@@ -1967,6 +2021,7 @@ function convertSekaiSus(sourceSus, options = {}) {
     return note;
   };
   for (const [objectIndex, object] of usc.objects.entries()) {
+    if (object.type === "single" && markerNoteKeys.has(markerKey(object.beat, object.lane, object.size))) continue;
     if (object.type === "single")
       add(object, object.direction ? "flick" : object.trace ? "trace" : "tap", true, objectIndex);
     if (object.type !== "slide") continue;
@@ -2041,7 +2096,7 @@ function convertSekaiSus(sourceSus, options = {}) {
       timeScaleChanges,
       notes,
       lines,
-      timeline: { skills: [], fever: [], callChanges: [] },
+      timeline: { skills, fever, callChanges: [] },
       durationMs: notes.at(-1)?.timeMs ?? 0
     },
     metadata,

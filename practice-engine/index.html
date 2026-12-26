@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1020">
 <script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("embedded");</script>
 <title>PJSK Browser Practice Engine</title>
-<link rel="stylesheet" href="./style.css?v=20261219-haneoka-3d-v1">
+<link rel="stylesheet" href="./style.css?v=20261226-audio-controls-v1">
 </head>
 <body>
 <main class="app">
@@ -33,6 +33,12 @@
       <label><input id="mirror" type="checkbox"> Mirror 鏡像</label>
       <label><input id="sudden" type="checkbox"> Sudden 突現</label>
       <label><input id="hidden" type="checkbox"> Hidden 隱藏</label>
+    </div>
+    <div class="audio-tools" aria-label="音效與顯示設定">
+      <label>音樂音量 <input id="musicVolume" type="range" min="0" max="100" step="1" value="80"><output id="musicVolumeValue">80%</output></label>
+      <label class="option-check"><input id="noteSoundEnabled" type="checkbox" checked> 擊打音效</label>
+      <label>擊打音量 <input id="noteSoundVolume" type="range" min="0" max="100" step="1" value="70"><output id="noteSoundVolumeValue">70%</output></label>
+      <label class="option-check"><input id="effects" type="checkbox" checked> 音符特效</label>
     </div>
     <div class="loop-tools">
       <strong>A–B 循環</strong>
@@ -63,6 +69,6 @@
   <audio id="audio" preload="none"></audio>
   <footer>3D 實戰舞台採用 Haneoka Cassiopeia · 譜面與音源依所選伺服器載入。</footer>
 </main>
-<script type="module" src="./game.mjs?v=20261219-haneoka-3d-v1"></script>
+<script type="module" src="./game.mjs?v=20261226-audio-controls-v1"></script>
 </body>
 </html>
