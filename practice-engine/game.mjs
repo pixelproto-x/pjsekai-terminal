@@ -445,7 +445,8 @@ function laneAt(clientX, clientY, surface = canvas) {
   const perspective = surface === haneokaStage ? 1 : 0.72 + 0.28 * depth;
   const center = rect.left + rect.width / 2;
   const playableWidth = rect.width * perspective;
-  const lane = ((clientX - (center - playableWidth / 2)) / Math.max(1, playableWidth)) * 23;
+  const position = (clientX - (center - playableWidth / 2)) / Math.max(1, playableWidth);
+  const lane = surface === haneokaStage ? position * 23 : position * 24 - 0.5;
   return clamp(state.mirror ? 23 - lane : lane, 0, 23);
 }
 
