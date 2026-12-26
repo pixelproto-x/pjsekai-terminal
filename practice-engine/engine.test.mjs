@@ -205,6 +205,8 @@ test("PJSK v3.0.5+ slide-end and trace windows use their own asymmetric timing",
   assert.equal(judge(NoteJudgementType.SlideEnd, 134).judgement, NoteSimulateJudgement.Good);
   assert.equal(judge(NoteJudgementType.SlideEnd, 141).judgement, NoteSimulateJudgement.Good);
   assert.equal(judge(NoteJudgementType.SlideEnd, 142).judgement, NoteSimulateJudgement.Miss);
+  assert.equal(judge(NoteJudgementType.SlideEndFlick, 66).judgement, NoteSimulateJudgement.Perfect);
+  assert.equal(judge(NoteJudgementType.SlideEndFlick, 67).judgement, NoteSimulateJudgement.Great);
 
   assert.equal(judge(NoteJudgementType.Trace, -83).judgement, NoteSimulateJudgement.Perfect);
   assert.equal(judge(NoteJudgementType.Trace, 83).judgement, NoteSimulateJudgement.Perfect);
