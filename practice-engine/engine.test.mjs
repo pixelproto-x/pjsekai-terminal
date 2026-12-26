@@ -269,3 +269,27 @@ test("ChartSession switches from normalized practice score to PJSK solo base sco
   assert.equal(updated.score, 880000);
   assert.equal(updated.combo, 1);
 });
+
+
+test("PJSK multiplayer FEVER applies x1.5 only inside the chart fever section", () => {
+  const document = convertSekaiSus(header + "#00018: 11\\n");
+  document.chart.timeline.fever.push({
+    index: 0,
+    startTick: 0,
+    endTick: 480,
+    startTimeMs: 0,
+    endTimeMs: 500
+  });
+  const note = document.chart.notes.find(item => item.sekai?.kind === "tap");
+  assert.ok(note);
+  const session = new ChartSession(document.chart, {
+    mode: "play",
+    totalPower: 100000,
+    musicLevel: 5,
+    feverEnabled: true
+  });
+  const event = session.applyExternalJudgement(note.id, note.timeMs);
+  assert.equal(event?.score, 600000);
+  const withoutFever = session.setScoringConfig({ feverEnabled: false });
+  assert.equal(withoutFever.score, 600000);
+});
