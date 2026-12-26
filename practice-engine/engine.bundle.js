@@ -586,6 +586,7 @@ var ChartSession = class {
     this.autoJudgement = options.autoJudgement ?? (options.automaticPolicy ? (note, context) => resolveAutomaticJudgement(options.automaticPolicy, note.judgementType, context.observedTimeMs) : void 0);
     this.assistLevel = requireAssistLevel(options.assistLevel ?? DEFAULT_ASSIST_LEVEL);
     this.judgementOffsetMs = integerTimeMs(options.judgementOffsetMs ?? 0);
+    this.noteById = new Map(chart.notes.map((note) => [note.id, note]));
     this.playableNotes = chart.notes.filter((note) => note.judged);
     const longLines = chart.lines.filter((line) => line.kind === "long");
     const memberships = /* @__PURE__ */ new Map();
@@ -668,6 +669,7 @@ var ChartSession = class {
     isActive: (lineId) => this.isLongLineActive(lineId)
   });
   playableNotes;
+  noteById;
   longLineIdsByNoteId;
   longLineStartIdsByNoteId;
   longLineEndIdsByNoteId;
@@ -708,6 +710,20 @@ var ChartSession = class {
   }
   setOffset(milliseconds) {
     this.judgementOffsetMs = integerTimeMs(milliseconds);
+  }
+  /**
+   * Re-evaluate a renderer-reported note event with this session's source-game
+   * timing policy. The renderer supplies the note ID and raw input timestamp;
+   * lane/gesture acceptance remains the renderer host's responsibility.
+   */
+  applyExternalJudgement(noteId, inputTimeMs) {
+    if (this.mode !== "play" || !Number.isSafeInteger(noteId) || !Number.isFinite(inputTimeMs)) return null;
+    const note = this.noteById.get(noteId);
+    if (!note || !note.judged || this.processed.has(noteId)) return null;
+    const judgedAtMs = integerTimeMs(inputTimeMs);
+    const diffMs = judgedAtMs + this.judgementOffsetMs - note.timeMs;
+    const result = judge(note.judgementType, diffMs, this.assistLevel, note.critical);
+    return this.apply(note, result.judgement, result.timing, diffMs, judgedAtMs);
   }
   setMode(mode) {
     this.requireScoringMode(mode);
