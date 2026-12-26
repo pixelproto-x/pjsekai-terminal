@@ -96,6 +96,27 @@ export function normalizeScore(
   return Math.round((1_000_000 * contributionSum) / ceiling);
 }
 
+/**
+ * Project SEKAI solo base score before character-skill bonuses.
+ * Per-note points are weighted by note kind, judgement, combo and song level;
+ * the chart's weighted note count is the denominator. Skill/FEVER multipliers
+ * are deliberately not guessed here.
+ */
+export function projectSekaiSoloScore(
+  contributionSum: number,
+  weightedNoteTotal: number,
+  totalPower: number,
+  musicLevel: number,
+): number {
+  if (![contributionSum, weightedNoteTotal, totalPower, musicLevel].every(Number.isFinite))
+    throw new TypeError("PJSK score inputs must be finite.");
+  if (contributionSum < 0 || weightedNoteTotal < 0 || totalPower < 0 || musicLevel < 1 || musicLevel > 50)
+    throw new RangeError("PJSK score inputs are outside their supported range.");
+  if (weightedNoteTotal === 0 || totalPower === 0) return 0;
+  const levelMultiplier = 1 + 0.005 * (musicLevel - 5);
+  return Math.floor((totalPower * 4 * levelMultiplier * contributionSum) / weightedNoteTotal);
+}
+
 export function lifeDamage(
   judgement: NoteSimulateJudgement,
   type?: NoteOperateType,
